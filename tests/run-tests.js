@@ -244,6 +244,12 @@ for (const vue of ["Aperçu", "Livres", "Thèmes", "Collections", "Époques"]) {
 }
 verifier("pont présent dans le HTML",
   html.includes("Ouvrir la note") && html.includes("explorateur:enregistrer"));
+verifier("actions en icônes discrètes, sans encadré",
+  html.includes('class="pont-icone"') &&
+  html.includes('aria-label="Modifier la note"') &&
+  html.includes('aria-expanded="false"') &&
+  !/\.pont\{[^}]*border/.test(html) &&
+  !html.includes(">Modifier</button>"));
 verifier("aucun marqueur non remplacé",
   !/__DONNEES__|__CITATIONS__|__PONT_/.test(html));
 verifier("aucun lookbehind regex", !html.includes("(?<"));
@@ -268,6 +274,15 @@ const requires = Array.from(mainJs.matchAll(/require\("([^"]+)"\)/g),
 verifier("seul require : obsidian",
   requires.length === 1 && requires[0] === "obsidian",
   requires.join(", "));
+const stylesCss = fs.readFileSync(path.join(RACINE, "styles.css"), "utf-8");
+verifier("plein écran : classe body, en-tête et barre mobile masqués",
+  mainJs.includes("explorateur-plein-ecran") &&
+  mainJs.includes("pleinEcran: true") &&
+  stylesCss.includes("body.explorateur-plein-ecran .mobile-navbar") &&
+  stylesCss.includes(".view-header") &&
+  stylesCss.includes(".explorateur-sortie-plein-ecran"));
+verifier("aucun dégradé dans les styles du plugin",
+  !/gradient/.test(stylesCss) && !/gradient/.test(html.split(".pont{")[1] || ""));
 verifier("aucune API Node ou Electron",
   !/require\("(fs|path|os|electron|child_process)"\)/.test(mainJs));
 

@@ -17,7 +17,8 @@ const { Plugin, ItemView, PluginSettingTab, Setting, Notice } =
 
 const GABARIT = __GABARIT_JSON__;
 const VIEW_TYPE = "explorateur-lectures-vue";
-const DEFAUTS = { ecriture: false, dossierNotes: "" };
+const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true };
+const CLASSE_PLEIN_ECRAN = "explorateur-plein-ecran";
 const SECTIONS_EDITABLES = ["Impressions", "Good quotes", "Final note"];
 
 /* ---------- Normalisation, miroir du générateur Python ---------- */
@@ -342,6 +343,7 @@ class ExplorateurView extends ItemView {
     super(leaf);
     this.plugin = plugin;
     this.iframe = null;
+    this.boutonSortie = null;
     this.detailOuvert = null;
     this.dernierHtml = null;
   }
@@ -359,7 +361,32 @@ class ExplorateurView extends ItemView {
       attr: { sandbox: "allow-scripts", title: "Explorateur de lectures" },
     });
     this.registerDomEvent(window, "message", (e) => this.surMessage(e));
+    const feuille = conteneur.closest(".workspace-leaf");
+    if (feuille) feuille.classList.add("explorateur-feuille");
+    this.boutonSortie = conteneur.createEl("button", {
+      cls: "explorateur-sortie-plein-ecran",
+      attr: {
+        type: "button",
+        "aria-label": "Quitter le plein écran",
+        title: "Quitter le plein écran",
+      },
+    });
+    this.boutonSortie.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ' +
+      'aria-hidden="true"><path d="M8 3v5H3"/><path d="M16 3v5h5"/>' +
+      '<path d="M8 21v-5H3"/><path d="M16 21v-5h5"/></svg>';
+    this.boutonSortie.style.display = "none";
+    this.registerDomEvent(this.boutonSortie, "click",
+      () => this.plugin.suspendrePleinEcran());
     await this.maj(true);
+    this.plugin.majPleinEcran();
+  }
+
+  async onClose() {
+    const feuille = this.contentEl.closest(".workspace-leaf");
+    if (feuille) feuille.classList.remove("explorateur-feuille");
+    this.plugin.majPleinEcran();
   }
 
   async maj(force) {
@@ -417,6 +444,9 @@ class ExplorateurPlugin extends Plugin {
     this.cacheCouvertures = new Map();
     this.dernieresDonnees = null;
     this.minuteur = null;
+    this.pleinEcranActif = false;
+    this.pleinEcranSuspendu = false;
+    this.barreMasqueeParNous = false;
 
     this.registerView(VIEW_TYPE, (leaf) => new ExplorateurView(leaf, this));
     this.addRibbonIcon("book-open", "Ouvrir l'explorateur de lectures",
@@ -439,6 +469,76 @@ class ExplorateurPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("delete", planifier));
     this.registerEvent(this.app.vault.on("rename", planifier));
     this.registerEvent(this.app.metadataCache.on("changed", planifier));
+    this.registerEvent(this.app.workspace.on("active-leaf-change",
+      () => this.majPleinEcran()));
+    this.registerEvent(this.app.workspace.on("layout-change",
+      () => this.majPleinEcran()));
+    this.app.workspace.onLayoutReady(() => this.majPleinEcran());
+  }
+
+  onunload() {
+    this.retirerPleinEcran();
+  }
+
+  vueActiveEstExplorateur() {
+    const feuille = this.app.workspace.activeLeaf;
+    return Boolean(feuille && feuille.view &&
+      feuille.view.getViewType &&
+      feuille.view.getViewType() === VIEW_TYPE);
+  }
+
+  /*
+   * Plein écran : quand la vue explorateur est la feuille active et
+   * que le réglage est activé, une classe sur body masque l'en-tête
+   * de la feuille et la barre de navigation mobile (styles.css).
+   * L'API interne mobileNavbar, quand elle existe, est aussi appelée
+   * pour les barres rendues hors du DOM par l'interface native.
+   * Tout est restauré dès que la feuille active change, que la vue
+   * se ferme, que le réglage est coupé ou que le plugin se décharge.
+   */
+  majPleinEcran() {
+    const chezNous = this.vueActiveEstExplorateur();
+    if (!chezNous) this.pleinEcranSuspendu = false;
+    const actif = Boolean(this.settings && this.settings.pleinEcran &&
+      chezNous && !this.pleinEcranSuspendu);
+    if (actif === this.pleinEcranActif) {
+      this.majBoutonsSortie(actif);
+      return;
+    }
+    this.pleinEcranActif = actif;
+    document.body.classList.toggle(CLASSE_PLEIN_ECRAN, actif);
+    const barre = this.app.mobileNavbar;
+    try {
+      if (actif && barre && typeof barre.hideNavigation === "function") {
+        barre.hideNavigation();
+        this.barreMasqueeParNous = true;
+      } else if (!actif && this.barreMasqueeParNous && barre &&
+          typeof barre.restoreNavigation === "function") {
+        barre.restoreNavigation();
+        this.barreMasqueeParNous = false;
+      }
+    } catch (e) { /* API interne absente ou changée, le CSS reste. */ }
+    this.majBoutonsSortie(actif);
+  }
+
+  majBoutonsSortie(actif) {
+    for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      const bouton = feuille.view && feuille.view.boutonSortie;
+      if (bouton) bouton.style.display = actif ? "" : "none";
+    }
+  }
+
+  suspendrePleinEcran() {
+    this.pleinEcranSuspendu = true;
+    this.majPleinEcran();
+  }
+
+  retirerPleinEcran() {
+    this.pleinEcranSuspendu = true;
+    this.majPleinEcran();
+    document.body.classList.remove(CLASSE_PLEIN_ECRAN);
+    this.pleinEcranActif = false;
+    this.majBoutonsSortie(false);
   }
 
   async activerVue() {
@@ -588,6 +688,7 @@ class ExplorateurPlugin extends Plugin {
 
   async sauverReglages() {
     await this.saveData(this.settings);
+    this.majPleinEcran();
     for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (feuille.view && feuille.view.maj) feuille.view.maj(true);
     }
@@ -612,6 +713,18 @@ class ReglagesTab extends PluginSettingTab {
         .setValue(this.plugin.settings.ecriture)
         .onChange(async (valeur) => {
           this.plugin.settings.ecriture = valeur;
+          await this.plugin.sauverReglages();
+        }));
+    new Setting(containerEl)
+      .setName("Plein écran")
+      .setDesc("Quand l'explorateur est la vue active, masque " +
+        "l'en-tête et la barre de navigation d'Obsidian pour que " +
+        "l'interface prenne tout l'écran. Un petit bouton en haut " +
+        "à droite permet de sortir du plein écran.")
+      .addToggle((bascule) => bascule
+        .setValue(this.plugin.settings.pleinEcran)
+        .onChange(async (valeur) => {
+          this.plugin.settings.pleinEcran = valeur;
           await this.plugin.sauverReglages();
         }));
     new Setting(containerEl)

@@ -1,16 +1,25 @@
-/* Pont plugin : actions et panneau d'édition injectés dans la fiche livre.
-   Réutilise les variables du gabarit (anthracite, bordeaux, turquoise). */
-.pont{margin:14px 0 4px;padding:12px;border:1px solid var(--bord);
-  border-radius:16px;background:var(--fond-2)}
-.pont-actions{display:flex;flex-wrap:wrap;gap:8px}
+/* Pont plugin : actions discrètes et panneau d'édition injectés dans
+   la fiche livre. Réutilise les variables du gabarit (anthracite,
+   bordeaux, turquoise). Aucun encadré autour des actions. */
+.pont{margin:8px 0 2px}
+.pont-actions{display:flex;justify-content:flex-end;gap:2px}
+.pont-icone{width:44px;height:44px;min-width:44px;border:0;
+  border-radius:999px;background:transparent;color:var(--turq);
+  display:grid;place-items:center;padding:0;cursor:pointer;opacity:.8;
+  -webkit-tap-highlight-color:transparent}
+.pont-icone svg{width:20px;height:20px;display:block}
+.pont-icone.secondaire{color:var(--accent)}
+.pont-icone:hover,.pont-icone:focus-visible{opacity:1}
+.pont-icone:active{transform:scale(.94)}
+.pont-icone[aria-expanded="true"]{background:var(--accent-doux);opacity:1}
 .pont-bouton{min-height:44px;border:1px solid rgba(69,214,208,.45);
   border-radius:999px;background:var(--turq-doux);color:var(--turq-pale);
   padding:8px 16px;font-weight:750;cursor:pointer}
-.pont-bouton.secondaire{border-color:rgba(229,138,168,.5);
-  background:var(--accent-doux);color:var(--accent)}
 .pont-bouton:active{transform:scale(.98)}
-.pont-form{margin-top:14px;display:grid;gap:12px}
+.pont-form{margin-top:6px;padding-top:14px;
+  border-top:1px solid var(--bord);display:grid;gap:12px}
 .pont-form[hidden]{display:none}
+.pont-form .pont-actions{justify-content:flex-end}
 .pont-grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:560px){.pont-grille{grid-template-columns:1fr}}
 .pont-champ{display:grid;gap:6px}

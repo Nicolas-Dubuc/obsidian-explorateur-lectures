@@ -46,12 +46,25 @@
     if(!feuille || feuille.querySelector(".pont")) return;
     var bloc = document.createElement("div");
     bloc.className = "pont";
+    var iconeNote = '<svg viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>' +
+      '<path d="M9 12h6M9 16h6"/></svg>';
+    var iconeCrayon = '<svg viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/>' +
+      '<path d="m15 5 4 4"/></svg>';
     var html = '<div class="pont-actions">' +
-      '<button type="button" class="pont-bouton" id="pont-ouvrir-note">' +
-      'Ouvrir la note</button>';
+      '<button type="button" class="pont-icone" id="pont-ouvrir-note" ' +
+      'aria-label="Ouvrir la note" title="Ouvrir la note">' +
+      iconeNote + '</button>';
     if(ECRITURE){
-      html += '<button type="button" class="pont-bouton secondaire" ' +
-        'id="pont-basculer" aria-expanded="false">Modifier</button>';
+      html += '<button type="button" class="pont-icone secondaire" ' +
+        'id="pont-basculer" aria-expanded="false" ' +
+        'aria-label="Modifier la note" title="Modifier la note">' +
+        iconeCrayon + '</button>';
     }
     html += "</div>";
     if(ECRITURE){
@@ -98,7 +111,10 @@
       var ouvrir = form.hidden;
       form.hidden = !ouvrir;
       bascule.setAttribute("aria-expanded", ouvrir ? "true" : "false");
-      bascule.textContent = ouvrir ? "Masquer" : "Modifier";
+      var libelle = ouvrir ? "Masquer le formulaire de modification"
+        : "Modifier la note";
+      bascule.setAttribute("aria-label", libelle);
+      bascule.setAttribute("title", libelle);
     });
     var boutons = bloc.querySelectorAll(".pont-aujourdhui");
     for(var j = 0; j < boutons.length; j++){

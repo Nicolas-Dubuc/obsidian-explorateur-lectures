@@ -81,14 +81,25 @@ publié avec le code du plugin. Le `.gitignore` fourni l'exclut.
 
 ## Édition depuis la fiche d'un livre
 
-Chaque fiche offre un bouton « Ouvrir la note ». L'écriture est
+Chaque fiche offre des actions discrètes en icônes : ouvrir la
+note, et modifier si l'écriture est activée. L'écriture est
 désactivée par défaut. En activant le réglage « Activer l'écriture »,
-un panneau « Modifier » apparaît dans la fiche : note sur 10,
+l'icône crayon déplie un formulaire dans la fiche : note sur 10,
 étiquette de note, dates de début et de fin avec boutons
 « Aujourd'hui », et les sections Impressions, Good quotes et
 Final note. Le frontmatter est écrit avec l'API officielle
 d'Obsidian, le corps en préservant tout le reste du fichier, y
 compris les sections non éditables.
+
+## Plein écran
+
+Quand l'explorateur est la vue active, il prend tout l'écran :
+l'en-tête de la feuille et la barre de navigation mobile
+d'Obsidian sont masqués, le contenu touche les bords. Un petit
+bouton en haut à droite permet de sortir du plein écran, et
+l'interface normale revient dès qu'on change de vue. Le réglage
+« Plein écran », activé par défaut, permet de couper ce
+comportement.
 
 ## Installation
 
