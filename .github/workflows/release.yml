@@ -1,0 +1,27 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publier la release si elle n'existe pas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "Release $version deja publiee, rien a faire."
+          else
+            gh release create "$version" main.js manifest.json styles.css \
+              --title "v$version" \
+              --notes "Version $version du plugin Explorateur de lectures."
+          fi
