@@ -9,7 +9,7 @@
  * les réglages, de modifier sa note, ses dates et ses sections.
  *
  * Aucune donnée personnelle n'est embarquée : notes, couvertures et
- * configuration optionnelle sont lues dans le vault à l'exécution.
+ * couvertures sont lues dans le vault à l'exécution.
  * Ce fichier est généré par build.py, ne pas éditer main.js directement.
  */
 const { Plugin, ItemView, PluginSettingTab, Setting, Notice } =
@@ -94,12 +94,10 @@ function comparer(a, b) {
 /*
  * notes : [{ nom, frontmatter, corps }]
  * couvertures : Map nom de fichier -> base64 ou null
- * config : { collections: { "Fichier.md": [nom, numero] },
- *            citationsExclureDebut: "regex", citationsExclureContenu: "regex" }
- * La config vit dans le vault (explorateur/config.json), jamais dans le code.
+ * Les collections vivent dans les notes, champs collection et tome
+ * du frontmatter, avec déduction par sous-titre numéroté en secours.
  */
-function construireLivres(notes, couvertures, config) {
-  const collections = (config && config.collections) || {};
+function construireLivres(notes, couvertures) {
   const bruts = [];
   for (const note of notes) {
     if (note.nom === "Auteur - Titre.md") continue;
@@ -128,15 +126,11 @@ function construireLivres(notes, couvertures, config) {
         themes.add(cible);
       }
     }
-    let serie = null;
-    const manuelle = collections[b.nom];
-    if (Array.isArray(manuelle) && manuelle.length === 2) {
-      serie = { nom: String(manuelle[0]), numero: entier(manuelle[1]) };
-    } else if (manuelle && typeof manuelle === "object") {
-      serie = { nom: String(manuelle.nom), numero: entier(manuelle.numero) };
-    } else {
-      serie = serieDe(chaine(b.fm.subtitle), b.nom);
-    }
+    const collection = chaine(b.fm.collection);
+    const tome = entier(b.fm.tome);
+    const serie = collection && tome !== null
+      ? { nom: collection, numero: tome }
+      : serieDe(chaine(b.fm.subtitle), b.nom);
     return {
       fichier: b.nom,
       titre: b.titre,
@@ -212,18 +206,12 @@ function nettoyerCitation(texte) {
   return t.replace(/\s+/g, " ").trim();
 }
 
-function extraireCitations(livres, config) {
-  const exclureDebut = config && config.citationsExclureDebut
-    ? new RegExp(config.citationsExclureDebut, "i") : null;
-  const exclureContenu = config && config.citationsExclureContenu
-    ? new RegExp(config.citationsExclureContenu, "i") : null;
+function extraireCitations(livres) {
   const valide = (texte, explicite, minimum) => {
     if (!(minimum <= texte.length && texte.length <= CITATION_MAX)) return false;
     if (texte.split(/\s+/).filter(Boolean).length < 5) return false;
     if (texte.includes("[[")) return false;
     if (texte.includes("‘ -") || texte.startsWith("- But ")) return false;
-    if (exclureDebut && exclureDebut.test(texte)) return false;
-    if (exclureContenu && exclureContenu.test(texte)) return false;
     if (explicite && !/[.!?…]$/.test(texte) && texte.length < 55) return false;
     return true;
   };
@@ -245,31 +233,32 @@ function extraireCitations(livres, config) {
         citations.push({ texte, fichier: livre.fichier });
       }
     };
-    let span;
-    const reGuillemets = /«\s*([\s\S]*?)\s*»/g;
-    while ((span = reGuillemets.exec(section)) !== null) {
-      ajouter(span[1], true);
+    // Convention dans les notes : citation du livre en bloc Markdown,
+    // commentaire sur la citation en texte normal, jamais extrait.
+    const groupes = [];
+    let courant = [];
+    for (const ligne of section.split("\n")) {
+      const bloc = ligne.match(/^\s*>\s?(.*)$/);
+      if (bloc) {
+        courant.push(bloc[1]);
+      } else if (courant.length) {
+        groupes.push(courant);
+        courant = [];
+      }
     }
-    const paragraphes = section.split(/\n\s*\n/)
-      .map((x) => x.trim()).filter(Boolean);
-    for (const paragraphe of paragraphes) {
-      const propre = paragraphe.replace(/\s+/g, " ").trim();
-      if (propre.includes(":")) {
-        const idx = propre.indexOf(":");
-        const avant = propre.slice(0, idx);
-        const apres = propre.slice(idx + 1);
-        if (avant.length <= 90 &&
-            /(façon de dire|passage|citation|exemple|haha|alignement|mémoire|créativité|problème)/i.test(avant)) {
-          ajouter(apres);
-        }
-        if (/pas mal mieux/i.test(apres)) ajouter(avant);
+    if (courant.length) groupes.push(courant);
+    for (const lignes of groupes) {
+      const propre = lignes.join(" ").replace(/\s+/g, " ").trim();
+      let span;
+      const reGuillemets = /«\s*([\s\S]*?)\s*»/g;
+      while ((span = reGuillemets.exec(propre)) !== null) {
+        ajouter(span[1], true);
       }
       if (!propre.includes("«")) ajouter(propre);
-      const lignes = paragraphe.split("\n")
-        .map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
       if (lignes.length > 1 || propre.length > CITATION_MAX) {
-        for (const ligne of lignes) {
-          if (ligne.endsWith(":")) continue;
+        for (const brute of lignes) {
+          const ligne = brute.replace(/\s+/g, " ").trim();
+          if (!ligne || ligne.endsWith(":")) continue;
           if ((ligne.startsWith("—") || ligne.startsWith("-")) &&
               ligne.length < 75) continue;
           if (!/[.!?…»]$/.test(ligne)) continue;
@@ -644,15 +633,6 @@ class ExplorateurPlugin extends Plugin {
       .sort((x, y) => comparer(x.fichier.name, y.fichier.name));
     const prefixe = dossier ? dossier + "/" : "";
 
-    let config = {};
-    const fichierConfig = this.app.vault.getAbstractFileByPath(
-      prefixe + "explorateur/config.json");
-    if (fichierConfig) {
-      try {
-        config = JSON.parse(await this.app.vault.cachedRead(fichierConfig));
-      } catch (e) { config = {}; }
-    }
-
     const notes = [];
     const couvertures = new Map();
     const parFichier = new Map();
@@ -676,10 +656,10 @@ class ExplorateurPlugin extends Plugin {
       couvertures.set(nom, this.cacheCouvertures.get(cheminCouverture));
     }
 
-    const livres = construireLivres(notes, couvertures, config);
+    const livres = construireLivres(notes, couvertures);
     const donnees = {
       livres,
-      citations: extraireCitations(livres, config),
+      citations: extraireCitations(livres),
       dossier,
       parFichier,
     };

@@ -7,7 +7,7 @@ des époques de première parution. Compatible mobile et bureau.
 
 Le plugin lit les notes directement dans le vault, à chaque ouverture
 et à chaque modification. Aucune donnée personnelle n'est embarquée
-dans le code : notes, couvertures et configuration restent dans le
+dans le code : notes et couvertures restent dans le
 vault de chaque utilisateur.
 
 ## Format de notes attendu
@@ -19,7 +19,9 @@ frontmatter de cette forme :
 ---
 tag: livre
 title: Titre du livre
-subtitle: Nom de la collection 1
+subtitle: ""
+collection: Nom de la collection
+tome: 1
 original_title:
 author:
   - Nom de l'auteur
@@ -49,35 +51,25 @@ vers d'autres notes de livres créent les liens entre livres, et les
 wikilinks vers des notes de thèmes alimentent la constellation.
 Le statut est déduit des dates : terminé si `finished` est rempli,
 en cours si seul `started` est rempli, à venir sinon. La collection
-est déduite d'un sous-titre numéroté, par exemple « Ma série 3 ».
+vient des champs `collection` et `tome` du frontmatter. Sans eux,
+elle est déduite d'un sous-titre numéroté, par exemple « Ma série 3 ».
+
+Dans la section `## Good quotes`, une citation du livre s'écrit en
+bloc Markdown, préfixée par le signe supérieur. Un commentaire sur
+la citation reste en texte normal. Seuls les blocs alimentent la
+citation aléatoire de l'ouverture.
 
 Le dossier des notes est détecté automatiquement, c'est celui qui
 contient le plus de notes avec `tag: livre`. Un réglage permet de le
 forcer.
 
-## Couvertures et configuration optionnelle
+## Couvertures
 
-Deux éléments optionnels vivent dans un sous-dossier `explorateur/`
-du dossier des notes, dans le vault :
-
-- `explorateur/couvertures/<slug>.b64` : couverture en base64 texte.
-  Le slug est le nom de fichier sans extension, en minuscules, sans
-  accents, avec des tirets à la place des autres caractères.
-- `explorateur/config.json` : collections manuelles pour les séries
-  sans sous-titre numéroté, et motifs d'exclusion pour les citations.
-
-```json
-{
-  "collections": {
-    "Auteur - Titre.md": ["Nom de la collection", 1]
-  },
-  "citationsExclureDebut": "^(motif|autre motif)",
-  "citationsExclureContenu": "(motif)"
-}
-```
-
-Ce fichier contient des données personnelles, il ne doit jamais être
-publié avec le code du plugin. Le `.gitignore` fourni l'exclut.
+Les couvertures optionnelles vivent dans le vault, dans un
+sous-dossier `explorateur/` du dossier des notes :
+`explorateur/couvertures/<slug>.b64`, en base64 texte. Le slug est
+le nom de fichier sans extension, en minuscules, sans accents, avec
+des tirets à la place des autres caractères.
 
 ## Édition depuis la fiche d'un livre
 
@@ -137,13 +129,6 @@ python3 build.py --source /chemin/vers/generer.py
 node --check main.js
 ```
 
-Pour générer aussi le fichier de configuration du vault, à copier
-dans le dossier `explorateur/` des notes et à ne jamais publier :
-
-```bash
-python3 build.py --source /chemin/vers/generer.py \
-  --config-out /chemin/vers/explorateur/config.json
-```
 
 Les sources éditables sont dans `src/` : `plugin.js` pour le plugin,
 `bridge.js` et `bridge.css` pour le pont injecté dans l'interface.
@@ -153,7 +138,7 @@ Tests locaux, sans Obsidian réel, contre un dossier de notes et le
 générateur d'origine :
 
 ```bash
-NOTES_DIR=/chemin/vers/les/notes CONFIG=/chemin/vers/config.json \
+NOTES_DIR=/chemin/vers/les/notes \
   node tests/run-tests.js
 python3 tests/audit.py --notes-dir /chemin/vers/les/notes
 ```

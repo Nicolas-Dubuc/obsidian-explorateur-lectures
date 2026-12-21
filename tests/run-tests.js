@@ -4,7 +4,7 @@
  *
  * Compare le transform de données du plugin à la sortie du générateur
  * Python d'origine, sur un miroir de notes fourni par l'environnement :
- *   NOTES_DIR=/chemin/vers/les/notes CONFIG=/chemin/config.json \
+ *   NOTES_DIR=/chemin/vers/les/notes \
  *     node tests/run-tests.js
  * Aucune donnée personnelle n'est codée ici : les échantillons sont
  * choisis dans les données de référence à l'exécution.
@@ -17,7 +17,6 @@ const Module = require("module");
 
 const RACINE = path.join(__dirname, "..");
 const NOTES_DIR = process.env.NOTES_DIR || path.join(RACINE, "notes");
-const CONFIG = process.env.CONFIG || "/tmp/explorateur-config.json";
 
 let echecs = 0;
 function verifier(nom, condition, detail) {
@@ -92,7 +91,7 @@ function parseNote(texte) {
       }
     }
   }
-  for (const champ of ["total", "rating_num", "first_published"]) {
+  for (const champ of ["total", "rating_num", "first_published", "tome"]) {
     if (typeof fm[champ] === "string" && /^-?\d+$/.test(fm[champ])) {
       fm[champ] = parseInt(fm[champ], 10);
     }
@@ -115,10 +114,7 @@ for (const note of notes) {
     ? fs.readFileSync(chemin, "utf-8").replace(/\s+/g, "") || null
     : null);
 }
-const config = fs.existsSync(CONFIG)
-  ? JSON.parse(fs.readFileSync(CONFIG, "utf-8")) : {};
-
-const livres = internes.construireLivres(notes, couvertures, config);
+const livres = internes.construireLivres(notes, couvertures);
 verifier("nombre de livres", livres.length === reference.livres.length,
   livres.length + " contre " + reference.livres.length + " en référence");
 
@@ -147,7 +143,7 @@ verifier("livres identiques à la référence Python, champ par champ",
   livresDifferents + " différent(s), champs : " +
     (Array.from(champsDifferents).join(", ") || "aucun"));
 
-const citations = internes.extraireCitations(livres, config);
+const citations = internes.extraireCitations(livres);
 verifier("citations identiques à la référence Python",
   canonique(citations) === canonique(reference.citations),
   citations.length + " contre " + reference.citations.length);
@@ -314,6 +310,10 @@ verifier("barres : retour en haut réaffiche toujours",
   maj(40, -360, 2100) === true && etat.masquees === false);
 verifier("aucun dégradé dans les styles du plugin",
   !/gradient/.test(stylesCss) && !/gradient/.test(html.split(".pont{")[1] || ""));
+verifier("aucun config.json lu ni mentionné",
+  !mainJs.includes("config.json") &&
+  !fs.readFileSync(path.join(RACINE, "README.md"), "utf-8")
+    .includes("config.json"));
 verifier("aucune API Node ou Electron",
   !/require\("(fs|path|os|electron|child_process)"\)/.test(mainJs));
 
