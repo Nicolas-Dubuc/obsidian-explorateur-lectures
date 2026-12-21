@@ -1,0 +1,15 @@
+/* Explorateur de lectures : le panneau prend toute la place,
+   l'interface vit dans l'iframe et porte ses propres styles. */
+.explorateur-lectures-vue {
+  padding: 0;
+  overflow: hidden;
+  background: #232629;
+}
+
+.explorateur-lectures-cadre {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #232629;
+}

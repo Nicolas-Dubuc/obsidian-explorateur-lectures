@@ -1,0 +1,10 @@
+# Données personnelles du vault, jamais dans le dépôt public du plugin
+config.json
+collections.json
+*.b64
+
+# Artefacts locaux
+node_modules/
+__pycache__/
+.DS_Store
+*.log
