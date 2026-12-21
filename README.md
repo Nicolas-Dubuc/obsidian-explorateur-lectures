@@ -91,13 +91,14 @@ Final note. Le frontmatter est écrit avec l'API officielle
 d'Obsidian, le corps en préservant tout le reste du fichier, y
 compris les sections non éditables.
 
-## Plein écran
+## Plein écran dynamique
 
-Quand l'explorateur est la vue active, il prend tout l'écran :
-l'en-tête de la feuille et la barre de navigation mobile
-d'Obsidian sont masqués, le contenu touche les bords. Un petit
-bouton en haut à droite permet de sortir du plein écran, et
-l'interface normale revient dès qu'on change de vue. Le réglage
+Comme les notes Obsidian : en haut de l'explorateur, l'en-tête
+et la barre de navigation d'Obsidian sont visibles. Quand tu
+descends, elles disparaissent et l'interface prend tout
+l'écran, décalée sous la barre de statut. Quand tu remontes
+ou reviens en haut, elles réapparaissent. L'interface normale
+revient aussi dès qu'on change de vue. Le réglage
 « Plein écran », activé par défaut, permet de couper ce
 comportement.
 

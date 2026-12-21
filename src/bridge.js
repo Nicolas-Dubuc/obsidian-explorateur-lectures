@@ -164,15 +164,64 @@
     statut.className = "pont-statut " + (e.data.ok ? "ok" : "erreur");
   });
 
+
+  /* Défilement rapporté au plugin pour les barres dynamiques.
+     Capture sur le document pour attraper le défilement de la page
+     et celui des conteneurs internes (fiche, scène Époques).
+     Les bandeaux horizontaux sont ignorés. Les positions sont
+     suivies par conteneur, les deltas sont regroupés et envoyés
+     au plus une fois par frame. */
+  var positions = new WeakMap();
+  var enAttente = new Map();
+  var frameDemandee = false;
+
+  function envoyerDefilements(){
+    frameDemandee = false;
+    enAttente.forEach(function(mesure){
+      envoyer({type: "explorateur:defilement",
+               haut: mesure.haut, delta: mesure.delta});
+    });
+    enAttente.clear();
+  }
+
+  document.addEventListener("scroll", function(e){
+    var cible = e.target;
+    var haut;
+    if(cible === document || cible === document.documentElement ||
+       cible === document.body){
+      cible = document.scrollingElement || document.documentElement;
+      haut = window.scrollY || cible.scrollTop || 0;
+    } else {
+      if(!cible || typeof cible.scrollTop !== "number") return;
+      if(cible.scrollHeight <= cible.clientHeight + 4) return;
+      haut = cible.scrollTop;
+    }
+    var avant = positions.get(cible);
+    positions.set(cible, haut);
+    if(avant === undefined) return;
+    var delta = haut - avant;
+    if(!delta) return;
+    var mesure = enAttente.get(cible) || {haut: haut, delta: 0};
+    mesure.haut = haut;
+    mesure.delta += delta;
+    enAttente.set(cible, mesure);
+    if(!frameDemandee){
+      frameDemandee = true;
+      window.requestAnimationFrame(envoyerDefilements);
+    }
+  }, {capture: true, passive: true});
+
   var ouvrirOriginal = ouvrirDetail;
   ouvrirDetail = function(livre, retour){
     ouvrirOriginal(livre, retour);
     installerPont(livre);
+    envoyer({type: "explorateur:defilement-reset"});
     envoyer({type: "explorateur:detail", fichier: livre.fichier});
   };
   var fermerOriginal = fermerDetail;
   fermerDetail = function(){
     fermerOriginal();
+    envoyer({type: "explorateur:defilement-reset"});
     envoyer({type: "explorateur:detail", fichier: null});
   };
 

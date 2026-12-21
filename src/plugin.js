@@ -18,7 +18,7 @@ const { Plugin, ItemView, PluginSettingTab, Setting, Notice } =
 const GABARIT = __GABARIT_JSON__;
 const VIEW_TYPE = "explorateur-lectures-vue";
 const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true };
-const CLASSE_PLEIN_ECRAN = "explorateur-plein-ecran";
+const CLASSE_BARRES_MASQUEES = "explorateur-barres-masquees";
 const SECTIONS_EDITABLES = ["Impressions", "Good quotes", "Final note"];
 
 /* ---------- Normalisation, miroir du générateur Python ---------- */
@@ -322,6 +322,63 @@ function appliquerEditionCorps(contenu, sections) {
   return tete + corps;
 }
 
+
+/* ---------- Barres dynamiques selon le défilement ---------- */
+
+/*
+ * Comme les notes Obsidian : barres visibles en haut de la vue,
+ * masquées quand on descend, réaffichées quand on remonte.
+ * Hystérésis par accumulation : il faut descendre de 48 px de suite
+ * (et être à plus de 120 px du haut) pour masquer, remonter de
+ * 32 px de suite pour réafficher, et revenir à 80 px ou moins du
+ * haut réaffiche toujours. Après chaque bascule, 450 ms de
+ * refroidissement absorbent le saut de mise en page causé par
+ * l'apparition ou la disparition des barres, pour éviter le
+ * clignotement. Retourne vrai si l'état a changé.
+ */
+const BARRES_HAUT_VISIBLE = 80;
+const BARRES_HAUT_MASQUAGE = 120;
+const BARRES_SEUIL_DESCENTE = 48;
+const BARRES_SEUIL_MONTEE = 32;
+const BARRES_REFROIDISSEMENT = 450;
+
+function creerEtatBarres() {
+  return { masquees: false, accumule: 0, refroidissementJusqua: 0 };
+}
+
+function majEtatBarres(etat, haut, delta, maintenant) {
+  if (haut <= BARRES_HAUT_VISIBLE) {
+    etat.accumule = 0;
+    if (etat.masquees) {
+      etat.masquees = false;
+      etat.refroidissementJusqua = maintenant + BARRES_REFROIDISSEMENT;
+      return true;
+    }
+    return false;
+  }
+  if (maintenant < etat.refroidissementJusqua) {
+    etat.accumule = 0;
+    return false;
+  }
+  if (!delta) return false;
+  if ((delta > 0) !== (etat.accumule > 0)) etat.accumule = 0;
+  etat.accumule += delta;
+  if (!etat.masquees && haut > BARRES_HAUT_MASQUAGE &&
+      etat.accumule >= BARRES_SEUIL_DESCENTE) {
+    etat.masquees = true;
+    etat.accumule = 0;
+    etat.refroidissementJusqua = maintenant + BARRES_REFROIDISSEMENT;
+    return true;
+  }
+  if (etat.masquees && etat.accumule <= -BARRES_SEUIL_MONTEE) {
+    etat.masquees = false;
+    etat.accumule = 0;
+    etat.refroidissementJusqua = maintenant + BARRES_REFROIDISSEMENT;
+    return true;
+  }
+  return false;
+}
+
 /* ---------- HTML de l'iframe ---------- */
 
 function jsonPourScript(valeur) {
@@ -343,7 +400,6 @@ class ExplorateurView extends ItemView {
     super(leaf);
     this.plugin = plugin;
     this.iframe = null;
-    this.boutonSortie = null;
     this.detailOuvert = null;
     this.dernierHtml = null;
   }
@@ -363,30 +419,15 @@ class ExplorateurView extends ItemView {
     this.registerDomEvent(window, "message", (e) => this.surMessage(e));
     const feuille = conteneur.closest(".workspace-leaf");
     if (feuille) feuille.classList.add("explorateur-feuille");
-    this.boutonSortie = conteneur.createEl("button", {
-      cls: "explorateur-sortie-plein-ecran",
-      attr: {
-        type: "button",
-        "aria-label": "Quitter le plein écran",
-        title: "Quitter le plein écran",
-      },
-    });
-    this.boutonSortie.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-      'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ' +
-      'aria-hidden="true"><path d="M8 3v5H3"/><path d="M16 3v5h5"/>' +
-      '<path d="M8 21v-5H3"/><path d="M16 21v-5h5"/></svg>';
-    this.boutonSortie.style.display = "none";
-    this.registerDomEvent(this.boutonSortie, "click",
-      () => this.plugin.suspendrePleinEcran());
     await this.maj(true);
-    this.plugin.majPleinEcran();
+    this.plugin.majBarres();
   }
 
   async onClose() {
     const feuille = this.contentEl.closest(".workspace-leaf");
     if (feuille) feuille.classList.remove("explorateur-feuille");
-    this.plugin.majPleinEcran();
+    this.plugin.reinitialiserBarres();
+    this.plugin.majBarres();
   }
 
   async maj(force) {
@@ -396,7 +437,9 @@ class ExplorateurView extends ItemView {
       donnees, this.plugin.settings.ecriture, this.detailOuvert);
     if (!force && html === this.dernierHtml) return;
     this.dernierHtml = html;
+    this.plugin.reinitialiserBarres();
     this.iframe.srcdoc = html;
+    this.plugin.majBarres();
   }
 
   repondre(message) {
@@ -408,7 +451,11 @@ class ExplorateurView extends ItemView {
   async surMessage(e) {
     if (!this.iframe || e.source !== this.iframe.contentWindow) return;
     const data = e.data || {};
-    if (data.type === "explorateur:detail") {
+    if (data.type === "explorateur:defilement") {
+      this.plugin.surDefilement(data.haut, data.delta);
+    } else if (data.type === "explorateur:defilement-reset") {
+      this.plugin.etatBarres.accumule = 0;
+    } else if (data.type === "explorateur:detail") {
       this.detailOuvert = data.fichier || null;
     } else if (data.type === "explorateur:ouvrir-note") {
       const fichier = this.plugin.trouverFichier(data.fichier);
@@ -444,8 +491,8 @@ class ExplorateurPlugin extends Plugin {
     this.cacheCouvertures = new Map();
     this.dernieresDonnees = null;
     this.minuteur = null;
-    this.pleinEcranActif = false;
-    this.pleinEcranSuspendu = false;
+    this.barresMasquees = false;
+    this.etatBarres = creerEtatBarres();
     this.barreMasqueeParNous = false;
 
     this.registerView(VIEW_TYPE, (leaf) => new ExplorateurView(leaf, this));
@@ -470,14 +517,14 @@ class ExplorateurPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("rename", planifier));
     this.registerEvent(this.app.metadataCache.on("changed", planifier));
     this.registerEvent(this.app.workspace.on("active-leaf-change",
-      () => this.majPleinEcran()));
+      () => this.majBarres()));
     this.registerEvent(this.app.workspace.on("layout-change",
-      () => this.majPleinEcran()));
-    this.app.workspace.onLayoutReady(() => this.majPleinEcran());
+      () => this.majBarres()));
+    this.app.workspace.onLayoutReady(() => this.majBarres());
   }
 
   onunload() {
-    this.retirerPleinEcran();
+    this.retirerBarres();
   }
 
   vueActiveEstExplorateur() {
@@ -488,25 +535,38 @@ class ExplorateurPlugin extends Plugin {
   }
 
   /*
-   * Plein écran : quand la vue explorateur est la feuille active et
-   * que le réglage est activé, une classe sur body masque l'en-tête
-   * de la feuille et la barre de navigation mobile (styles.css).
-   * L'API interne mobileNavbar, quand elle existe, est aussi appelée
-   * pour les barres rendues hors du DOM par l'interface native.
-   * Tout est restauré dès que la feuille active change, que la vue
-   * se ferme, que le réglage est coupé ou que le plugin se décharge.
+   * Barres dynamiques, comme les notes : le pont dans l'iframe
+   * rapporte le défilement, la machine à états décide, et quand
+   * les barres doivent disparaître, une classe sur body masque
+   * l'en-tête de la feuille et la barre de navigation mobile
+   * (styles.css) et décale l'iframe sous la zone sûre du haut.
+   * L'API interne mobileNavbar, quand elle existe, est aussi
+   * appelée pour les barres rendues hors du DOM par l'interface
+   * native. Tout est restauré dès que la feuille active change,
+   * que la vue se ferme, que le réglage est coupé ou que le
+   * plugin se décharge. En haut de la vue, barres toujours
+   * visibles, donc jamais prisonnier.
    */
-  majPleinEcran() {
+  surDefilement(haut, delta) {
+    if (!this.settings || !this.settings.pleinEcran) return;
+    if (!this.vueActiveEstExplorateur()) return;
+    const change = majEtatBarres(
+      this.etatBarres, Number(haut) || 0, Number(delta) || 0, Date.now());
+    if (change) this.majBarres();
+  }
+
+  reinitialiserBarres() {
+    this.etatBarres = creerEtatBarres();
+  }
+
+  majBarres() {
     const chezNous = this.vueActiveEstExplorateur();
-    if (!chezNous) this.pleinEcranSuspendu = false;
+    if (!chezNous) this.reinitialiserBarres();
     const actif = Boolean(this.settings && this.settings.pleinEcran &&
-      chezNous && !this.pleinEcranSuspendu);
-    if (actif === this.pleinEcranActif) {
-      this.majBoutonsSortie(actif);
-      return;
-    }
-    this.pleinEcranActif = actif;
-    document.body.classList.toggle(CLASSE_PLEIN_ECRAN, actif);
+      chezNous && this.etatBarres.masquees);
+    if (actif === this.barresMasquees) return;
+    this.barresMasquees = actif;
+    document.body.classList.toggle(CLASSE_BARRES_MASQUEES, actif);
     const barre = this.app.mobileNavbar;
     try {
       if (actif && barre && typeof barre.hideNavigation === "function") {
@@ -518,27 +578,13 @@ class ExplorateurPlugin extends Plugin {
         this.barreMasqueeParNous = false;
       }
     } catch (e) { /* API interne absente ou changée, le CSS reste. */ }
-    this.majBoutonsSortie(actif);
   }
 
-  majBoutonsSortie(actif) {
-    for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-      const bouton = feuille.view && feuille.view.boutonSortie;
-      if (bouton) bouton.style.display = actif ? "" : "none";
-    }
-  }
-
-  suspendrePleinEcran() {
-    this.pleinEcranSuspendu = true;
-    this.majPleinEcran();
-  }
-
-  retirerPleinEcran() {
-    this.pleinEcranSuspendu = true;
-    this.majPleinEcran();
-    document.body.classList.remove(CLASSE_PLEIN_ECRAN);
-    this.pleinEcranActif = false;
-    this.majBoutonsSortie(false);
+  retirerBarres() {
+    this.reinitialiserBarres();
+    this.majBarres();
+    document.body.classList.remove(CLASSE_BARRES_MASQUEES);
+    this.barresMasquees = false;
   }
 
   async activerVue() {
@@ -688,7 +734,8 @@ class ExplorateurPlugin extends Plugin {
 
   async sauverReglages() {
     await this.saveData(this.settings);
-    this.majPleinEcran();
+    if (!this.settings.pleinEcran) this.reinitialiserBarres();
+    this.majBarres();
     for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (feuille.view && feuille.view.maj) feuille.view.maj(true);
     }
@@ -717,10 +764,10 @@ class ReglagesTab extends PluginSettingTab {
         }));
     new Setting(containerEl)
       .setName("Plein écran")
-      .setDesc("Quand l'explorateur est la vue active, masque " +
-        "l'en-tête et la barre de navigation d'Obsidian pour que " +
-        "l'interface prenne tout l'écran. Un petit bouton en haut " +
-        "à droite permet de sortir du plein écran.")
+      .setDesc("Comme les notes : quand tu descends dans " +
+        "l'explorateur, l'en-tête et la barre de navigation " +
+        "d'Obsidian disparaissent, quand tu remontes ou reviens " +
+        "en haut, elles réapparaissent.")
       .addToggle((bascule) => bascule
         .setValue(this.plugin.settings.pleinEcran)
         .onChange(async (valeur) => {
@@ -751,5 +798,7 @@ module.exports._internes = {
   extraireCorps,
   slugCouverture,
   serieDe,
+  creerEtatBarres,
+  majEtatBarres,
   GABARIT,
 };

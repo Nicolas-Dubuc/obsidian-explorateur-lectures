@@ -275,12 +275,43 @@ verifier("seul require : obsidian",
   requires.length === 1 && requires[0] === "obsidian",
   requires.join(", "));
 const stylesCss = fs.readFileSync(path.join(RACINE, "styles.css"), "utf-8");
-verifier("plein écran : classe body, en-tête et barre mobile masqués",
-  mainJs.includes("explorateur-plein-ecran") &&
+verifier("barres dynamiques : classe body, en-tête et barre mobile masqués",
+  mainJs.includes("explorateur-barres-masquees") &&
   mainJs.includes("pleinEcran: true") &&
-  stylesCss.includes("body.explorateur-plein-ecran .mobile-navbar") &&
-  stylesCss.includes(".view-header") &&
-  stylesCss.includes(".explorateur-sortie-plein-ecran"));
+  stylesCss.includes("body.explorateur-barres-masquees .mobile-navbar") &&
+  stylesCss.includes(".view-header"));
+verifier("zone sûre du haut : iframe décalée sous la barre de statut",
+  stylesCss.includes(
+    "body.explorateur-barres-masquees .explorateur-lectures-cadre") &&
+  stylesCss.includes("top: env(safe-area-inset-top, 0px)") &&
+  stylesCss.includes("height: calc(100% - env(safe-area-inset-top, 0px))"));
+verifier("plus de bouton de sortie flottant",
+  !mainJs.includes("explorateur-sortie-plein-ecran") &&
+  !stylesCss.includes("explorateur-sortie-plein-ecran"));
+verifier("pont de défilement : capture, rAF, messages",
+  html.includes("explorateur:defilement") &&
+  html.includes("requestAnimationFrame") &&
+  html.includes("{capture: true, passive: true}"));
+
+/* Machine à états des barres : seuils, hystérésis, refroidissement. */
+const etat = internes.creerEtatBarres();
+const maj = (haut, delta, t) => internes.majEtatBarres(etat, haut, delta, t);
+verifier("barres : visibles en haut, petit défilement sans effet",
+  maj(0, 0, 0) === false && maj(60, 60, 10) === false &&
+  etat.masquees === false);
+verifier("barres : descente franche au-delà de 120 masque",
+  maj(130, 70, 20) === true && etat.masquees === true);
+verifier("barres : refroidissement absorbe le saut de mise en page",
+  maj(90, -40, 100) === false && etat.masquees === true);
+verifier("barres : remontée de 32 après refroidissement réaffiche",
+  maj(200, -20, 600) === false && maj(180, -20, 650) === true &&
+  etat.masquees === false);
+verifier("barres : accumulation cassée par un changement de sens",
+  maj(300, 40, 1200) === false && maj(290, -10, 1250) === false &&
+  maj(330, 40, 1300) === false && etat.masquees === false);
+verifier("barres : retour en haut réaffiche toujours",
+  maj(400, 60, 2000) === true && etat.masquees === true &&
+  maj(40, -360, 2100) === true && etat.masquees === false);
 verifier("aucun dégradé dans les styles du plugin",
   !/gradient/.test(stylesCss) && !/gradient/.test(html.split(".pont{")[1] || ""));
 verifier("aucune API Node ou Electron",
