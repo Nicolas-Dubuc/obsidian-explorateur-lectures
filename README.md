@@ -157,4 +157,4 @@ python3 tests/audit.py --notes-dir /chemin/vers/les/notes
 
 ## Licence
 
-À déterminer avant publication.
+MIT. Voir le fichier LICENSE.
