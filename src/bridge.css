@@ -29,8 +29,13 @@ body.vue-epoques .app{padding-top:0}
 body.barres-masquees .masque-haut{opacity:0}
 .barre-outils{top:calc(var(--bas-entete) + 4px);
   transition:transform .25s ease}
-body.barres-masquees .barre-outils{
-  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
+/* Aucune regle CSS de translation pour la barre : bridge.js
+   est seul proprietaire de son transform, plafond citation
+   compris. En v0.2.9, le plafond valait 0 avant le collage,
+   le style en ligne etait efface, et la regle CSS
+   body.barres-masquees appliquait alors la translation
+   complete : la rangee remontait sur la citation longue,
+   reproduit en Chrome, chevauchement de 54 px. */
 
 /* Boutons compacts permanents : le petit style subtil du haut
    compact de la v0.2.6 est maintenant l'etat normal, barres
@@ -74,10 +79,6 @@ body.barres-masquees .barre-outils{
 body.barres-masquees .flou-haut{opacity:1}
 body.vue-epoques .flou-haut{opacity:0}
 .barre-outils.cap-citation{transition:none}
-@media (max-width:759px){
-  body.barres-masquees .barre-outils{
-    transform:translateY(calc(var(--zone-sure) - 15px - var(--bas-entete)))}
-}
 /* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
    elle monte juste sous la zone sure comme la barre Filtres. */
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
@@ -168,6 +169,15 @@ body.barres-masquees .chrono-entete{
     transition:transform .25s ease}
   body.barres-masquees .navigation{transform:translateY(0)}
 }
+.detail-couverture{position:relative}
+.couverture-crayon{position:absolute;right:6px;bottom:6px;width:44px;
+  height:44px;border:0;border-radius:999px;display:grid;
+  place-items:center;padding:0;cursor:pointer;color:var(--turq-pale);
+  background:rgba(29,32,35,.78);border:1px solid rgba(69,214,208,.4);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  -webkit-tap-highlight-color:transparent}
+.couverture-crayon svg{width:19px;height:19px;display:block}
+.couverture-crayon:active{transform:scale(.94)}
 .pont{margin:8px 0 2px}
 .pont-actions{display:flex;justify-content:flex-end;gap:2px}
 .pont-icone{width:44px;height:44px;min-width:44px;border:0;

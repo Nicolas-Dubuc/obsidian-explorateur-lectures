@@ -44,6 +44,26 @@
   function installerPont(livre){
     var feuille = document.getElementById("feuille");
     if(!feuille || feuille.querySelector(".pont")) return;
+    /* Crayon sur la couverture, aussi sur la tuile neutre :
+       ouvre la recherche pre-remplie titre et auteur, choisir
+       un candidat ne swappe que la couverture. */
+    var zoneCouverture = feuille.querySelector(".detail-couverture");
+    if(zoneCouverture && !zoneCouverture.querySelector(".couverture-crayon")){
+      var crayon = document.createElement("button");
+      crayon.type = "button";
+      crayon.className = "couverture-crayon";
+      crayon.setAttribute("aria-label", "Changer la couverture");
+      crayon.title = "Changer la couverture";
+      crayon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+        'stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/>' +
+        '<path d="m15 5 4 4"/></svg>';
+      crayon.addEventListener("click", function(){
+        ouvrirCouverture(livre);
+      });
+      zoneCouverture.appendChild(crayon);
+    }
     var bloc = document.createElement("div");
     bloc.className = "pont";
     var iconeNote = '<svg viewBox="0 0 24 24" fill="none" ' +
@@ -171,6 +191,9 @@
     candidat: null,
     doublons: null,
     confirmerDoublon: false,
+    mode: "ajout",
+    livreCible: null,
+    couvertureChangee: false,
   };
 
   function categoriesExistantes(){
@@ -244,6 +267,9 @@
     voile.addEventListener("click", function(e){
       if(e.target === voile) fermerAjout();
     });
+    ajout.mode = "ajout";
+    ajout.livreCible = null;
+    ajout.couvertureChangee = false;
     ajout.etape = "recherche";
     ajout.candidats = [];
     ajout.doublons = null;
@@ -252,10 +278,90 @@
     rendreAjout();
   }
 
+  /* Changer la couverture depuis la fiche : meme panneau,
+     meme recherche, pre-rempli titre et auteur seulement,
+     ISBN vide et langue libre pour laisser plus de choix,
+     recherche lancee tout de suite. Choisir un candidat ne
+     touche que le fichier couverture, jamais la note. */
+  function ouvrirCouverture(livre){
+    ouvrirAjout();
+    ajout.mode = "couverture";
+    ajout.livreCible = livre;
+    ajout.saisie = livre.titre || "";
+    ajout.auteur = (livre.auteurs || [])[0] || "";
+    ajout.langue = "";
+    lancerRecherche(ajout.saisie, null);
+  }
+
+  function choisirCouverture(c){
+    var statut = document.getElementById("ajout-statut-candidats");
+    var refuser = function(message){
+      if(statut){
+        statut.textContent = message;
+        statut.className = "pont-statut erreur";
+      }
+    };
+    if(!ECRITURE){
+      refuser("L\u2019écriture est désactivée dans les réglages " +
+        "du plugin. Active « Activer l\u2019écriture » pour " +
+        "changer la couverture.");
+      return;
+    }
+    if(!c.couverture_url){
+      refuser("Ce candidat n\u2019a pas de couverture " +
+        "téléchargeable, rien n\u2019a été changé.");
+      return;
+    }
+    ajout.idRequete++;
+    if(statut){
+      statut.textContent = "Téléchargement de la couverture…";
+      statut.className = "pont-statut";
+    }
+    envoyer({type: "explorateur:changer-couverture",
+             id: ajout.idRequete,
+             fichier: ajout.livreCible.fichier,
+             couvertureUrl: c.couverture_url});
+  }
+
+  function appliquerNouvelleCouverture(b64){
+    var livre = ajout.livreCible;
+    if(!livre || !b64) return;
+    livre.couverture = b64;
+    var src = "data:image/jpeg;base64," + b64;
+    var zone = document.querySelector(
+      "#feuille .detail-couverture");
+    if(zone){
+      var img = zone.querySelector("img");
+      if(img){
+        img.src = src;
+      } else {
+        var vide = zone.querySelector(".couverture-vide");
+        var nouvelle = document.createElement("img");
+        nouvelle.src = src;
+        nouvelle.alt = "Couverture de " + livre.titre;
+        if(vide) zone.replaceChild(nouvelle, vide);
+        else zone.insertBefore(nouvelle, zone.firstChild);
+      }
+    }
+    /* Autres vues deja rendues : memes images, par fichier.
+       LIVRES est deja a jour pour les prochains rendus. */
+    document.querySelectorAll("[data-fichier]").forEach(
+      function(el){
+        if(el.dataset.fichier !== livre.fichier) return;
+        el.querySelectorAll("img").forEach(function(i){
+          i.src = src;
+        });
+      });
+  }
+
   function fermerAjout(){
     var voile = document.getElementById("ajout-livre");
     if(voile) voile.remove();
-    envoyer({type: "explorateur:ajout-ferme"});
+    envoyer({type: "explorateur:ajout-ferme",
+             couvertureChangee: Boolean(ajout.couvertureChangee)});
+    ajout.couvertureChangee = false;
+    ajout.mode = "ajout";
+    ajout.livreCible = null;
   }
 
   function enteteAjout(titre){
@@ -285,10 +391,23 @@
   }
 
   function rendreRecherche(panneau){
-    panneau.innerHTML = enteteAjout("Ajouter un livre") +
-      '<p class="ajout-aide">Un ISBN, avec ou sans tirets, ou un ' +
-      'titre. Les éditions françaises viennent du catalogue de la ' +
-      'BnF, les autres et les couvertures d\u2019Open Library.</p>' +
+    var couverture = ajout.mode === "couverture";
+    panneau.innerHTML = enteteAjout(couverture
+        ? "Changer la couverture" : "Ajouter un livre") +
+      '<p class="ajout-aide">' + (couverture
+        ? "Choisis une édition : seule la couverture de ce " +
+          "livre sera remplacée, la note ne change pas. " +
+          "Modifie le titre ou l\u2019auteur pour élargir."
+        : "Un ISBN, avec ou sans tirets, ou un " +
+          "titre. Les éditions françaises viennent du catalogue de la " +
+          "BnF, les autres et les couvertures d\u2019Open Library.") +
+      '</p>' +
+      (couverture && !ECRITURE
+        ? '<p class="ajout-aide">L\u2019écriture est désactivée ' +
+          'dans les réglages du plugin. La recherche et les ' +
+          'candidats restent consultables, mais changer la ' +
+          'couverture demande d\u2019activer ' +
+          '« Activer l\u2019écriture ».</p>' : '') +
       '<form id="ajout-form-recherche" class="pont-form ajout-form">' +
       '<div class="pont-champ"><label for="ajout-saisie">' +
       'ISBN ou titre</label>' +
@@ -311,11 +430,13 @@
       '>peu importe</option></select></div>' +
       '<p class="pont-statut" id="ajout-statut" aria-live="polite"></p>' +
       '<div class="pont-actions ajout-actions">' +
+      (couverture ? '' :
       '<button type="button" class="pont-bouton secondaire-bouton" ' +
-      'id="ajout-manuel">Saisie manuelle</button>' +
+      'id="ajout-manuel">Saisie manuelle</button>') +
       '<button type="submit" class="pont-bouton">Rechercher</button>' +
       '</div></form>';
-    document.getElementById("ajout-manuel").addEventListener("click",
+    var manuel = document.getElementById("ajout-manuel");
+    if(manuel) manuel.addEventListener("click",
       function(){
         var saisie = document.getElementById("ajout-saisie").value.trim();
         ajout.saisie = saisie;
@@ -390,6 +511,18 @@
     if(ajout.requete && ajout.requete.secours_titre){
       badges += '<span class="ajout-badge autre">Secours par titre</span>';
     }
+    if(ajout.mode === "couverture" && ajout.livreCible){
+      var isbnLivre = String(ajout.livreCible.isbn || "")
+        .replace(/[^0-9Xx]/g, " ").split(/\s+/);
+      if(c.isbn13 && isbnLivre.indexOf(c.isbn13) >= 0){
+        badges += '<span class="ajout-badge exact">' +
+          'Édition de ta note</span>';
+      }
+      if(!c.couverture_url){
+        badges += '<span class="ajout-badge autre">' +
+          'Sans couverture</span>';
+      }
+    }
     if(c.format === "audio"){
       badges += '<span class="ajout-badge audio">Audio</span>';
     } else if(c.format){
@@ -400,7 +533,17 @@
   }
 
   function rendreCandidats(panneau){
-    var html = enteteAjout("Choisir l\u2019édition");
+    var couverture = ajout.mode === "couverture";
+    var html = enteteAjout(couverture
+      ? "Choisir la couverture" : "Choisir l\u2019édition");
+    if(couverture){
+      html += '<p class="ajout-aide">Toucher une édition ' +
+        'remplace seulement la couverture de ce livre.</p>' +
+        (ECRITURE ? '' :
+        '<p class="ajout-aide">L\u2019écriture est désactivée ' +
+        'dans les réglages du plugin, aucun changement ' +
+        'possible pour le moment.</p>');
+    }
     var erreurs = Object.keys(ajout.erreurs || {});
     if(erreurs.length){
       html += '<p class="ajout-aide">Source sans réponse : ' +
@@ -417,7 +560,9 @@
         'éditions, jamais présentées comme celle demandée.</p>' +
         '<div class="pont-champ"><label for="ajout-titre-secours">' +
         'Titre du livre, pour chercher autrement</label>' +
-        '<input type="text" id="ajout-titre-secours" autocomplete="off">' +
+        '<input type="text" id="ajout-titre-secours" autocomplete="off" ' +
+        'value="' + echapper(couverture && ajout.livreCible
+          ? ajout.livreCible.titre : "") + '">' +
         '</div><div class="pont-actions ajout-actions">' +
         '<button type="button" class="pont-bouton" ' +
         'id="ajout-lancer-secours">Chercher par titre</button>' +
@@ -425,8 +570,13 @@
     }
     if(!ajout.candidats.length){
       html += '<p class="ajout-aide">Aucun candidat trouvé. ' +
-        'La saisie manuelle crée la même note, sans recommencer.</p>';
+        (couverture
+          ? "Essaie un titre plus court ou sans l\u2019auteur."
+          : "La saisie manuelle crée la même note, sans recommencer.") +
+        '</p>';
     }
+    html += '<p class="pont-statut" id="ajout-statut-candidats" ' +
+      'aria-live="polite"></p>';
     html += '<div class="ajout-candidats">';
     ajout.candidats.forEach(function(c, i){
       var meta = [c.editeur, c.date_parution,
@@ -452,8 +602,9 @@
     html += '</div><div class="pont-actions ajout-actions">' +
       '<button type="button" class="pont-bouton secondaire-bouton" ' +
       'id="ajout-retour">Nouvelle recherche</button>' +
+      (couverture ? '' :
       '<button type="button" class="pont-bouton secondaire-bouton" ' +
-      'id="ajout-manuel-2">Saisie manuelle</button></div>';
+      'id="ajout-manuel-2">Saisie manuelle</button>') + '</div>';
     panneau.innerHTML = html;
     var secours = document.getElementById("ajout-lancer-secours");
     if(secours){
@@ -465,13 +616,15 @@
     }
     panneau.querySelectorAll("[data-candidat]").forEach(function(b){
       b.addEventListener("click", function(){
-        ouvrirFormulaire(
-          ajout.candidats[Number(b.dataset.candidat)], null);
+        var candidat = ajout.candidats[Number(b.dataset.candidat)];
+        if(ajout.mode === "couverture") choisirCouverture(candidat);
+        else ouvrirFormulaire(candidat, null);
       });
     });
     document.getElementById("ajout-retour").addEventListener("click",
       function(){ ajout.etape = "recherche"; rendreAjout(); });
-    document.getElementById("ajout-manuel-2").addEventListener("click",
+    var manuel2 = document.getElementById("ajout-manuel-2");
+    if(manuel2) manuel2.addEventListener("click",
       function(){ ouvrirFormulaire(null, ajout.saisie); });
   }
 
@@ -751,6 +904,18 @@
       ajout.erreurs = data.resultat.erreursSources || {};
       ajout.etape = "candidats";
       rendreAjout();
+    } else if(data.type === "explorateur:couverture-resultat"){
+      var statutCouv = document.getElementById(
+        "ajout-statut-candidats");
+      if(data.ok){
+        ajout.couvertureChangee = true;
+        appliquerNouvelleCouverture(data.couvertureB64);
+        fermerAjout();
+      } else if(statutCouv){
+        statutCouv.textContent = data.message ||
+          "Couverture impossible, rien n\u2019a été changé.";
+        statutCouv.className = "pont-statut erreur";
+      }
     } else if(data.type === "explorateur:creation-resultat"){
       if(data.ok){
         ajout.fichierCree = data.fichier;
@@ -851,7 +1016,7 @@
     if(!barreOutils || !citationEntete) return;
     if(document.body.classList.contains("vue-epoques") ||
        document.body.classList.contains("vue-encours")){
-      barreOutils.style.transform = "";
+      barreOutils.style.transform = "translateY(0px)";
       barreOutils.classList.remove("cap-citation");
       return;
     }
@@ -874,8 +1039,13 @@
     var ty = calculerCapCitation(desiree, basCitation, hautNaturel);
     var plafonnee = ty > desiree + 0.5;
     barreOutils.classList.toggle("cap-citation", plafonnee);
-    barreOutils.style.transform =
-      ty ? "translateY(" + ty + "px)" : "";
+    /* Toujours un transform explicite, 0 compris : effacer le
+       style en ligne laissait la regle CSS des barres masquees
+       appliquer la translation complete par-dessus le
+       plafond, la rangee remontait sur la citation longue
+       avant le collage. La regle CSS a aussi ete retiree,
+       ce code est seul proprietaire de la translation. */
+    barreOutils.style.transform = "translateY(" + ty + "px)";
   }
   function planifierCapCitation(){
     if(capFrame) return;
@@ -913,6 +1083,7 @@
     }
     if(e.data.type === "explorateur:recherche-etat" ||
        e.data.type === "explorateur:recherche-resultat" ||
+       e.data.type === "explorateur:couverture-resultat" ||
        e.data.type === "explorateur:creation-resultat"){
       surMessageAjout(e.data);
       return;
@@ -945,7 +1116,10 @@
   }
 
   document.addEventListener("scroll", function(e){
-    planifierCapCitation();
+    /* Synchrone, avant la peinture : un rAF de retard pendant
+       un defilement rapide laisserait la rangee toucher
+       l'attribution une frame. Deux rectangles lus, pas cher. */
+    majCapCitation();
     var cible = e.target;
     var haut;
     if(cible === document || cible === document.documentElement ||

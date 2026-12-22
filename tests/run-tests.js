@@ -430,9 +430,7 @@ verifier("haut adaptatif : géométrie mesurée, Filtres sous l'en-tête réel",
   html.includes("--bas-entete:106px;--zone-sure:54px") &&
   html.includes(".app{padding-top:calc(var(--bas-entete) + 8px)}") &&
   html.includes(".barre-outils{top:calc(var(--bas-entete) + 4px);") &&
-  html.includes("body.barres-masquees .barre-outils{") &&
-  html.includes(
-    "transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))") &&
+  html.includes("telephone ? zone - 15 - bas : zone - bas") &&
   html.includes(".masque-haut{position:fixed") &&
   html.includes("height:calc(var(--bas-entete) + 8px)") &&
   html.includes("body.barres-masquees .masque-haut{opacity:0}") &&
@@ -525,8 +523,7 @@ verifier("v0.2.7 : style compact permanent, aucun retour au gros format",
     "justify-content:flex-start;gap:10px;height:38px}") &&
   !html.includes("body.barres-masquees .bouton-filtres{min-height:34px") &&
   !html.includes("padding-left:104px") &&
-  html.includes("body.barres-masquees .barre-outils{\n" +
-    "    transform:translateY(calc(var(--zone-sure) - 15px - var(--bas-entete)))}") &&
+  html.includes("telephone ? zone - 15 - bas : zone - bas") &&
   geoCaptures.basEntete + 4 + 10 === 134 &&
   geoCaptures.zoneSure - 2 === 52);
 verifier("v0.2.7 : flou progressif de contenu, heure native intacte",
@@ -568,8 +565,8 @@ verifier("v0.2.8 : fiche montée juste sous la zone sûre, sans vide",
   874 - (874 - geoCaptures.zoneSure - 4) === 58 &&
   geoCaptures.zoneSure + 10 === 64);
 verifier("v0.2.8 : rangée compacte montée, encore plus haut en v0.2.9",
-  html.includes("transform:translateY(calc(var(--zone-sure) - 15px - var(--bas-entete)))") &&
-  !html.includes("calc(var(--zone-sure) - 7px - var(--bas-entete))") &&
+  html.includes("telephone ? zone - 15 - bas : zone - bas") &&
+  !html.includes("zone - 7 - bas") &&
   geoCaptures.basEntete + 4 === 124 &&
   geoCaptures.basEntete + 4 + 10 === 134 &&
   geoCaptures.zoneSure - 11 === 43 &&
@@ -603,8 +600,7 @@ verifier("v0.2.9 : fiche fixe dans les deux états des barres",
   874 - (874 - geoCaptures.zoneSure - 4) === 58 &&
   geoCaptures.zoneSure + 10 === 64);
 verifier("v0.2.9 : boutons plus hauts, marge sous l'heure",
-  html.includes(
-    "transform:translateY(calc(var(--zone-sure) - 15px - var(--bas-entete)))") &&
+  html.includes("telephone ? zone - 15 - bas : zone - bas") &&
   geoCaptures.basEntete + 4 + (54 - 15 - 120) === 43 &&
   geoCaptures.zoneSure - 2 === 52 &&
   52 - 47 === 5 && 18 + 176 === 194 && 194 < 290);
@@ -632,6 +628,40 @@ verifier("v0.2.9 : plafond citation longue, relâche sans saut",
   calculerCapCitation(-81, -200, 124) === -81 &&
   /* Barres visibles : aucune translation. */
   calculerCapCitation(0, 340, 348) === 0);
+/* v0.3.0, retour du 22 dec. 2026 a 9 h 17 : le plafond
+   citation ne tenait pas sur iPhone. Reproduit en Chrome
+   reel 402 par 874, citation longue, balayage de defilement :
+   chevauchement maximal 54 px, hauteur complete de la
+   rangee, sur 30 positions. Cause : avant le collage le
+   plafond vaut 0, le style en ligne etait efface, et la
+   regle CSS body.barres-masquees appliquait la translation
+   complete par-dessus le plafond. Correction : bridge.js
+   seul proprietaire du transform, toujours explicite 0
+   compris, regles CSS retirees, recalcul synchrone au
+   defilement. Meme balayage apres : 0 px partout, citation
+   courte aussi, position haute finale inchangee a y 43. */
+verifier("v0.3.0 : plafond citation, JS seul proprietaire du transform",
+  !html.includes("body.barres-masquees .barre-outils{\n  transform:") &&
+  !html.includes(".barre-outils{\n  transform:translateY(calc") &&
+  html.includes('barreOutils.style.transform = "translateY(" + ty + "px)";') &&
+  html.includes('barreOutils.style.transform = "translateY(0px)";') &&
+  !html.includes('barreOutils.style.transform = "";') &&
+  html.includes("majCapCitation();\n    var cible = e.target;") &&
+  calculerCapCitation(-81, 413, 421) === 0 &&
+  421 + calculerCapCitation(-81, 413, 421) === 413 + 8);
+verifier("v0.3.0 : crayon couverture, recherche titre auteur seulement",
+  html.includes("couverture-crayon") &&
+  html.includes("Changer la couverture") &&
+  html.includes("ouvrirCouverture(livre)") &&
+  html.includes("ajout.saisie = livre.titre") &&
+  html.includes("ajout.auteur = (livre.auteurs || [])[0]") &&
+  html.includes('ajout.langue = "";') &&
+  html.includes("explorateur:changer-couverture") &&
+  html.includes("explorateur:couverture-resultat") &&
+  html.includes("Édition de ta note") &&
+  html.includes("Sans couverture") &&
+  mainJs.includes("changerCouverture") &&
+  mainJs.includes("couvertureChangee"));
 verifier("v0.2.9 : Époques clippé au début de la frise, sans reste",
   html.includes(
     ".chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}") &&
@@ -968,6 +998,9 @@ async function testsAjout() {
       createFolder: async (chemin) => {
         fichiersVault.set(chemin, null);
       },
+      modify: async (fichier, contenuNote) => {
+        fichiersVault.set(fichier.path, contenuNote);
+      },
     },
     metadataCache: { getFileCache: () => null },
   };
@@ -997,6 +1030,35 @@ async function testsAjout() {
   verifier("création : écriture désactivée bloque avec message clair",
     !bloque.ok && bloque.code === "ecriture_desactivee" &&
     bloque.message.includes("désactivée"));
+
+  /* Swap de couverture sur copie : seul le .b64 change,
+     la note reste identique octet pour octet. */
+  instance.settings.ecriture = true;
+  instance.dernieresDonnees = { parFichier: new Map([[cheminNote,
+    { name: cheminNote, path: cheminNote,
+      parent: { path: "/" } }]]) };
+  const noteAvant = fichiersVault.get(cheminNote);
+  fichiersVault.set(cheminCouv, "ANCIENNECOUVERTURE");
+  const swap = await instance.changerCouverture(cheminNote,
+    "https://covers.openlibrary.org/b/id/777-L.jpg");
+  verifier("couverture : swap remplace le .b64, note intacte",
+    swap.ok && swap.couvertureB64 &&
+    fichiersVault.get(cheminCouv) === swap.couvertureB64 &&
+    fichiersVault.get(cheminCouv) !== "ANCIENNECOUVERTURE" &&
+    fichiersVault.get(cheminNote) === noteAvant,
+    swap.message);
+  const swapSans = await instance.changerCouverture(
+    cheminNote, null);
+  verifier("couverture : candidat sans image refuse sans changer",
+    !swapSans.ok && swapSans.code === "sans_couverture" &&
+    fichiersVault.get(cheminCouv) === swap.couvertureB64 &&
+    fichiersVault.get(cheminNote) === noteAvant);
+  instance.settings.ecriture = false;
+  const swapBloque = await instance.changerCouverture(cheminNote,
+    "https://covers.openlibrary.org/b/id/777-L.jpg");
+  verifier("couverture : ecriture desactivee bloque cote plugin",
+    !swapBloque.ok && swapBloque.code === "ecriture_desactivee" &&
+    fichiersVault.get(cheminNote) === noteAvant);
 
   verifier("interface ajout : bouton, écrans, messages du pont",
     html.includes("ajout-ouvrir") &&

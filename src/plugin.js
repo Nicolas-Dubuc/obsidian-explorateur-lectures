@@ -1525,15 +1525,51 @@ class ExplorateurView extends ItemView {
           message: String(err && err.message ? err.message : err),
         });
       }
+    } else if (data.type === "explorateur:changer-couverture") {
+      /* Suspendre avant l'ecriture : le fichier .b64 modifie
+         declencherait sinon un rechargement de l'iframe,
+         fiche et defilement perdus. Le pont met a jour les
+         images sur place, la fermeture resynchronise le HTML
+         de reference sans recharger. */
+      this.suspendreRafraichissement = true;
+      try {
+        const resultat = await this.plugin.changerCouverture(
+          data.fichier, data.couvertureUrl || null);
+        if (!resultat.ok) this.suspendreRafraichissement = false;
+        this.repondre({
+          type: "explorateur:couverture-resultat",
+          id: data.id, ...resultat,
+        });
+      } catch (err) {
+        this.suspendreRafraichissement = false;
+        this.repondre({
+          type: "explorateur:couverture-resultat",
+          id: data.id, ok: false,
+          message: "Échec : " +
+            (err && err.message ? err.message : err) +
+            ", rien n'a été changé.",
+        });
+      }
     } else if (data.type === "explorateur:ajout-ouvert") {
       this.panneauOuvert = true;
       this.plugin.majPanneauOuvert();
     } else if (data.type === "explorateur:ajout-ferme") {
-      this.panneauOuvert = false;
+      /* La fiche peut encore etre ouverte sous le panneau. */
+      this.panneauOuvert = Boolean(this.detailOuvert);
       this.plugin.majPanneauOuvert();
       if (this.suspendreRafraichissement) {
         this.suspendreRafraichissement = false;
-        this.maj(true);
+        if (data.couvertureChangee) {
+          /* Couverture deja a jour sur place dans l'iframe :
+             resynchroniser le HTML de reference en silence,
+             sans recharger, fiche et defilement preserves. */
+          const donnees = await this.plugin.lireDonnees();
+          this.dernierHtml = construireHtml(
+            donnees, this.plugin.settings.ecriture,
+            this.detailOuvert);
+        } else {
+          this.maj(true);
+        }
       }
     } else if (data.type === "explorateur:enregistrer") {
       try {
@@ -1951,6 +1987,64 @@ class ExplorateurPlugin extends Plugin {
     }
     return { ok: true, fichier: nom, avertissements,
       message: "Note créée : " + nom };
+  }
+
+  /*
+   * Changer la couverture d'un livre depuis sa fiche. Seul le
+   * fichier base64 dans explorateur/couvertures, sous le meme
+   * slug, est ecrit ou remplace : la note n'est jamais touchee.
+   * Telechargement et verification de l'image avant toute
+   * ecriture, refus propre sans rien changer si ca echoue.
+   */
+  async changerCouverture(nom, couvertureUrl) {
+    if (!this.settings.ecriture) {
+      return { ok: false, code: "ecriture_desactivee",
+        message: "L'écriture est désactivée dans les réglages du " +
+          "plugin. Active-la pour changer la couverture." };
+    }
+    const fichier = this.trouverFichier(nom);
+    if (!fichier) {
+      return { ok: false, code: "note_introuvable",
+        message: "Note introuvable, rien n'a été changé." };
+    }
+    if (!couvertureUrl) {
+      return { ok: false, code: "sans_couverture",
+        message: "Ce candidat n'a pas de couverture " +
+          "téléchargeable, rien n'a été changé." };
+    }
+    let couvertureB64 = null;
+    try {
+      const client = creerClientRecherche(null, null);
+      const rep = await client.get("couverture", couvertureUrl);
+      const image = rep.statut === 200
+        ? verifierImageCouverture(rep.arrayBuffer) : null;
+      if (image) couvertureB64 = base64DeArrayBuffer(rep.arrayBuffer);
+    } catch (e) {
+      couvertureB64 = null;
+    }
+    if (!couvertureB64) {
+      return { ok: false, code: "telechargement",
+        message: "Couverture introuvable ou illisible, " +
+          "rien n'a été changé." };
+    }
+    const dossier = this.dossierDe(fichier);
+    const prefixe = dossier ? dossier + "/" : "";
+    const dossierCouvertures = prefixe + "explorateur/couvertures";
+    if (!this.app.vault.getAbstractFileByPath(dossierCouvertures)) {
+      await this.app.vault.createFolder(dossierCouvertures);
+    }
+    const cheminCouverture = dossierCouvertures + "/" +
+      slugCouverture(fichier.name) + ".b64";
+    const existant =
+      this.app.vault.getAbstractFileByPath(cheminCouverture);
+    if (existant) {
+      await this.app.vault.modify(existant, couvertureB64);
+    } else {
+      await this.app.vault.create(cheminCouverture, couvertureB64);
+    }
+    this.cacheCouvertures.set(cheminCouverture, couvertureB64);
+    return { ok: true, fichier: fichier.name, couvertureB64,
+      message: "Couverture remplacée." };
   }
 
   async sauverReglages() {
