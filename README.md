@@ -223,7 +223,7 @@ contenu défilant dessous sans panneau gris. Les boutons du haut
 sont petits et subtils en tout temps, alignés à gauche dans
 l'ordre filtre, livres et réinitialisation, compteur en icône
 livre plus nombre. Quand les barres sont masquées, la rangée
-remonte juste sous une petite bande de flou de contenu
+remonte dans le bas d'une petite bande de flou de contenu
 progressif vers le bord supérieur, sans changer de taille.
 L'heure et la batterie restent celles du téléphone, natives,
 jamais masquées par le plugin. Les positions sont

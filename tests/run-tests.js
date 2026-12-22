@@ -476,11 +476,11 @@ verifier("v0.2.5 : barre de progression retirée, segments récap gardés",
   html.includes("retro-segments") &&
   html.includes("peindreSegmentsRetro"));
 verifier("v0.2.5 : en-tête de fiche dynamique, bandeau opaque",
-  html.includes("transition:transform .25s ease}") &&
+  html.includes("max-height .25s ease}") &&
   html.includes(".entete-detail::before{") &&
   html.includes("background:var(--carte);pointer-events:none}") &&
-  html.includes("body.barres-masquees .entete-detail{\n" +
-    "  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}") &&
+  html.includes("body.barres-masquees .feuille{\n" +
+    "    max-height:calc(100dvh - var(--zone-sure) - 4px)}") &&
   html.includes(".feuille .poignee{display:none}") &&
   html.includes(".ajout-entete{position:sticky;top:-18px;z-index:2;") &&
   geoCaptures.basEntete + 5 === 125 &&
@@ -527,9 +527,9 @@ verifier("v0.2.7 : style compact permanent, aucun retour au gros format",
   !html.includes("body.barres-masquees .bouton-filtres{min-height:34px") &&
   !html.includes("padding-left:104px") &&
   html.includes("body.barres-masquees .barre-outils{\n" +
-    "    transform:translateY(calc(var(--zone-sure) + 10px - var(--bas-entete)))}") &&
+    "    transform:translateY(calc(var(--zone-sure) - 7px - var(--bas-entete)))}") &&
   geoCaptures.basEntete + 4 + 10 === 134 &&
-  geoCaptures.zoneSure + 22 + 2 === 78);
+  geoCaptures.zoneSure + 6 === 60);
 verifier("v0.2.7 : flou progressif de contenu, heure native intacte",
   html.includes(".flou-haut{position:fixed") &&
   html.includes("backdrop-filter:blur(14px)") &&
@@ -542,12 +542,44 @@ verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes("gap:10px;margin:0 -8px 8px;padding:10px 0") &&
   html.includes(".bouton-rond.bouton-fermer{margin-left:auto;flex:0 0 auto;width:44px;height:44px}") &&
   html.includes(".entete-detail::before{content:\"\";position:absolute;left:-12px;right:-12px;") &&
-  html.includes(".entete-detail{top:calc(var(--bas-entete) - 48px);") &&
-  html.includes(".feuille{padding-top:calc(var(--zone-sure) + 18px);") &&
+  html.includes(".entete-detail{top:0;padding:6px 0}") &&
+  html.includes("max-height:calc(100dvh - var(--bas-entete) - 4px);") &&
   20 - 8 === 12 && 402 - 12 - 22 === 368 &&
   geoCaptures.basEntete + 4 === 124 &&
   geoCaptures.basEntete + 4 - geoCaptures.translation === 58 &&
   html.includes(".collection-couvertures{display:flex;gap:8px;height:108px;margin:12px 0 10px;overflow-x:auto;"));
+/* v0.2.8, captures du 22 déc. 2026 à 0 h 14 : le X et les
+   boutons peuvent être montés plus haut. Fiche masquée,
+   feuille vers y 55 mais rangée vers y 180, environ 110 px
+   de vide. Rangée compacte masquée vers y 95, flou jusqu'à
+   76. Après : feuille calée par sa hauteur maximale, haut
+   et rangée à y 124 barres visibles, X à y 130, et haut et
+   rangée à y 58 masquées, X à y 64, juste sous la zone
+   sûre, coins gardés. Rangée compacte montée de 17 px,
+   barre à y 51 et contrôles de 34 px à y 60 masquées, dans
+   le bas du flou, sous l'heure vers y 25 à 47, alignée à
+   gauche dès x 18 environ, large d'environ 176 px, fin
+   vers x 194, loin des icônes dès x 290. Barres visibles,
+   barre à y 124 et contrôles à y 134, inchangés. */
+verifier("v0.2.8 : fiche montée juste sous la zone sûre, sans vide",
+  html.includes("max-height:calc(100dvh - var(--bas-entete) - 4px);") &&
+  html.includes("body.barres-masquees .feuille{\n" +
+    "    max-height:calc(100dvh - var(--zone-sure) - 4px)}") &&
+  html.includes(".entete-detail{top:0;padding:6px 0}") &&
+  !html.includes(".entete-detail{top:calc(var(--bas-entete) - 48px);") &&
+  !html.includes(".feuille{padding-top:calc(var(--zone-sure) + 18px);") &&
+  874 - (874 - geoCaptures.basEntete - 4) === 124 &&
+  874 - (874 - geoCaptures.zoneSure - 4) === 58 &&
+  geoCaptures.basEntete + 10 === 130 &&
+  geoCaptures.zoneSure + 10 === 64);
+verifier("v0.2.8 : rangée compacte montée dans le bas du flou",
+  html.includes("transform:translateY(calc(var(--zone-sure) - 7px - var(--bas-entete)))") &&
+  !html.includes("calc(var(--zone-sure) + 10px - var(--bas-entete))") &&
+  geoCaptures.basEntete + 4 === 124 &&
+  geoCaptures.basEntete + 4 + 10 === 134 &&
+  geoCaptures.zoneSure - 3 === 51 &&
+  geoCaptures.zoneSure + 6 === 60 &&
+  geoCaptures.zoneSure + 6 + 34 === 94);
 verifier("haut transparent : aucun panneau gris, contrôles en verre",
   html.includes("background:transparent}") &&
   !html.includes(".barre-outils{position:sticky;top:10px;z-index:40;" +

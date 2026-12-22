@@ -38,18 +38,22 @@ body.barres-masquees .barre-outils{
    entre les etats. Rangee alignee a gauche, ordre filtre,
    livres, reset, compteur en icone livre plus nombre, definie
    dans le gabarit. Ici seulement le positionnement dynamique :
-   juste sous l'en-tete Obsidian quand il est visible, juste
-   sous la bande de flou quand il disparait. Le flou de contenu
+   juste sous l'en-tete Obsidian quand il est visible, montee
+   dans le bas de la bande de flou quand il disparait. Le flou de contenu
    progressif vers le bord superieur reste, aucun degrade de
    couleur, fond anthracite. L'heure et la batterie sont la
    barre de statut native iOS, jamais touchees : la rangee
-   masquee siege sous la bande de flou, donc sous l'heure,
-   jamais derriere elle ni sous les boutons de l'en-tete.
-   Geometrie captures : bas d'en-tete 120, zone sure 54, flou
-   jusqu'a 76. Barres visibles, barre a y 124, controles de
-   34 px a y 134. Masquees, translation zone sure plus 10
-   moins bas d'en-tete, barre a y 68, controles a y 78, juste
-   sous la bande de flou. Hauteur de rangee constante, aucun
+   masquee siege dans le bas de la bande de flou, sous
+   l'heure, jamais derriere elle ni sous les boutons de
+   l'en-tete. Geometrie captures : bas d'en-tete 120, zone
+   sure 54, flou jusqu'a 76, heure vers y 25 a 47, icones a
+   droite des x 290. Barres visibles, barre a y 124,
+   controles de 34 px a y 134. Masquees, translation zone
+   sure moins 7 moins bas d'en-tete, barre a y 51, controles
+   a y 60, dans le bas du flou, sous l'heure et loin des
+   icones, alignement a gauche inchange des x 18 environ,
+   rangee large d'environ 176 px donc fin vers x 194.
+   Hauteur de rangee constante, aucun
    saut de geometrie du contenu, transition 0,25 s synchronisee
    avec le haut et le bas dynamiques. */
 .flou-haut{position:fixed;top:0;left:0;right:0;z-index:38;
@@ -63,7 +67,7 @@ body.barres-masquees .flou-haut{opacity:1}
 body.vue-epoques .flou-haut{opacity:0}
 @media (max-width:759px){
   body.barres-masquees .barre-outils{
-    transform:translateY(calc(var(--zone-sure) + 10px - var(--bas-entete)))}
+    transform:translateY(calc(var(--zone-sure) - 7px - var(--bas-entete)))}
 }
 /* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
    elle monte juste sous la zone sure comme la barre Filtres. */
@@ -78,38 +82,50 @@ body.barres-masquees .chrono-entete{
 .chrono-scene{scroll-padding-top:74px}
 #vue-epoques.active{margin-top:var(--bas-entete);
   height:calc(100dvh - var(--bas-entete) - 90px)}
-/* Fiche livre : meme logique dynamique que Filtres. L'en-tete
-   Terminé et X siège juste sous la bannière Obsidian quand elle
-   est visible, monte tranquillement juste sous la zone sûre
-   quand elle disparaît, redescend quand elle réapparaît,
-   translation seulement, synchronisée avec les autres
-   éléments. Fond anthracite uni, celui de la feuille, prolongé
-   au-dessus de l'en-tête par un bandeau opaque : le texte de la
-   note ne passe plus derrière de façon sale, rien ne passe sous
-   l'heure, le X reste cliquable, géométrie du contenu stable.
-   La poignée disparaît, le bandeau couvre sa zone. Alignement
-   sur les coins Obsidian : l'en-tête déborde de 8 px de chaque
-   côté de la marge de 20 px de la feuille, Terminé commence
-   à x 12 comme le bord du bouton de gauche, le X rond de
-   44 px finit à x 390, centre 368 comme le bouton de droite,
-   sur un écran de 402. Le bandeau s'étend alors de 12 px de
-   chaque côté, exactement jusqu'aux bords de la feuille,
-   jamais au-delà, et la feuille garde overflow-x caché :
-   aucun défilement horizontal. Verticalement, le haut collant
-   est calé sur le bas mesuré de l'en-tête, feuille à environ
-   6 dvh du haut : en-tête à y 124 barres visibles, juste sous
-   l'en-tête Obsidian, et y 58 masquées après la translation,
-   juste sous la zone sûre, sans grand vide. */
-.feuille{padding-top:calc(var(--zone-sure) + 18px);
-  overflow-x:hidden;max-width:100%}
+/* Fiche livre : meme logique dynamique que Filtres, mais
+   c'est la feuille entiere qui est calee en haut, pas
+   seulement son en-tete collant. Sur les captures du 22 dec.
+   2026, feuille vers y 55 et rangee En cours et X vers
+   y 180, environ 110 px de vide au-dessus : le calcul
+   relatif a la feuille laissait la rangee loin sous son
+   haut. Maintenant, sur telephone, la hauteur maximale de
+   la feuille, ancree en bas, cale son haut juste sous
+   l'en-tete Obsidian quand il est visible et juste sous la
+   zone sure quand il disparait, transition de 0,25 s
+   synchronisee avec les autres elements, et
+   l'en-tete de fiche, collant a 0 dans la feuille, suit
+   sans vide. Geometrie captures, bas d'en-tete 120, zone
+   sure 54 : feuille et rangee a y 124 barres visibles, X
+   de 44 px a y 130, et feuille et rangee a y 58 masquees,
+   X a y 64, juste sous la zone sure. A l'ouverture, le
+   contenu commence tout de suite sous la rangee, aucun
+   grand espace vide au-dessus. Fond anthracite uni, celui
+   de la feuille, prolonge au-dessus de l'en-tete par un
+   petit bandeau opaque : le texte de la note ne passe pas
+   derriere, rien ne passe sous l'heure, le X reste
+   cliquable. La poignee disparait. Alignement sur les
+   coins Obsidian garde : l'en-tete deborde de 8 px de
+   chaque cote de la marge de 20 px de la feuille, Termine
+   commence a x 12 comme le bord du bouton de gauche, le X
+   rond de 44 px finit a x 390, centre 368 comme le bouton
+   de droite, sur un ecran de 402. Le bandeau s'etend de
+   12 px de chaque cote, exactement jusqu'aux bords de la
+   feuille, jamais au-dela, et la feuille garde overflow-x
+   cache : aucun defilement horizontal. */
+.feuille{overflow-x:hidden;max-width:100%}
 .feuille .poignee{display:none}
-.entete-detail{top:calc(var(--bas-entete) - 48px);
-  transition:transform .25s ease}
 .entete-detail::before{content:"";position:absolute;left:-12px;right:-12px;
-  bottom:100%;height:calc(var(--bas-entete) + 90px);
+  bottom:100%;height:18px;
   background:var(--carte);pointer-events:none}
-body.barres-masquees .entete-detail{
-  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
+@media (max-width:759px){
+  .feuille{max-height:calc(100dvh - var(--bas-entete) - 4px);
+    padding-top:6px;
+    transition:transform .38s cubic-bezier(.2,.85,.25,1),
+      max-height .25s ease}
+  body.barres-masquees .feuille{
+    max-height:calc(100dvh - var(--zone-sure) - 4px)}
+  .entete-detail{top:0;padding:6px 0}
+}
 /* Époques : le rouleau ne montre rien au-dessus de la zone de
    la frise. La scène est clippée sous l'en-tête Époques et
    l'odomètre, hauteur de l'en-tête fixe, donc le livre
