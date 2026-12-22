@@ -463,6 +463,31 @@ verifier("géométrie haut : bornes et défauts sans mesure",
   geoBornes.zoneSure === 90 &&
   geoDefauts.decalage === 106 && geoDefauts.basEntete === 106 &&
   geoDefauts.zoneSure === 54);
+/* Captures du 21 déc. 2026 au soir : fiche, en-tête vers y 125
+   barres visibles, texte sale au-dessus jusqu'à la feuille vers
+   y 55 ; Époques, livre flottant y 105 à 175, frise sous y 194
+   (scène à y 120 plus en-tête de 74). Après : en-tête de fiche
+   à 125 visible et 59 masqué, bandeau opaque au-dessus, scène
+   Époques clippée à 194 dans les deux états. */
+verifier("v0.2.5 : barre de progression retirée, segments récap gardés",
+  !html.includes('id="progression"') &&
+  !html.includes("#progression{") &&
+  !html.includes("majProgression") &&
+  html.includes("retro-segments") &&
+  html.includes("peindreSegmentsRetro"));
+verifier("v0.2.5 : en-tête de fiche dynamique, bandeau opaque",
+  html.includes(".entete-detail{transition:transform .25s ease}") &&
+  html.includes(".entete-detail::before{") &&
+  html.includes("background:var(--carte);pointer-events:none}") &&
+  html.includes("body.barres-masquees .entete-detail{\n" +
+    "  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}") &&
+  html.includes(".feuille .poignee{display:none}") &&
+  html.includes(".ajout-entete{position:sticky;top:-18px;z-index:2;") &&
+  geoCaptures.basEntete + 5 === 125 &&
+  geoCaptures.basEntete + 5 - geoCaptures.translation === 59);
+verifier("v0.2.5 : Époques clippé sous l'en-tête, rien hors frise",
+  html.includes(".chrono-scene{clip-path:inset(74px 0 0 0)}") &&
+  geoCaptures.basEntete + 74 === 194);
 verifier("haut transparent : aucun panneau gris, contrôles en verre",
   html.includes("background:transparent}") &&
   !html.includes(".barre-outils{position:sticky;top:10px;z-index:40;" +

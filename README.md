@@ -215,7 +215,8 @@ le fondu. La barre de statut du téléphone, heure et batterie
 comprises, reste toujours visible, sur le fond anthracite de
 l'interface, et le contenu commence juste sous elle, sans
 grande bande vide. Même logique en haut : la barre Filtres,
-transparente, et l'en-tête Époques siègent juste sous l'en-tête
+transparente, l'en-tête Époques et l'en-tête de la fiche d'un
+livre siègent juste sous l'en-tête
 Obsidian, montent tranquillement juste sous la barre de statut
 quand il disparaît, et redescendent quand il réapparaît, le
 contenu défilant dessous sans panneau gris. Les positions sont

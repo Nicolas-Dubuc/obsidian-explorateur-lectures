@@ -43,8 +43,31 @@ body.barres-masquees .chrono-entete{
 .chrono-scene{scroll-padding-top:74px}
 #vue-epoques.active{margin-top:var(--bas-entete);
   height:calc(100dvh - var(--bas-entete) - 90px)}
-#progression{top:var(--zone-sure)}
+/* Fiche livre : meme logique dynamique que Filtres. L'en-tete
+   Terminé et X siège juste sous la bannière Obsidian quand elle
+   est visible, monte tranquillement juste sous la zone sûre
+   quand elle disparaît, redescend quand elle réapparaît,
+   translation seulement, synchronisée avec les autres
+   éléments. Fond anthracite uni, celui de la feuille, prolongé
+   au-dessus de l'en-tête par un bandeau opaque : le texte de la
+   note ne passe plus derrière de façon sale, rien ne passe sous
+   l'heure, le X reste cliquable, géométrie du contenu stable.
+   La poignée disparaît, le bandeau couvre sa zone. */
 .feuille{padding-top:calc(var(--zone-sure) + 6px)}
+.feuille .poignee{display:none}
+.entete-detail{transition:transform .25s ease}
+.entete-detail::before{content:"";position:absolute;left:-20px;right:-20px;
+  bottom:100%;height:calc(var(--bas-entete) + 90px);
+  background:var(--carte);pointer-events:none}
+body.barres-masquees .entete-detail{
+  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
+/* Époques : le rouleau ne montre rien au-dessus de la zone de
+   la frise. La scène est clippée sous l'en-tête Époques et
+   l'odomètre, hauteur de l'en-tête fixe, donc le livre
+   précédent qui flottait hors ligne du temps disparaît, dans
+   les deux états des barres. Rouleau, odomètre, points, années
+   et calcul de roue intacts, l'en-tête réel vit hors scène. */
+.chrono-scene{clip-path:inset(74px 0 0 0)}
 
 /* Navigation du bas adaptative, mobile seulement : quand les
    barres Obsidian sont visibles, notre navigation siège 78 px
@@ -112,8 +135,10 @@ body.barres-masquees .chrono-entete{
   .ajout-panneau{border-radius:22px;border-bottom:1px solid var(--bord);
     max-height:92%}
 }
-.ajout-entete{display:flex;align-items:center;justify-content:space-between;
-  gap:12px;margin-bottom:6px}
+.ajout-entete{position:sticky;top:-18px;z-index:2;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin:0 -18px 6px;padding:18px 18px 10px;
+  background:var(--fond)}
 .ajout-entete h3{margin:0;font-size:22px}
 .ajout-aide{color:var(--doux);line-height:1.45;margin:8px 0 14px}
 .ajout-form{border-top:0;padding-top:4px}
