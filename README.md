@@ -30,8 +30,8 @@ en plein écran, Livres avec recherche et filtres, Thèmes en
 constellation, Collections tome par tome, Époques en rouleau
 chronologique, et En cours, la vue d'ouverture, avec lectures
 commencées, réservations suivies et livres à venir. La fiche de
-chaque livre s'ouvre dans l'explorateur, avec édition des
-métadonnées et des sections quand l'écriture est activée, et
+chaque livre s'ouvre dans l'explorateur, avec ajout d'impressions
+et de citations au pouce quand l'écriture est activée, et
 l'ajout de livre par ISBN ou titre crée la note au même format.
 
 ## Format de notes attendu
@@ -98,18 +98,40 @@ des tirets à la place des autres caractères.
 
 ## Édition depuis la fiche d'un livre
 
-Chaque fiche offre des actions discrètes en icônes : ouvrir la
-note, et modifier si l'écriture est activée. L'écriture est
-désactivée par défaut. En activant le réglage « Activer l'écriture »,
-l'icône crayon déplie un formulaire dans la fiche : note sur 10,
-étiquette de note, dates de début et de fin avec boutons
-« Aujourd'hui », et les sections Impressions, Good quotes et
-Final note. L'écriture est chirurgicale : seuls les champs
-réellement modifiés changent dans le fichier, `rating_txt`
-reste une liste YAML, les dates restent des dates, et tout le
-reste, frontmatter comme sections non éditables, est préservé
-octet pour octet. Si le frontmatter a une forme inattendue,
-l'écriture est refusée proprement plutôt que risquée.
+L'écriture est désactivée par défaut. En activant le réglage
+« Activer l'écriture », la fiche offre trois gestes, pensés pour
+le cellulaire et le geste le plus fréquent, ajouter.
+
+Ajout au pouce : une barre fixe en bas de fiche, destination
+Impressions ou Citations toujours visible et basculable en un
+toucher. Taper, envoyer, le paragraphe s'ajoute en fin de la
+section visée, avant le titre suivant, sans jamais réécrire le
+texte existant. Le fichier est relu au moment d'écrire, une
+citation reçoit le préfixe de bloc Markdown à chaque ligne, une
+section absente est créée, le brouillon reste dans le champ si
+l'envoi échoue, et un bouton Annuler retire le bloc exact inséré
+pendant quelques secondes, seulement s'il est inchangé.
+
+Correction gardée : toucher une section Impressions, Good quotes
+ou Final note ouvre l'éditeur de cette seule section, presque
+plein écran. L'enregistrement envoie cette section seulement,
+avec garde anti-écrasement : si la note a changé depuis
+l'ouverture, refus propre et brouillon conservé, rien n'est
+écrasé. Note sur 10 en pastilles touchables, dates avec pastilles
+« Aujourd'hui », étiquettes en micro-édition, un seul champ à la
+fois avec la même garde.
+
+Sortie native : l'icône note, et le lien dans l'éditeur de
+section, ouvrent la note Obsidian en nouvel onglet, curseur à la
+section, pour les grosses réécritures. Écriture désactivée,
+aucun contrôle d'édition n'apparaît et la note s'ouvre en lecture.
+
+L'écriture reste chirurgicale : seuls les champs réellement
+modifiés changent dans le fichier, `rating_txt` reste une liste
+YAML, les dates restent des dates, et tout le reste, frontmatter
+comme sections non éditables, est préservé octet pour octet. Si
+le frontmatter a une forme inattendue, l'écriture est refusée
+proprement plutôt que risquée.
 
 ## Onglet En cours et réservations
 
@@ -320,9 +342,12 @@ python3 tests/audit.py --notes-dir /chemin/vers/les/notes
 - Les décalages du haut et du bas, et le plein écran de la
   rétrospective, se valident sur l'appareil de chaque
   utilisateur, les barres d'Obsidian variant selon les versions.
-- Après une écriture ou une modification externe, l'interface se
-  recharge en rouvrant la fiche du livre, mais les filtres et la
-  position de défilement repartent à zéro.
+- Après une écriture depuis la fiche, la fiche se met à jour sur
+  place sans recharger. Après une modification externe,
+  l'interface se recharge en rouvrant la fiche du livre, mais les
+  filtres et la position de défilement repartent à zéro.
+- Le retour exact depuis l'onglet natif et l'ouverture du clavier
+  iOS au positionnement du curseur se valident sur l'appareil.
 - Les étiquettes de note se saisissent séparées par des virgules
   et sont écrites en liste YAML.
 - Le champ `updated` n'est pas touché par l'édition.

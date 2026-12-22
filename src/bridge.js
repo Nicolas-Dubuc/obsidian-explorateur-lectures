@@ -32,23 +32,517 @@
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
 
-  function champDate(id, libelle, valeur){
-    var v = /^\d{4}-\d{2}-\d{2}$/.test(valeur || "") ? valeur : "";
-    return '<div class="pont-champ"><label for="' + id + '">' + libelle +
-      '</label><div class="pont-date">' +
-      '<input type="date" id="' + id + '" value="' + v + '">' +
-      '<button type="button" class="pont-aujourdhui" data-cible="' + id +
-      '">Aujourd’hui</button></div></div>';
+  /* ---------- Édition depuis la fiche, v0.3.2 ----------
+     Ajout au pouce, correction gardée, sortie native. Le panneau
+     Modifier dense est retiré : le geste fréquent, ajouter une
+     impression ou une citation, vit dans une barre fixe en bas de
+     fiche, destination visible. Corriger passe par toucher la
+     section, un seul champ à la fois, garde anti-écrasement côté
+     plugin, brouillon conservé en cas de refus. Note et dates en
+     pastilles, micro-édition un champ. La note native en nouvel
+     onglet reste la porte de sortie pour les grosses réécritures. */
+  var edition = {
+    id: 0,
+    callbacks: {},
+    livre: null,
+    destination: "Impressions",
+    dernierAjout: null,
+    minuteurAnnuler: null,
+  };
+
+  function envoyerEdition(type, charge, callback){
+    edition.id++;
+    var id = edition.id;
+    edition.callbacks[id] = callback;
+    var message = {type: type, id: id};
+    for(var cle in charge) message[cle] = charge[cle];
+    envoyer(message);
+  }
+
+  function surEditionResultat(data){
+    var callback = edition.callbacks[data.id];
+    delete edition.callbacks[data.id];
+    if(callback) callback(data);
+  }
+
+  /* Miroir local de l'ajout, pour mettre la fiche à jour sur place
+     sans recharger l'iframe, défilement préservé. */
+  function texteApresAjout(texte, nom, bloc){
+    var lignes = String(texte || "").split("\n");
+    var debut = -1, fin = lignes.length;
+    for(var i = 0; i < lignes.length; i++){
+      var m = lignes[i].match(/^#{1,4}\s+(.*?)\s*$/);
+      if(!m) continue;
+      if(debut >= 0){ fin = i; break; }
+      if(m[1] === nom) debut = i;
+    }
+    if(debut < 0){
+      return (texte ? texte.replace(/\s+$/, "") + "\n\n" : "") +
+        "## " + nom + "\n\n" + bloc;
+    }
+    var avant = lignes.slice(0, fin).join("\n").replace(/\s+$/, "");
+    var apres = lignes.slice(fin).join("\n");
+    return avant + "\n\n" + bloc + (apres ? "\n\n" + apres : "");
+  }
+
+  function texteApresSection(texte, nom, nouveau){
+    var lignes = String(texte || "").split("\n");
+    var debut = -1, fin = lignes.length;
+    for(var i = 0; i < lignes.length; i++){
+      var m = lignes[i].match(/^#{1,4}\s+(.*?)\s*$/);
+      if(!m) continue;
+      if(debut >= 0){ fin = i; break; }
+      if(m[1] === nom) debut = i;
+    }
+    var propre = String(nouveau || "").trim();
+    if(debut < 0){
+      return (texte ? texte.replace(/\s+$/, "") + "\n\n" : "") +
+        "## " + nom + (propre ? "\n\n" + propre : "");
+    }
+    var tete = lignes.slice(0, debut + 1).join("\n");
+    var apres = lignes.slice(fin).join("\n");
+    return tete + (propre ? "\n\n" + propre : "") +
+      (apres ? "\n\n" + apres : "");
+  }
+
+  function rerendreNoteTexte(livre){
+    var feuille = document.getElementById("feuille");
+    var zone = feuille && feuille.querySelector(".note-texte");
+    if(!zone) return;
+    var haut = feuille.scrollTop;
+    zone.innerHTML = markdownSimple(livre.texte);
+    installerSectionsTouchables(livre);
+    feuille.scrollTop = haut;
+  }
+
+  function installerSectionsTouchables(livre){
+    if(!ECRITURE) return;
+    var feuille = document.getElementById("feuille");
+    var zone = feuille && feuille.querySelector(".note-texte");
+    if(!zone) return;
+    var enfants = Array.prototype.slice.call(zone.children);
+    var presentes = {};
+    var courante = null;
+    enfants.forEach(function(enfant){
+      var titre = /^H[34]$/.test(enfant.tagName)
+        ? enfant.textContent.trim() : null;
+      if(titre && SECTIONS.indexOf(titre) >= 0){
+        presentes[titre] = true;
+        courante = document.createElement("div");
+        courante.className = "section-touchable";
+        courante.dataset.section = titre;
+        zone.insertBefore(courante, enfant);
+        courante.appendChild(enfant);
+        var crayon = document.createElement("span");
+        crayon.className = "section-crayon";
+        crayon.setAttribute("aria-hidden", "true");
+        crayon.textContent = "✎";
+        enfant.appendChild(crayon);
+      } else if(titre){
+        courante = null;
+      } else if(courante){
+        courante.appendChild(enfant);
+      }
+    });
+    SECTIONS.forEach(function(nom){
+      if(presentes[nom]) return;
+      var vide = document.createElement("div");
+      vide.className = "section-touchable section-vide";
+      vide.dataset.section = nom;
+      vide.innerHTML = "<h3>" + nom +
+        '<span class="section-crayon" aria-hidden="true">✎</span></h3>' +
+        '<p class="section-vide-texte">Rien pour le moment, ' +
+        "toucher pour écrire.</p>";
+      zone.appendChild(vide);
+    });
+    zone.querySelectorAll(".section-touchable").forEach(function(bloc){
+      bloc.setAttribute("role", "button");
+      bloc.setAttribute("tabindex", "0");
+      bloc.setAttribute("aria-label",
+        "Corriger la section " + bloc.dataset.section);
+      var depart = null;
+      bloc.addEventListener("pointerdown", function(e){
+        depart = {x: e.clientX, y: e.clientY, t: Date.now()};
+      });
+      bloc.addEventListener("pointerup", function(e){
+        if(!depart) return;
+        var dx = Math.abs(e.clientX - depart.x);
+        var dy = Math.abs(e.clientY - depart.y);
+        var duree = Date.now() - depart.t;
+        depart = null;
+        /* Toucher franc seulement : un défilement ne déclenche
+           rien, ni un appui long de sélection. */
+        if(dx > 10 || dy > 10 || duree > 600) return;
+        if(e.target.closest &&
+           e.target.closest("button, a, input, textarea")) return;
+        ouvrirEditeurSection(livre, bloc.dataset.section);
+      });
+      bloc.addEventListener("keydown", function(e){
+        if(e.key === "Enter" || e.key === " "){
+          e.preventDefault();
+          ouvrirEditeurSection(livre, bloc.dataset.section);
+        }
+      });
+    });
+  }
+
+  function fermerVoileEdition(){
+    var voile = document.getElementById("edition-voile");
+    if(voile) voile.remove();
+  }
+
+  function ouvrirEditeurSection(livre, nom){
+    fermerVoileEdition();
+    var instantane = sectionDe(livre.texte, nom);
+    var voile = document.createElement("div");
+    voile.id = "edition-voile";
+    voile.className = "edition-voile";
+    voile.setAttribute("role", "dialog");
+    voile.setAttribute("aria-modal", "true");
+    voile.setAttribute("aria-label", "Corriger " + nom);
+    voile.innerHTML =
+      '<div class="edition-panneau">' +
+      '<div class="edition-entete"><h3>' + nom + "</h3>" +
+      '<button type="button" class="ajout-lien" id="edition-natif">' +
+      "Ouvrir dans Obsidian</button>" +
+      '<button type="button" class="pont-icone" id="edition-fermer" ' +
+      'aria-label="Fermer">✕</button></div>' +
+      '<textarea id="edition-texte" aria-label="' + nom + '">' +
+      echapper(instantane) + "</textarea>" +
+      '<p class="pont-statut" id="edition-statut" ' +
+      'aria-live="polite"></p>' +
+      '<div class="pont-actions ajout-actions">' +
+      '<button type="button" class="pont-bouton" ' +
+      'id="edition-enregistrer">Enregistrer</button></div></div>';
+    document.body.appendChild(voile);
+    var zone = document.getElementById("edition-texte");
+    zone.focus();
+    zone.setSelectionRange(zone.value.length, zone.value.length);
+    document.getElementById("edition-fermer")
+      .addEventListener("click", fermerVoileEdition);
+    document.getElementById("edition-natif")
+      .addEventListener("click", function(){
+        envoyer({type: "explorateur:ouvrir-note",
+          fichier: livre.fichier, section: nom, edition: true});
+      });
+    var bouton = document.getElementById("edition-enregistrer");
+    bouton.addEventListener("click", function(){
+      var statut = document.getElementById("edition-statut");
+      bouton.disabled = true;
+      statut.textContent = "Enregistrement…";
+      statut.className = "pont-statut";
+      envoyerEdition("explorateur:editer-section", {
+        fichier: livre.fichier, section: nom,
+        texte: zone.value, instantane: instantane,
+      }, function(resultat){
+        bouton.disabled = false;
+        if(resultat.ok){
+          livre.texte = texteApresSection(livre.texte, nom, zone.value);
+          fermerVoileEdition();
+          rerendreNoteTexte(livre);
+        } else {
+          /* Brouillon conservé dans la zone, rien n'est perdu. */
+          statut.textContent = resultat.message || "Échec.";
+          statut.className = "pont-statut erreur";
+        }
+      });
+    });
+  }
+
+  function ouvrirMicroChamp(livre, cle, libelle, valeur, type){
+    fermerVoileEdition();
+    var voile = document.createElement("div");
+    voile.id = "edition-voile";
+    voile.className = "edition-voile micro";
+    voile.setAttribute("role", "dialog");
+    voile.setAttribute("aria-modal", "true");
+    voile.setAttribute("aria-label", libelle);
+    voile.innerHTML =
+      '<div class="edition-panneau micro-panneau">' +
+      '<div class="edition-entete"><h3>' + libelle + "</h3>" +
+      '<button type="button" class="pont-icone" id="edition-fermer" ' +
+      'aria-label="Fermer">✕</button></div>' +
+      '<div class="pont-champ"><input type="' + type +
+      '" id="edition-champ" value="' + echapper(valeur || "") +
+      '"></div>' +
+      '<p class="pont-statut" id="edition-statut" ' +
+      'aria-live="polite"></p>' +
+      '<div class="pont-actions ajout-actions">' +
+      '<button type="button" class="pont-bouton" ' +
+      'id="edition-enregistrer">Enregistrer</button></div></div>';
+    document.body.appendChild(voile);
+    var champ = document.getElementById("edition-champ");
+    champ.focus();
+    document.getElementById("edition-fermer")
+      .addEventListener("click", fermerVoileEdition);
+    var bouton = document.getElementById("edition-enregistrer");
+    bouton.addEventListener("click", function(){
+      var brut = champ.value.trim();
+      var nouvelle = cle === "rating_txt"
+        ? brut.split(",").map(function(v){ return v.trim(); })
+            .filter(Boolean)
+        : (brut || null);
+      var instantane = cle === "rating_txt" ? livre.etiquettes
+        : cle === "started" ? livre.debut
+        : cle === "finished" ? livre.fin : livre.note;
+      bouton.disabled = true;
+      envoyerEdition("explorateur:editer-champ", {
+        fichier: livre.fichier, cle: cle, valeur: nouvelle,
+        instantane: instantane,
+      }, function(resultat){
+        bouton.disabled = false;
+        if(resultat.ok){
+          if(cle === "rating_txt") livre.etiquettes = nouvelle;
+          if(cle === "started") livre.debut = nouvelle;
+          if(cle === "finished") livre.fin = nouvelle;
+          fermerVoileEdition();
+          installerMicro(livre);
+        } else {
+          var statut = document.getElementById("edition-statut");
+          statut.textContent = resultat.message || "Échec.";
+          statut.className = "pont-statut erreur";
+        }
+      });
+    });
+  }
+
+  function editerChampDirect(livre, cle, valeur, instantane, apres){
+    envoyerEdition("explorateur:editer-champ", {
+      fichier: livre.fichier, cle: cle, valeur: valeur,
+      instantane: instantane,
+    }, function(resultat){
+      if(resultat.ok){
+        if(apres) apres();
+        installerMicro(livre);
+      } else {
+        statutBarre(resultat.message || "Échec.", true);
+      }
+    });
+  }
+
+  function installerMicro(livre){
+    var zone = document.getElementById("pont-micro");
+    if(!zone) return;
+    var pastilles = "";
+    for(var n = 1; n <= 10; n++){
+      pastilles += '<button type="button" class="pastille-note' +
+        (livre.note === n ? " active" : "") + '" data-note="' + n +
+        '" aria-label="Note ' + n + ' sur 10">' + n + "</button>";
+    }
+    function ligneDate(cle, libelle, valeur){
+      return '<div class="micro-ligne"><span class="micro-libelle">' +
+        libelle + '</span>' +
+        '<button type="button" class="micro-valeur" data-date="' +
+        cle + '">' + (valeur || "·") + "</button>" +
+        '<button type="button" class="micro-aujourdhui" ' +
+        'data-aujourdhui="' + cle + '">Aujourd’hui</button></div>';
+    }
+    zone.innerHTML =
+      '<div class="micro-ligne"><span class="micro-libelle">Note</span>' +
+      '<div class="pastilles-note">' + pastilles + "</div></div>" +
+      ligneDate("started", "Commencé", livre.debut) +
+      ligneDate("finished", "Terminé", livre.fin) +
+      '<div class="micro-ligne"><span class="micro-libelle">' +
+      'Étiquettes</span><button type="button" class="micro-valeur" ' +
+      'id="micro-etiquettes">' +
+      echapper(livre.etiquettes.join(", ") || "·") +
+      "</button></div>";
+    zone.querySelectorAll(".pastille-note").forEach(function(b){
+      b.addEventListener("click", function(){
+        var valeur = Number(b.dataset.note);
+        editerChampDirect(livre, "rating_num", valeur, livre.note,
+          function(){ livre.note = valeur; });
+      });
+    });
+    zone.querySelectorAll("[data-aujourdhui]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var cle = b.dataset.aujourdhui;
+        var valeur = aujourdhui();
+        var instantane = cle === "started" ? livre.debut : livre.fin;
+        editerChampDirect(livre, cle, valeur, instantane, function(){
+          if(cle === "started") livre.debut = valeur;
+          else livre.fin = valeur;
+        });
+      });
+    });
+    zone.querySelectorAll("[data-date]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var cle = b.dataset.date;
+        ouvrirMicroChamp(livre, cle,
+          cle === "started" ? "Commencé" : "Terminé",
+          cle === "started" ? livre.debut : livre.fin, "date");
+      });
+    });
+    document.getElementById("micro-etiquettes")
+      .addEventListener("click", function(){
+        ouvrirMicroChamp(livre, "rating_txt", "Étiquettes de note",
+          livre.etiquettes.join(", "), "text");
+      });
+  }
+
+  function statutBarre(message, erreur, annulable){
+    var statut = document.getElementById("barre-ajout-statut");
+    if(!statut) return;
+    statut.innerHTML = "";
+    var texte = document.createElement("span");
+    texte.textContent = message;
+    statut.appendChild(texte);
+    statut.className = "barre-ajout-statut" + (erreur ? " erreur" : "");
+    if(annulable && edition.dernierAjout){
+      var bouton = document.createElement("button");
+      bouton.type = "button";
+      bouton.className = "ajout-lien";
+      bouton.textContent = "Annuler";
+      bouton.addEventListener("click", annulerDernierAjout);
+      statut.appendChild(bouton);
+    }
+  }
+
+  function annulerDernierAjout(){
+    var ajout = edition.dernierAjout;
+    if(!ajout) return;
+    envoyerEdition("explorateur:annuler-ajout", {
+      fichier: ajout.livre.fichier, section: ajout.section,
+      bloc: ajout.bloc,
+    }, function(resultat){
+      if(resultat.ok){
+        ajout.livre.texte = ajout.livre.texte
+          .replace("\n\n" + ajout.bloc, "")
+          .replace(ajout.bloc, "");
+        edition.dernierAjout = null;
+        rerendreNoteTexte(ajout.livre);
+        statutBarre("Ajout annulé.", false);
+      } else {
+        statutBarre(resultat.message || "Annulation impossible.", true);
+      }
+    });
+  }
+
+  function retirerBarreAjout(){
+    var barre = document.getElementById("barre-ajout");
+    if(barre) barre.remove();
+    fermerVoileEdition();
+    if(edition.minuteurAnnuler){
+      window.clearTimeout(edition.minuteurAnnuler);
+      edition.minuteurAnnuler = null;
+    }
+    edition.dernierAjout = null;
+    edition.livre = null;
+  }
+
+  function installerBarreAjout(livre){
+    retirerBarreAjout();
+    if(!ECRITURE) return;
+    edition.livre = livre;
+    var barre = document.createElement("div");
+    barre.id = "barre-ajout";
+    barre.className = "barre-ajout";
+    barre.innerHTML =
+      '<p class="barre-ajout-statut" id="barre-ajout-statut" ' +
+      'aria-live="polite"></p>' +
+      '<div class="barre-ajout-ligne">' +
+      '<button type="button" class="barre-destination" ' +
+      'id="barre-destination" aria-label="Destination de l’ajout">' +
+      "</button>" +
+      '<textarea id="barre-ajout-champ" rows="1"></textarea>' +
+      '<button type="button" class="barre-envoyer" ' +
+      'id="barre-envoyer" aria-label="Envoyer" disabled>↑</button>' +
+      "</div>";
+    document.body.appendChild(barre);
+    var destination = document.getElementById("barre-destination");
+    var champ = document.getElementById("barre-ajout-champ");
+    var envoyerBouton = document.getElementById("barre-envoyer");
+    var envoiEnCours = false;
+    function majDestination(){
+      destination.textContent = edition.destination;
+      champ.placeholder = edition.destination === "Citations"
+        ? "Ajouter une citation…" : "Ajouter une impression…";
+      champ.setAttribute("aria-label", champ.placeholder);
+    }
+    function majChamp(){
+      envoyerBouton.disabled = envoiEnCours || !champ.value.trim();
+      champ.style.height = "auto";
+      champ.style.height = Math.min(champ.scrollHeight, 120) + "px";
+    }
+    destination.addEventListener("click", function(){
+      edition.destination = edition.destination === "Impressions"
+        ? "Citations" : "Impressions";
+      majDestination();
+      champ.focus();
+    });
+    champ.addEventListener("input", majChamp);
+    /* Barre au-dessus du clavier : visualViewport donne la hauteur
+       réellement visible, clavier compris, sur iOS. */
+    function placerBarre(){
+      var vv = window.visualViewport;
+      if(!vv){ barre.style.bottom = ""; return; }
+      var ecart = Math.max(0,
+        window.innerHeight - vv.height - vv.offsetTop);
+      /* Clavier fermé, le CSS reprend la main avec la zone sûre.
+         Clavier ouvert, 8 px au-dessus de lui. */
+      barre.style.bottom = ecart > 0 ? (ecart + 8) + "px" : "";
+    }
+    if(window.visualViewport){
+      window.visualViewport.addEventListener("resize", placerBarre);
+      window.visualViewport.addEventListener("scroll", placerBarre);
+    }
+    champ.addEventListener("focus", function(){
+      window.setTimeout(placerBarre, 60);
+    });
+    champ.addEventListener("blur", function(){
+      window.setTimeout(placerBarre, 60);
+    });
+    envoyerBouton.addEventListener("click", function(){
+      var texte = champ.value.trim();
+      if(!texte || envoiEnCours) return;
+      envoiEnCours = true;
+      majChamp();
+      var citation = edition.destination === "Citations";
+      var section = citation ? "Good quotes" : "Impressions";
+      envoyerEdition("explorateur:ajouter-texte", {
+        fichier: livre.fichier, section: section, texte: texte,
+        citation: citation,
+      }, function(resultat){
+        envoiEnCours = false;
+        if(resultat.ok){
+          livre.texte = texteApresAjout(
+            livre.texte, section, resultat.bloc);
+          edition.dernierAjout = {
+            livre: livre, section: section, bloc: resultat.bloc,
+          };
+          champ.value = "";
+          majChamp();
+          rerendreNoteTexte(livre);
+          statutBarre(resultat.message ||
+            (citation ? "Citation ajoutée." : "Impression ajoutée."),
+            false, true);
+          if(edition.minuteurAnnuler){
+            window.clearTimeout(edition.minuteurAnnuler);
+          }
+          edition.minuteurAnnuler = window.setTimeout(function(){
+            edition.dernierAjout = null;
+            statutBarre("", false);
+          }, 8000);
+          champ.focus();
+        } else {
+          /* Brouillon conservé dans le champ, prêt à réessayer. */
+          majChamp();
+          statutBarre(resultat.message || "Échec de l’ajout.", true);
+        }
+      });
+    });
+    majDestination();
+    majChamp();
+    placerBarre();
   }
 
   function installerPont(livre){
     var feuille = document.getElementById("feuille");
     if(!feuille || feuille.querySelector(".pont")) return;
     /* Toute la couverture est cliquable, tuile neutre aussi :
-       petit crayon sans cercle en indice, comme celui de
-       modifier une note. Ouvre la recherche pre-remplie titre
-       et auteur, choisir un candidat ne swappe que la
-       couverture. */
+       petit crayon sans cercle en indice. Ouvre la recherche
+       pré-remplie titre et auteur, choisir un candidat ne swappe
+       que la couverture. */
     var zoneCouverture = feuille.querySelector(".detail-couverture");
     if(zoneCouverture &&
        !zoneCouverture.classList.contains("couverture-cliquable")){
@@ -84,110 +578,28 @@
       'stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>' +
       '<path d="M9 12h6M9 16h6"/></svg>';
-    var iconeCrayon = '<svg viewBox="0 0 24 24" fill="none" ' +
-      'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
-      'stroke-linejoin="round" aria-hidden="true">' +
-      '<path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/>' +
-      '<path d="m15 5 4 4"/></svg>';
-    var html = '<div class="pont-actions">' +
+    bloc.innerHTML = '<div class="pont-actions">' +
       '<button type="button" class="pont-icone" id="pont-ouvrir-note" ' +
-      'aria-label="Ouvrir la note" title="Ouvrir la note">' +
-      iconeNote + '</button>';
-    if(ECRITURE){
-      html += '<button type="button" class="pont-icone secondaire" ' +
-        'id="pont-basculer" aria-expanded="false" ' +
-        'aria-label="Modifier la note" title="Modifier la note">' +
-        iconeCrayon + '</button>';
-    }
-    html += "</div>";
-    if(ECRITURE){
-      html += '<form class="pont-form" id="pont-form" hidden>' +
-        '<div class="pont-grille">' +
-        '<div class="pont-champ"><label for="pont-note">Note sur 10</label>' +
-        '<input type="number" id="pont-note" min="0" max="10" step="1" ' +
-        'inputmode="numeric" value="' +
-        (livre.note != null ? livre.note : "") + '"></div>' +
-        '<div class="pont-champ"><label for="pont-etiquette">' +
-        'Étiquette de note</label>' +
-        '<input type="text" id="pont-etiquette" value="' +
-        echapper(livre.etiquettes.join(", ")) + '"></div>' +
-        champDate("pont-debut", "Commencé", livre.debut) +
-        champDate("pont-fin", "Terminé", livre.fin) +
-        "</div>";
-      for(var i = 0; i < SECTIONS.length; i++){
-        var nom = SECTIONS[i];
-        html += '<div class="pont-champ"><label for="pont-section-' + i +
-          '">' + nom + '</label>' +
-          '<textarea id="pont-section-' + i + '">' +
-          echapper(sectionDe(livre.texte, nom)) + "</textarea></div>";
-      }
-      html += '<div class="pont-actions">' +
-        '<button type="submit" class="pont-bouton" id="pont-enregistrer">' +
-        'Enregistrer dans la note</button></div>' +
-        '<p class="pont-statut" id="pont-statut" aria-live="polite"></p>' +
-        "</form>";
-    }
-    bloc.innerHTML = html;
+      'aria-label="Ouvrir la note dans Obsidian" ' +
+      'title="Ouvrir la note dans Obsidian">' +
+      iconeNote + "</button></div>" +
+      (ECRITURE ? '<div class="pont-micro" id="pont-micro"></div>' : "");
     var meta = feuille.querySelector(".metadonnees");
     if(meta) feuille.insertBefore(bloc, meta);
     else feuille.appendChild(bloc);
-
-    document.getElementById("pont-ouvrir-note").addEventListener("click",
-      function(){
-        envoyer({type: "explorateur:ouvrir-note", fichier: livre.fichier});
+    document.getElementById("pont-ouvrir-note")
+      .addEventListener("click", function(){
+        envoyer({type: "explorateur:ouvrir-note",
+          fichier: livre.fichier, edition: ECRITURE});
       });
-    if(!ECRITURE) return;
-
-    var form = document.getElementById("pont-form");
-    var bascule = document.getElementById("pont-basculer");
-    bascule.addEventListener("click", function(){
-      var ouvrir = form.hidden;
-      form.hidden = !ouvrir;
-      bascule.setAttribute("aria-expanded", ouvrir ? "true" : "false");
-      var libelle = ouvrir ? "Masquer le formulaire de modification"
-        : "Modifier la note";
-      bascule.setAttribute("aria-label", libelle);
-      bascule.setAttribute("title", libelle);
-    });
-    var boutons = bloc.querySelectorAll(".pont-aujourdhui");
-    for(var j = 0; j < boutons.length; j++){
-      boutons[j].addEventListener("click", function(e){
-        document.getElementById(e.currentTarget.dataset.cible).value =
-          aujourdhui();
-      });
+    if(ECRITURE){
+      installerMicro(livre);
+      installerSectionsTouchables(livre);
+      installerBarreAjout(livre);
+    } else {
+      retirerBarreAjout();
     }
-    form.addEventListener("submit", function(e){
-      e.preventDefault();
-      var statut = document.getElementById("pont-statut");
-      var noteBrute = document.getElementById("pont-note").value.trim();
-      var note = noteBrute === "" ? null : Number(noteBrute);
-      if(note !== null && (!isFinite(note) || note < 0 || note > 10 ||
-          Math.floor(note) !== note)){
-        statut.textContent = "La note doit être un entier de 0 à 10, ou vide.";
-        statut.className = "pont-statut erreur";
-        return;
-      }
-      var sections = {};
-      for(var k = 0; k < SECTIONS.length; k++){
-        sections[SECTIONS[k]] =
-          document.getElementById("pont-section-" + k).value;
-      }
-      statut.textContent = "Enregistrement…";
-      statut.className = "pont-statut";
-      envoyer({
-        type: "explorateur:enregistrer",
-        fichier: livre.fichier,
-        champs: {
-          rating_num: note,
-          rating_txt: document.getElementById("pont-etiquette").value.trim() || null,
-          started: document.getElementById("pont-debut").value || null,
-          finished: document.getElementById("pont-fin").value || null
-        },
-        sections: sections
-      });
-    });
   }
-
 
   /* ---------- Ajout de livre par ISBN ou titre ---------- */
 
@@ -1102,11 +1514,9 @@
       surMessageAjout(e.data);
       return;
     }
-    if(e.data.type !== "explorateur:resultat") return;
-    var statut = document.getElementById("pont-statut");
-    if(!statut) return;
-    statut.textContent = e.data.message || "";
-    statut.className = "pont-statut " + (e.data.ok ? "ok" : "erreur");
+    if(e.data.type === "explorateur:edition-resultat"){
+      surEditionResultat(e.data);
+    }
   });
 
 
@@ -1169,6 +1579,7 @@
   };
   var fermerOriginal = fermerDetail;
   fermerDetail = function(){
+    retirerBarreAjout();
     fermerOriginal();
     envoyer({type: "explorateur:defilement-reset"});
     envoyer({type: "explorateur:detail", fichier: null});

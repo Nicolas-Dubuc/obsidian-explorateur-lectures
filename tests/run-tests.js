@@ -275,6 +275,99 @@ try {
 } catch (e) { refusPropre = true; }
 verifier("écriture : frontmatter illisible refusé proprement", refusPropre);
 
+/* v0.3.2, ajout au pouce, correction gardée, annulation.
+   Notes inventées seulement, aucune donnée réelle. */
+const noteInventee = "---\ntitle: Livre Inventé\nrating_num: 8\n" +
+  "rating_txt:\n  - epic\n  - à relire\nstarted: 2027-01-01\n" +
+  "finished:\n---\n\n## Contexte\n\nContexte inventé.\n\n" +
+  "## Impressions\n\nPremière impression.\n\n" +
+  "## Good quotes\n\n> Citation inventée assez longue.\n\n" +
+  "## Final note\n\nConclusion inventée.\n";
+const ajoutImp = internes.ajouterASection(
+  noteInventee, "Impressions", "Deuxième impression.", false);
+verifier("ajout : impression en fin de section, avant le titre suivant",
+  ajoutImp.contenu.includes(
+    "Première impression.\n\nDeuxième impression.\n\n## Good quotes") &&
+  ajoutImp.bloc === "Deuxième impression." && !ajoutImp.creee);
+verifier("ajout : texte existant jamais réécrit",
+  ajoutImp.contenu.startsWith(noteInventee.slice(0,
+    noteInventee.indexOf("## Good quotes"))) &&
+  ajoutImp.contenu.endsWith(
+    noteInventee.slice(noteInventee.indexOf("## Good quotes"))));
+const ajoutCit = internes.ajouterASection(
+  noteInventee, "Good quotes", "Ligne une.\nLigne deux.", true);
+verifier("ajout : citation préfixée bloc Markdown à chaque ligne",
+  ajoutCit.bloc === "> Ligne une.\n> Ligne deux." &&
+  ajoutCit.contenu.includes(
+    "> Citation inventée assez longue.\n\n> Ligne une.\n" +
+    "> Ligne deux.\n\n## Final note"));
+const sansSection = "---\ntitle: X\n---\n\n## Contexte\n\nY\n";
+const ajoutCree = internes.ajouterASection(
+  sansSection, "Impressions", "Nouvelle impression.", false);
+verifier("ajout : section absente créée à la fin",
+  ajoutCree.creee &&
+  ajoutCree.contenu.endsWith(
+    "## Impressions\n\nNouvelle impression.\n"));
+let videRefuse = false;
+try {
+  internes.ajouterASection(noteInventee, "Impressions", "  ", false);
+} catch (e) { videRefuse = e.code === "texte_vide"; }
+verifier("ajout : texte vide refusé proprement", videRefuse);
+verifier("annuler : bloc exact retiré, fichier restauré",
+  internes.retirerBlocExact(ajoutImp.contenu, "Impressions",
+    ajoutImp.bloc) === noteInventee &&
+  internes.retirerBlocExact(ajoutCit.contenu, "Good quotes",
+    ajoutCit.bloc) === noteInventee);
+let blocModifieRefuse = false;
+try {
+  internes.retirerBlocExact(
+    ajoutImp.contenu.replace("Deuxième impression.",
+      "Deuxième impression modifiée."),
+    "Impressions", ajoutImp.bloc);
+} catch (e) { blocModifieRefuse = e.code === "bloc_modifie"; }
+verifier("annuler : bloc modifié refusé, rien touché",
+  blocModifieRefuse);
+const corrige = internes.editerSectionGardee(
+  noteInventee, "Impressions", "Impression corrigée.",
+  "Première impression.");
+verifier("correction : une seule section, autres intactes",
+  corrige.includes("## Impressions\n\nImpression corrigée.\n\n" +
+    "## Good quotes") &&
+  corrige.includes("> Citation inventée assez longue.") &&
+  corrige.includes("Conclusion inventée."));
+let conflitSection = false;
+try {
+  internes.editerSectionGardee(noteInventee, "Impressions",
+    "Écrasement.", "Instantané périmé.");
+} catch (e) { conflitSection = e.code === "conflit"; }
+verifier("correction : garde anti-écrasement refuse sur instantané périmé",
+  conflitSection);
+const champNote = internes.editerChampGarde(
+  noteInventee, "rating_num", 9, 8);
+verifier("micro-édition : note seule, rating_txt liste intacte",
+  /^rating_num: 9$/m.test(champNote) &&
+  champNote.includes("rating_txt:\n  - epic\n  - à relire\n") &&
+  champNote.includes("started: 2027-01-01"));
+const champDate = internes.editerChampGarde(
+  noteInventee, "finished", "2027-02-02", null);
+verifier("micro-édition : date seule, autres champs intacts",
+  /^finished: 2027-02-02$/m.test(champDate) &&
+  /^rating_num: 8$/m.test(champDate));
+const champEtiquettes = internes.editerChampGarde(
+  noteInventee, "rating_txt", ["epic", "test"], ["epic", "à relire"]);
+verifier("micro-édition : rating_txt reste une liste YAML",
+  champEtiquettes.includes("rating_txt:\n  - epic\n  - test\n") &&
+  !/^rating_txt: \S/m.test(champEtiquettes));
+let conflitChamp = false;
+try {
+  internes.editerChampGarde(noteInventee, "rating_num", 9, 7);
+} catch (e) { conflitChamp = e.code === "conflit"; }
+verifier("micro-édition : garde refuse si le champ a changé",
+  conflitChamp);
+verifier("micro-édition : envoi partiel ne touche aucun autre champ",
+  internes.appliquerEditionFrontmatter(noteInventee,
+    { rating_num: 8 }) === noteInventee);
+
 /* HTML de l'iframe : vues, pont, syntaxe des scripts, pas de lookbehind. */
 const html = internes.construireHtml(
   { livres, citations }, true, livres[0].fichier);
@@ -282,13 +375,42 @@ for (const vue of ["Aperçu", "En cours", "Livres", "Thèmes", "Collections", "�
   verifier("vue présente : " + vue, html.includes(vue));
 }
 verifier("pont présent dans le HTML",
-  html.includes("Ouvrir la note") && html.includes("explorateur:enregistrer"));
+  html.includes("Ouvrir la note dans Obsidian") &&
+  html.includes("explorateur:ajouter-texte") &&
+  html.includes("explorateur:editer-section") &&
+  html.includes("explorateur:editer-champ"));
+verifier("panneau Modifier retiré, plus aucun formulaire dense",
+  !html.includes('id="pont-form"') &&
+  !html.includes('id="pont-basculer"') &&
+  !html.includes("explorateur:enregistrer") &&
+  !html.includes('aria-label="Modifier la note"'));
 verifier("actions en icônes discrètes, sans encadré",
   html.includes('class="pont-icone"') &&
-  html.includes('aria-label="Modifier la note"') &&
-  html.includes('aria-expanded="false"') &&
   !/\.pont\{[^}]*border/.test(html) &&
   !html.includes(">Modifier</button>"));
+verifier("v0.3.2 : barre d'ajout, destination visible, envoi verrouillé",
+  html.includes('barre.id = "barre-ajout"') &&
+  html.includes("barre-destination") &&
+  html.includes("Ajouter une impression") &&
+  html.includes("Ajouter une citation") &&
+  html.includes("envoiEnCours") &&
+  html.includes("visualViewport"));
+verifier("v0.3.2 : sections touchables, toucher franc seulement",
+  html.includes("section-touchable") &&
+  html.includes("dx > 10 || dy > 10 || duree > 600") &&
+  html.includes("ouvrirEditeurSection") &&
+  html.includes("Ouvrir dans Obsidian"));
+verifier("v0.3.2 : pastilles note et dates, micro-édition un champ",
+  html.includes("pastille-note") &&
+  html.includes("data-aujourdhui") &&
+  html.includes("explorateur:annuler-ajout"));
+const htmlLecture = internes.construireHtml(
+  { livres, citations }, false, livres[0].fichier);
+verifier("écriture désactivée : aucun contrôle d'édition rendu",
+  htmlLecture.includes("__PONT_ECRITURE__") === false &&
+  /ECRITURE = false/.test(htmlLecture) &&
+  htmlLecture.includes("if(ECRITURE){") &&
+  htmlLecture.includes("retirerBarreAjout()"));
 verifier("aucun marqueur non remplacé",
   !/__DONNEES__|__CITATIONS__|__PIPELINE__|__PONT_/.test(html));
 verifier("aucun lookbehind regex", !html.includes("(?<"));
@@ -395,6 +517,12 @@ if (fs.existsSync(cheminPartageable)) {
     !partageable.includes('id="vue-encours"') &&
     partageable.includes('class="vue active" id="vue-apercu"') &&
     partageable.includes("const PIPELINE = null"));
+  verifier("partageable : aucun contrôle d'édition ni barre d'ajout",
+    !partageable.includes("barre-ajout") &&
+    !partageable.includes("section-touchable") &&
+    !partageable.includes("pastille-note") &&
+    !partageable.includes("explorateur:ajouter-texte") &&
+    !partageable.includes("pont-micro"));
 }
 verifier("aucun tiret cadratin dans l'onglet En cours",
   !html.split('id="vue-encours"')[1].split('id="vue-livres"')[0]

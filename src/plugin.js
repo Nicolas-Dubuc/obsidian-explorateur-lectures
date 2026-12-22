@@ -6,7 +6,9 @@
  * données au même format que le générateur HTML d'origine, et rend
  * l'interface existante dans une iframe srcdoc. Un pont postMessage
  * permet d'ouvrir la note d'un livre et, si l'écriture est activée dans
- * les réglages, de modifier sa note, ses dates et ses sections.
+ * les réglages, d'ajouter une impression ou une citation au pouce,
+ * de corriger une section à la fois avec garde anti-écrasement, et
+ * d'ouvrir la note native à la section pour les grosses réécritures.
  *
  * Aucune donnée personnelle n'est embarquée : notes, couvertures et
  * couvertures sont lues dans le vault à l'exécution.
@@ -403,9 +405,14 @@ function appliquerEditionFrontmatter(contenu, champs) {
   const etiquettes = champs.rating_txt === null ||
       champs.rating_txt === undefined
     ? []
-    : String(champs.rating_txt).split(",")
-        .map((v) => v.trim()).filter(Boolean);
-  const demandes = [
+    : Array.isArray(champs.rating_txt)
+      ? liste(champs.rating_txt)
+      : String(champs.rating_txt).split(",")
+          .map((v) => v.trim()).filter(Boolean);
+  /* Envoi partiel seulement : un champ absent du message n'est
+     jamais touché, il ne devient pas null. C'est ce qui permet la
+     micro-édition d'un seul champ depuis la fiche. */
+  const toutes = [
     ["rating_num",
       champs.rating_num === undefined ? null : champs.rating_num,
       (actuel) => entier(actuel)],
@@ -413,6 +420,8 @@ function appliquerEditionFrontmatter(contenu, champs) {
     ["started", champs.started || null, (actuel) => chaine(actuel)],
     ["finished", champs.finished || null, (actuel) => chaine(actuel)],
   ];
+  const demandes = toutes.filter(([cle]) =>
+    Object.prototype.hasOwnProperty.call(champs, cle));
   const { lignes, fermeture, finLigne } = decoupe;
   const remplacements = [];
   for (const [cle, nouvelle, lireActuelle] of demandes) {
@@ -477,6 +486,196 @@ function appliquerEditionCorps(contenu, sections) {
     }
   }
   return tete + corps;
+}
+
+
+/* ---------- Ajout au pouce, correction gardée, annulation ---------- */
+
+/*
+ * Le geste fréquent, confirmé par l'usage : ajouter une impression
+ * ou une citation, jamais réécrire. L'ajout relit le fichier au
+ * moment d'écrire, trouve la fin actuelle de la section visée,
+ * avant le titre suivant, et n'ajoute que le nouveau paragraphe.
+ * Une citation reçoit le préfixe de bloc Markdown à chaque ligne,
+ * convention des Good quotes. Section absente : elle est créée à
+ * la fin. Le bloc exact inséré est retourné pour l'annulation,
+ * qui ne retire que ce bloc, seulement s'il est encore là tel quel.
+ */
+function sectionDansContenu(contenu, nom) {
+  const texte = String(contenu);
+  let debutCorps = 0;
+  if (texte.startsWith("---")) {
+    const fin = texte.indexOf("\n---", 3);
+    if (fin >= 0) {
+      const apres = texte.indexOf("\n", fin + 1);
+      debutCorps = apres >= 0 ? apres + 1 : texte.length;
+    }
+  }
+  const corps = texte.slice(debutCorps);
+  const re = new RegExp(
+    "^(#{1,4}[ \\t]+" + nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+    "[ \\t]*\\n)([\\s\\S]*?)(?=^#{1,4}[ \\t]+|(?![\\s\\S]))", "m");
+  const m = corps.match(re);
+  if (!m) return null;
+  return {
+    debutTitre: debutCorps + m.index,
+    finTitre: debutCorps + m.index + m[1].length,
+    debutContenu: debutCorps + m.index + m[1].length,
+    fin: debutCorps + m.index + m[0].length,
+    contenu: m[2],
+  };
+}
+
+function contenuSection(contenu, nom) {
+  const section = sectionDansContenu(contenu, nom);
+  return section ? section.contenu.trim() : "";
+}
+
+function blocAjout(texte, citation) {
+  const propre = String(texte || "").replace(/\r\n/g, "\n").trim();
+  if (!propre) {
+    const erreur = new Error("texte vide, rien n'a été ajouté.");
+    erreur.code = "texte_vide";
+    throw erreur;
+  }
+  if (!citation) return propre;
+  return propre.split("\n")
+    .map((ligne) => ligne.trim() ? "> " + ligne : ">").join("\n");
+}
+
+function ajouterASection(contenu, nom, texte, citation) {
+  if (!SECTIONS_EDITABLES.includes(nom)) {
+    throw new Error("section inconnue, rien n'a été ajouté.");
+  }
+  const bloc = blocAjout(texte, citation);
+  const source = String(contenu);
+  const section = sectionDansContenu(source, nom);
+  if (!section) {
+    let base = source;
+    if (base && !base.endsWith("\n")) base += "\n";
+    if (base && !base.endsWith("\n\n")) base += "\n";
+    return { contenu: base + "## " + nom + "\n\n" + bloc + "\n",
+      bloc, section: nom, creee: true };
+  }
+  const avant = source.slice(0, section.fin);
+  const apres = source.slice(section.fin);
+  let separateur = "";
+  if (section.contenu.trim()) {
+    separateur = avant.endsWith("\n\n") ? ""
+      : avant.endsWith("\n") ? "\n" : "\n\n";
+  } else {
+    separateur = "\n";
+  }
+  const fin = apres ? "\n\n" : "\n";
+  return { contenu: avant + separateur + bloc + fin + apres,
+    bloc, section: nom, creee: false };
+}
+
+/*
+ * Annuler un ajout : retire le bloc exact inséré, et seulement lui.
+ * Si le bloc a été modifié, déplacé en double ou introuvable dans
+ * la section, refus propre, rien n'est touché.
+ */
+function retirerBlocExact(contenu, nom, bloc) {
+  const source = String(contenu);
+  const section = sectionDansContenu(source, nom);
+  const cible = String(bloc || "");
+  if (!section || !cible) {
+    const erreur = new Error(
+      "bloc introuvable, annulation impossible, rien n'a été changé.");
+    erreur.code = "bloc_modifie";
+    throw erreur;
+  }
+  const brut = section.contenu;
+  const premier = brut.indexOf(cible);
+  if (premier < 0 || brut.indexOf(cible, premier + 1) >= 0) {
+    const erreur = new Error(
+      "le bloc ajouté a changé depuis, annulation impossible, " +
+      "rien n'a été changé.");
+    erreur.code = "bloc_modifie";
+    throw erreur;
+  }
+  let debut = premier;
+  let fin = premier + cible.length;
+  if (brut.slice(Math.max(0, debut - 2), debut) === "\n\n") {
+    debut -= 2;
+  } else if (brut.slice(fin, fin + 2) === "\n\n") {
+    fin += 2;
+  } else if (brut[debut - 1] === "\n") {
+    debut -= 1;
+  }
+  const nouveauBrut = brut.slice(0, debut) + brut.slice(fin);
+  return source.slice(0, section.debutContenu) + nouveauBrut +
+    source.slice(section.fin);
+}
+
+/*
+ * Correction d'une seule section, avec garde anti-écrasement : la
+ * section relue au moment d'écrire doit être identique à
+ * l'instantané pris à l'ouverture de l'éditeur. Sinon refus propre,
+ * le brouillon reste affiché côté interface, rien n'est écrasé.
+ */
+function editerSectionGardee(contenu, nom, nouveau, instantane) {
+  if (!SECTIONS_EDITABLES.includes(nom)) {
+    throw new Error("section inconnue, rien n'a été modifié.");
+  }
+  if (contenuSection(contenu, nom) !== String(instantane || "").trim()) {
+    const erreur = new Error(
+      "la section a changé depuis l'ouverture, rien n'a été écrasé. " +
+      "Ton brouillon est conservé, recharge la section pour réessayer.");
+    erreur.code = "conflit";
+    throw erreur;
+  }
+  const sections = {};
+  sections[nom] = nouveau;
+  return appliquerEditionCorps(contenu, sections);
+}
+
+function normaliserValeurChamp(cle, valeur) {
+  if (cle === "rating_num") return entier(valeur);
+  if (cle === "rating_txt") {
+    return Array.isArray(valeur) ? liste(valeur)
+      : String(valeur || "").split(",")
+          .map((v) => v.trim()).filter(Boolean);
+  }
+  return chaine(valeur);
+}
+
+function valeurChamp(contenu, cle) {
+  const decoupe = decouperFrontmatter(contenu);
+  if (!decoupe) return null;
+  const existants = champsFrontmatter(decoupe);
+  if (!existants) return null;
+  const champ = existants.get(cle);
+  return normaliserValeurChamp(cle, champ ? champ.valeur : null);
+}
+
+/*
+ * Micro-édition d'un seul champ du frontmatter, même garde : la
+ * valeur relue doit être celle vue à l'ouverture, sinon refus avec
+ * les deux valeurs dans le message. rating_txt reste une liste.
+ */
+function editerChampGarde(contenu, cle, valeur, instantane) {
+  const cles = ["rating_num", "rating_txt", "started", "finished"];
+  if (!cles.includes(cle)) {
+    throw new Error("champ inconnu, rien n'a été modifié.");
+  }
+  const actuelle = valeurChamp(contenu, cle);
+  const attendue = normaliserValeurChamp(cle, instantane);
+  const egales = Array.isArray(actuelle)
+    ? Array.isArray(attendue) &&
+      actuelle.length === attendue.length &&
+      actuelle.every((v, i) => v === attendue[i])
+    : actuelle === attendue;
+  if (!egales) {
+    const erreur = new Error(
+      "le champ a changé depuis l'ouverture, rien n'a été écrasé.");
+    erreur.code = "conflit";
+    throw erreur;
+  }
+  const champs = {};
+  champs[cle] = valeur;
+  return appliquerEditionFrontmatter(contenu, champs);
 }
 
 
@@ -1581,11 +1780,58 @@ class ExplorateurView extends ItemView {
       this.panneauOuvert = Boolean(data.fichier);
       this.plugin.majPanneauOuvert();
     } else if (data.type === "explorateur:ouvrir-note") {
+      /* Sortie native : nouvel onglet, explorateur intact dessous,
+         curseur à la section quand elle est nommée. Écriture
+         désactivée, ouverture en lecture seulement. Le retour
+         exact et le clavier iOS restent à valider sur l'appareil. */
       const fichier = this.plugin.trouverFichier(data.fichier);
       if (fichier) {
-        await this.app.workspace.getLeaf(false).openFile(fichier);
+        await this.plugin.ouvrirNoteNative(fichier, data.section || null,
+          Boolean(data.edition) && this.plugin.settings.ecriture);
       } else {
         new Notice("Note introuvable dans le vault.");
+      }
+    } else if (data.type === "explorateur:ajouter-texte" ||
+        data.type === "explorateur:annuler-ajout" ||
+        data.type === "explorateur:editer-section" ||
+        data.type === "explorateur:editer-champ") {
+      /* Écriture depuis la fiche : le pont met la fiche à jour sur
+         place, le rafraîchissement est suspendu puis le HTML de
+         référence resynchronisé en silence, sans recharger,
+         fiche et défilement préservés. */
+      this.suspendreRafraichissement = true;
+      try {
+        let resultat;
+        if (data.type === "explorateur:ajouter-texte") {
+          resultat = await this.plugin.ajouterTexte(
+            data.fichier, data.section, data.texte,
+            Boolean(data.citation));
+        } else if (data.type === "explorateur:annuler-ajout") {
+          resultat = await this.plugin.annulerAjout(
+            data.fichier, data.section, data.bloc);
+        } else if (data.type === "explorateur:editer-section") {
+          resultat = await this.plugin.editerSection(
+            data.fichier, data.section, data.texte, data.instantane);
+        } else {
+          resultat = await this.plugin.editerChamp(
+            data.fichier, data.cle, data.valeur, data.instantane);
+        }
+        this.detailOuvert = data.fichier;
+        this.repondre({ type: "explorateur:edition-resultat",
+          id: data.id, ok: true, ...resultat });
+        window.setTimeout(async () => {
+          const donnees = await this.plugin.lireDonnees();
+          this.dernierHtml = construireHtml(
+            donnees, this.plugin.settings.ecriture, this.detailOuvert);
+          this.suspendreRafraichissement = false;
+        }, 900);
+      } catch (err) {
+        this.suspendreRafraichissement = false;
+        this.repondre({ type: "explorateur:edition-resultat",
+          id: data.id, ok: false,
+          code: err && err.code ? err.code : null,
+          message: "Échec : " +
+            (err && err.message ? err.message : err) });
       }
     } else if (data.type === "explorateur:rechercher") {
       try {
@@ -1668,21 +1914,6 @@ class ExplorateurView extends ItemView {
         } else {
           this.maj(true);
         }
-      }
-    } else if (data.type === "explorateur:enregistrer") {
-      try {
-        await this.plugin.enregistrer(data.fichier, data.champs, data.sections);
-        this.detailOuvert = data.fichier;
-        this.repondre({
-          type: "explorateur:resultat", ok: true,
-          message: "Enregistré dans la note.",
-        });
-        window.setTimeout(() => { this.maj(true); }, 700);
-      } catch (err) {
-        this.repondre({
-          type: "explorateur:resultat", ok: false,
-          message: "Échec : " + (err && err.message ? err.message : err),
-        });
       }
     }
   }
@@ -1965,41 +2196,100 @@ class ExplorateurPlugin extends Plugin {
       .find((f) => f.name === nom) || null;
   }
 
-  async enregistrer(nom, champs, sections) {
+  fichierEcriture(nom) {
     if (!this.settings.ecriture) {
-      throw new Error("l'écriture est désactivée dans les réglages du plugin.");
+      const erreur = new Error(
+        "l'écriture est désactivée dans les réglages du plugin.");
+      erreur.code = "ecriture_desactivee";
+      throw erreur;
     }
     const fichier = this.trouverFichier(nom);
     if (!fichier) throw new Error("note introuvable.");
-    const note = champs.rating_num;
-    if (note !== null && note !== undefined &&
-        (!Number.isInteger(note) || note < 0 || note > 10)) {
-      throw new Error("note invalide.");
-    }
-    for (const cle of ["started", "finished"]) {
-      const v = champs[cle];
-      if (v !== null && v !== undefined && v !== "" &&
-          !/^\d{4}-\d{2}-\d{2}$/.test(v)) {
-        throw new Error("date invalide : " + cle + ".");
-      }
-    }
-    const propres = {};
-    for (const nomSection of SECTIONS_EDITABLES) {
-      if (sections && Object.prototype.hasOwnProperty.call(sections, nomSection)) {
-        propres[nomSection] = sections[nomSection];
-      }
-    }
-    const champsPropres = {
-      rating_num: note === undefined ? null : note,
-      rating_txt: champs.rating_txt || null,
-      started: champs.started || null,
-      finished: champs.finished || null,
-    };
-    await this.app.vault.process(fichier, (contenu) =>
-      appliquerEditionCorps(
-        appliquerEditionFrontmatter(contenu, champsPropres), propres));
+    return fichier;
   }
 
+  /* Ajout seulement, relecture fraîche par vault.process. */
+  async ajouterTexte(nom, section, texte, citation) {
+    const fichier = this.fichierEcriture(nom);
+    let resultat = null;
+    await this.app.vault.process(fichier, (contenu) => {
+      resultat = ajouterASection(contenu, section, texte, citation);
+      return resultat.contenu;
+    });
+    return { bloc: resultat.bloc, section: resultat.section,
+      creee: resultat.creee,
+      message: citation ? "Citation ajoutée." : "Impression ajoutée." };
+  }
+
+  async annulerAjout(nom, section, bloc) {
+    const fichier = this.fichierEcriture(nom);
+    await this.app.vault.process(fichier, (contenu) =>
+      retirerBlocExact(contenu, section, bloc));
+    return { section, message: "Ajout annulé." };
+  }
+
+  async editerSection(nom, section, texte, instantane) {
+    const fichier = this.fichierEcriture(nom);
+    await this.app.vault.process(fichier, (contenu) =>
+      editerSectionGardee(contenu, section, texte, instantane));
+    return { section, message: "Section enregistrée." };
+  }
+
+  async editerChamp(nom, cle, valeur, instantane) {
+    const fichier = this.fichierEcriture(nom);
+    if (cle === "rating_num" && valeur !== null &&
+        valeur !== undefined &&
+        (!Number.isInteger(valeur) || valeur < 0 || valeur > 10)) {
+      throw new Error("note invalide.");
+    }
+    if ((cle === "started" || cle === "finished") &&
+        valeur !== null && valeur !== undefined && valeur !== "" &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(valeur)) {
+      throw new Error("date invalide.");
+    }
+    await this.app.vault.process(fichier, (contenu) =>
+      editerChampGarde(contenu, cle, valeur, instantane));
+    return { cle, message: "Champ enregistré." };
+  }
+
+  /*
+   * Sortie native : note Obsidian en nouvel onglet, mode édition
+   * aperçu en direct si demandé et écriture activée, sinon
+   * lecture. Curseur placé à la fin de la section nommée quand
+   * elle existe. Hypothèses à valider sur iPhone : le focus
+   * programmatique ouvre-t-il le clavier, et l'onglet explorateur
+   * garde-t-il fiche et défilement intacts au retour.
+   */
+  async ouvrirNoteNative(fichier, section, edition) {
+    const feuille = this.app.workspace.getLeaf(true);
+    await feuille.openFile(fichier, {
+      state: edition
+        ? { mode: "source", source: false }
+        : { mode: "preview" },
+    });
+    if (!section || !SECTIONS_EDITABLES.includes(section)) return;
+    try {
+      const contenu = await this.app.vault.cachedRead(fichier);
+      const trouvee = sectionDansContenu(contenu, section);
+      if (!trouvee) return;
+      const avant = contenu.slice(0, trouvee.fin);
+      const lignes = avant.split("\n");
+      const ligne = lignes.length - 1;
+      const vue = feuille.view;
+      const editeur = vue && vue.editor;
+      if (editeur && editeur.setCursor) {
+        editeur.setCursor({ line: ligne, ch: 0 });
+        if (editeur.scrollIntoView) {
+          editeur.scrollIntoView(
+            { from: { line: ligne, ch: 0 },
+              to: { line: ligne, ch: 0 } }, true);
+        }
+        if (edition && editeur.focus) editeur.focus();
+      }
+    } catch (e) {
+      /* Positionnement best effort, la note est ouverte. */
+    }
+  }
 
   /*
    * Création d'une note depuis l'écran d'ajout. Même prudence que
@@ -2155,9 +2445,10 @@ class ReglagesTab extends PluginSettingTab {
     containerEl.empty();
     new Setting(containerEl)
       .setName("Activer l'écriture")
-      .setDesc("Permet de modifier la note, les dates et les sections " +
-        "d'un livre depuis sa fiche. Désactivé par défaut : " +
-        "l'explorateur reste en lecture seule.")
+      .setDesc("Permet d'ajouter une impression ou une citation, " +
+        "de corriger une section et de régler note et dates depuis " +
+        "la fiche d'un livre. Désactivé par défaut : l'explorateur " +
+        "reste en lecture seule.")
       .addToggle((bascule) => bascule
         .setValue(this.plugin.settings.ecriture)
         .onChange(async (valeur) => {
@@ -2197,6 +2488,12 @@ module.exports._internes = {
   extraireCitations,
   appliquerEditionCorps,
   appliquerEditionFrontmatter,
+  ajouterASection,
+  retirerBlocExact,
+  editerSectionGardee,
+  editerChampGarde,
+  contenuSection,
+  sectionDansContenu,
   construireHtml,
   normaliserPipeline,
   extraireCorps,
