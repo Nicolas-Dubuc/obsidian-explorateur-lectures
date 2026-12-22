@@ -90,12 +90,16 @@ l'écriture est refusée proprement plutôt que risquée.
 
 ## Onglet En cours et réservations
 
-L'onglet « En cours », juste après Aperçu, montre d'abord les
-lectures commencées non terminées tirées des notes, puis les
-réservations suivies, puis les livres à venir des notes qui ne
-sont pas déjà réservés. Il n'a ni barre de filtres, ni recherche,
-ni tri. Le bouton « Ajouter » vit uniquement dans cet onglet,
-intégré à son en-tête.
+L'onglet « En cours », le plus à droite dans la navigation, est
+celui affiché à l'ouverture. Il montre d'abord les lectures
+commencées non terminées tirées des notes, avec leur format
+(audio, papier ou numérique, déduit du champ `source`) et leur
+date de début, puis les réservations suivies en lignes sobres
+avec couverture quand la note correspondante existe, puis les
+livres à venir des notes qui ne sont pas déjà réservés. Il n'a
+ni barre de filtres, ni recherche, ni tri. La carte « Ajouter un
+livre » vit uniquement en tête de la section « Ensuite dans tes
+notes », avant le premier livre.
 
 Les réservations viennent d'un fichier `explorateur/pipeline.json`
 dans le dossier des notes, à côté de `explorateur/couvertures/`.
@@ -137,7 +141,7 @@ venir des notes dont le titre, ou le titre original, correspond
 
 ## Ajout de livre par ISBN ou titre
 
-Le bouton « Ajouter » de l'onglet En cours ouvre la recherche.
+La carte « Ajouter un livre » de l'onglet En cours ouvre la recherche.
 Un champ accepte un ISBN, avec ou sans tirets, ou un titre, avec
 auteur optionnel et langue cherchée. Deux sources gratuites sans
 clé sont interrogées depuis le plugin : le catalogue de la BnF,

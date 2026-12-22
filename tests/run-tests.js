@@ -303,9 +303,9 @@ verifier("syntaxe des scripts de l'iframe", syntaxeOk,
 
 
 /* Onglet En cours et pipeline de réservations, données inventées. */
-verifier("encours : onglet après Aperçu, six onglets, étiquettes lisibles",
-  html.indexOf('data-vue="apercu"') < html.indexOf('data-vue="encours"') &&
-  html.indexOf('data-vue="encours"') < html.indexOf('data-vue="livres"') &&
+verifier("encours : onglet le plus à droite, six onglets, étiquettes lisibles",
+  html.indexOf('data-vue="epoques"') < html.indexOf('data-vue="encours"') &&
+  html.indexOf('data-vue="encours"') > html.indexOf('data-vue="collections"') &&
   html.includes("grid-template-columns:repeat(6,1fr)") &&
   html.includes("font-size:10.5px") &&
   html.includes('id="vue-encours"'));
@@ -314,11 +314,33 @@ verifier("encours : barre Filtres masquée dans la section, sans trou",
   html.includes('classList.toggle("vue-encours", nom === "encours")') &&
   !html.split('id="vue-encours"')[1].split('id="vue-livres"')[0]
     .includes("Filtres"));
-verifier("encours : bouton Ajouter uniquement là, intégré à l'en-tête",
-  html.includes('getElementById("encours-ajout")') &&
-  !html.includes('querySelector(".actions-filtres")') &&
-  html.split('id="vue-encours"')[1].split('id="vue-livres"')[0]
-    .includes('id="encours-ajout"'));
+verifier("encours : vue d'ouverture, sans titre En cours en haut de page",
+  html.includes('class="vue active" id="vue-encours"') &&
+  html.includes('data-vue="encours" class="actif"') &&
+  html.includes('document.getElementById("vue-encours") ? "encours" : "apercu"') &&
+  !html.includes('id="titre-encours"') &&
+  !html.includes("Ce que tu lis, et ce qui s'en vient."));
+verifier("encours : cartes format et commencé, sans pastille en cours ni à venir",
+  html.includes("function formatLivre") &&
+  html.includes('return "Audio"') && html.includes('return "Papier"') &&
+  html.includes('return "Numérique"') &&
+  html.includes('"Commencé le " + dateFr(l.debut)') &&
+  !html.split("function rendreEnCours")[1].split("function rendreLivres")[0]
+    .includes("badge"));
+verifier("encours : Ajouter en tête de Ensuite, nulle part ailleurs",
+  html.includes("carteAjoutEncours() +") &&
+  html.includes('id="ajout-ouvrir"') &&
+  html.split('id="ajout-ouvrir"').length === 2 &&
+  html.includes('closest("#ajout-ouvrir")') &&
+  html.includes('classList.add("pont-actif")') &&
+  !html.includes("encours-ajout"));
+verifier("pipeline : lignes sobres avec couverture, zéro pastille",
+  html.includes("pipeline-couverture") &&
+  html.includes("note.couverture") &&
+  html.includes("pipeline-ligne") &&
+  html.includes('"Position " + r.position') &&
+  html.includes('"Arrivée estimée : "') &&
+  !html.includes("pipeline-fait"));
 const pipelineInventé = {
   updated: "2027-01-05",
   reservations: [
@@ -356,7 +378,7 @@ verifier("pipeline : passé à l'interface, sections et états vides présents",
   html.includes("Ce qui s'en vient") &&
   html.includes("Ensuite dans tes notes") &&
   html.includes("Aucune lecture en cours dans tes notes.") &&
-  html.includes("Réservations vérifiées le "));
+  html.includes("Vérifiées le "));
 verifier("pipeline : doublons notes évités, titre original compris",
   html.includes("clesPipeline") &&
   html.includes("l.titreOriginal") &&
@@ -371,6 +393,7 @@ if (fs.existsSync(cheminPartageable)) {
   verifier("partageable : sans onglet En cours ni pipeline",
     !partageable.includes('data-vue="encours"') &&
     !partageable.includes('id="vue-encours"') &&
+    partageable.includes('class="vue active" id="vue-apercu"') &&
     partageable.includes("const PIPELINE = null"));
 }
 verifier("aucun tiret cadratin dans l'onglet En cours",

@@ -776,23 +776,13 @@
     }
   }
 
-  /* Bouton d'entrée, uniquement dans l'onglet En cours, intégré à
-     son en-tête, jamais en surimpression sur le contenu. */
-  (function installerBoutonAjout(){
-    var barre = document.getElementById("encours-ajout");
-    if(!barre || document.getElementById("ajout-ouvrir")) return;
-    var bouton = document.createElement("button");
-    bouton.type = "button";
-    bouton.id = "ajout-ouvrir";
-    bouton.className = "ajout-ouvrir";
-    bouton.setAttribute("aria-label", "Ajouter un livre");
-    bouton.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-      'stroke-width="2.2" stroke-linecap="round" aria-hidden="true">' +
-      '<path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span>';
-    bouton.addEventListener("click", ouvrirAjout);
-    barre.appendChild(bouton);
-  })();
+  /* Bouton d'entrée : carte « Ajouter un livre » rendue par le
+     gabarit en tête de « Ensuite dans tes notes », visible seulement
+     quand le pont est là. Délégation, car la liste est re-rendue. */
+  document.body.classList.add("pont-actif");
+  document.addEventListener("click", function(e){
+    if(e.target.closest && e.target.closest("#ajout-ouvrir")) ouvrirAjout();
+  });
 
 
   window.addEventListener("message", function(e){

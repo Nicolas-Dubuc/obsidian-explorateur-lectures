@@ -66,14 +66,8 @@
 .pont-statut.erreur{color:var(--accent)}
 .pont-statut.ok{color:var(--turq-pale)}
 
-/* Ajout de livre : bouton d'entrée, panneau plein écran, candidats.
+/* Ajout de livre : panneau plein écran, candidats.
    Mêmes variables que le gabarit, aucun dégradé. */
-.ajout-ouvrir{min-height:44px;border:1px solid rgba(69,214,208,.45);
-  border-radius:999px;background:transparent;color:var(--turq);
-  padding:8px 14px;font-weight:750;cursor:pointer;display:inline-flex;
-  align-items:center;gap:6px;-webkit-tap-highlight-color:transparent}
-.ajout-ouvrir svg{width:16px;height:16px;display:block}
-.ajout-ouvrir:active{transform:scale(.97)}
 .ajout-voile{position:fixed;inset:0;z-index:80;background:rgba(10,12,13,.72);
   display:flex;align-items:flex-end;justify-content:center}
 .ajout-panneau{background:var(--fond);color:var(--texte);width:min(680px,100%);
