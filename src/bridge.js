@@ -776,9 +776,10 @@
     }
   }
 
-  /* Bouton d'entrée discret, dans la barre d'outils permanente. */
+  /* Bouton d'entrée, uniquement dans l'onglet En cours, intégré à
+     son en-tête, jamais en surimpression sur le contenu. */
   (function installerBoutonAjout(){
-    var barre = document.querySelector(".actions-filtres");
+    var barre = document.getElementById("encours-ajout");
     if(!barre || document.getElementById("ajout-ouvrir")) return;
     var bouton = document.createElement("button");
     bouton.type = "button";

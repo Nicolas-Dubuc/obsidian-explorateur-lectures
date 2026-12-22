@@ -278,7 +278,7 @@ verifier("écriture : frontmatter illisible refusé proprement", refusPropre);
 /* HTML de l'iframe : vues, pont, syntaxe des scripts, pas de lookbehind. */
 const html = internes.construireHtml(
   { livres, citations }, true, livres[0].fichier);
-for (const vue of ["Aperçu", "Livres", "Thèmes", "Collections", "Époques"]) {
+for (const vue of ["Aperçu", "En cours", "Livres", "Thèmes", "Collections", "Époques"]) {
   verifier("vue présente : " + vue, html.includes(vue));
 }
 verifier("pont présent dans le HTML",
@@ -290,7 +290,7 @@ verifier("actions en icônes discrètes, sans encadré",
   !/\.pont\{[^}]*border/.test(html) &&
   !html.includes(">Modifier</button>"));
 verifier("aucun marqueur non remplacé",
-  !/__DONNEES__|__CITATIONS__|__PONT_/.test(html));
+  !/__DONNEES__|__CITATIONS__|__PIPELINE__|__PONT_/.test(html));
 verifier("aucun lookbehind regex", !html.includes("(?<"));
 const scripts = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),
   (m) => m[1]);
@@ -300,6 +300,84 @@ for (const script of scripts) {
 }
 verifier("syntaxe des scripts de l'iframe", syntaxeOk,
   scripts.length + " blocs script");
+
+
+/* Onglet En cours et pipeline de réservations, données inventées. */
+verifier("encours : onglet après Aperçu, six onglets, étiquettes lisibles",
+  html.indexOf('data-vue="apercu"') < html.indexOf('data-vue="encours"') &&
+  html.indexOf('data-vue="encours"') < html.indexOf('data-vue="livres"') &&
+  html.includes("grid-template-columns:repeat(6,1fr)") &&
+  html.includes("font-size:10.5px") &&
+  html.includes('id="vue-encours"'));
+verifier("encours : barre Filtres masquée dans la section, sans trou",
+  html.includes("body.vue-encours .barre-outils{display:none}") &&
+  html.includes('classList.toggle("vue-encours", nom === "encours")') &&
+  !html.split('id="vue-encours"')[1].split('id="vue-livres"')[0]
+    .includes("Filtres"));
+verifier("encours : bouton Ajouter uniquement là, intégré à l'en-tête",
+  html.includes('getElementById("encours-ajout")') &&
+  !html.includes('querySelector(".actions-filtres")') &&
+  html.split('id="vue-encours"')[1].split('id="vue-livres"')[0]
+    .includes('id="encours-ajout"'));
+const pipelineInventé = {
+  updated: "2027-01-05",
+  reservations: [
+    { title: "Livre Inventé Loin", author: "Auteure Fictive",
+      platform: "Plateforme Fictive", position: 9,
+      max_date: "2027-06-01" },
+    { title: "Livre Inventé Proche", author: "Auteur Fictif",
+      position: 2, max_date: "2027-01-20",
+      best_guess: "15 au 18 janvier",
+      reading_window: "20 au 30 janvier", note: "Note fictive." },
+    { author: "Sans Titre" },
+    "pas un objet",
+    { title: "Livre Inventé Sans Date", position: "trois",
+      max_date: 42 },
+  ],
+};
+const pipelineNorm = internes.normaliserPipeline(pipelineInventé);
+verifier("pipeline : lu, trié par arrivée estimée, sans date à la fin",
+  pipelineNorm.updated === "2027-01-05" &&
+  pipelineNorm.reservations.map((r) => r.title).join("|") ===
+    "Livre Inventé Proche|Livre Inventé Loin|Livre Inventé Sans Date" &&
+  pipelineNorm.reservations[2].position === null &&
+  pipelineNorm.reservations[2].max_date === null);
+verifier("pipeline : absent ou illisible toléré, message discret",
+  internes.normaliserPipeline(null) === null &&
+  internes.normaliserPipeline("texte") === null &&
+  internes.normaliserPipeline({ reservations: "non" }) === null &&
+  html.includes("const PIPELINE = null") &&
+  html.includes("Aucune réservation suivie pour le moment."));
+const htmlPipeline = internes.construireHtml(
+  { livres, citations, pipeline: pipelineNorm }, true, null);
+verifier("pipeline : passé à l'interface, sections et états vides présents",
+  htmlPipeline.includes("Livre Inventé Proche") &&
+  html.includes("Lectures en cours") &&
+  html.includes("Ce qui s'en vient") &&
+  html.includes("Ensuite dans tes notes") &&
+  html.includes("Aucune lecture en cours dans tes notes.") &&
+  html.includes("Réservations vérifiées le "));
+verifier("pipeline : doublons notes évités, titre original compris",
+  html.includes("clesPipeline") &&
+  html.includes("l.titreOriginal") &&
+  html.includes("normaliserCleLivre") &&
+  html.includes("nomFamille"));
+/* Version partageable régénérée par le générateur du miroir :
+   ni onglet En cours, ni pipeline, ni plateformes. */
+const cheminPartageable = path.join(NOTES_DIR, "explorateur",
+  "lectures-partageable.html");
+if (fs.existsSync(cheminPartageable)) {
+  const partageable = fs.readFileSync(cheminPartageable, "utf-8");
+  verifier("partageable : sans onglet En cours ni pipeline",
+    !partageable.includes('data-vue="encours"') &&
+    !partageable.includes('id="vue-encours"') &&
+    partageable.includes("const PIPELINE = null"));
+}
+verifier("aucun tiret cadratin dans l'onglet En cours",
+  !html.split('id="vue-encours"')[1].split('id="vue-livres"')[0]
+    .includes("—") &&
+  !html.split("Onglet En cours")[1].split("function rendreLivres")[0]
+    .includes("—"));
 
 /* Manifest et contraintes mobiles. */
 const manifest = JSON.parse(

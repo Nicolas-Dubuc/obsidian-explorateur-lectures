@@ -16,6 +16,7 @@ ils arrivent par l'environnement ou par --identifiant.
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -44,6 +45,26 @@ def chaines_personnelles(notes_dir):
         categories["fichiers"].add(livre["fichier"][:-3])
     for citation in citations:
         categories["citations"].add(citation["texte"])
+    # Données du pipeline de réservations, si le fichier existe dans
+    # le vault : titres, auteurs, plateformes et notes libres ne
+    # doivent jamais se retrouver dans le code public.
+    categories["pipeline"] = set()
+    chemin_pipeline = os.path.join(notes_dir, "explorateur",
+                                   "pipeline.json")
+    try:
+        with open(chemin_pipeline, encoding="utf-8") as f:
+            pipeline = json.load(f)
+    except (OSError, ValueError):
+        pipeline = None
+    if isinstance(pipeline, dict):
+        for reservation in pipeline.get("reservations") or []:
+            if not isinstance(reservation, dict):
+                continue
+            for cle in ("title", "author", "platform", "note",
+                        "best_guess", "reading_window"):
+                valeur = reservation.get(cle)
+                if isinstance(valeur, str) and valeur.strip():
+                    categories["pipeline"].add(valeur.strip())
     return {nom: sorted(s for s in valeurs
                          if len(s) >= 4 and s not in GENERIQUE)
             for nom, valeurs in categories.items()}

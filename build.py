@@ -67,7 +67,7 @@ def preparer_gabarit(gabarit):
     if gabarit.count("</body>") != 1:
         raise SystemExit("Gabarit sans </body> unique.")
     gabarit = gabarit.replace("</body>", pont + "</body>")
-    for marqueur in ("__DONNEES__", "__CITATIONS__",
+    for marqueur in ("__DONNEES__", "__CITATIONS__", "__PIPELINE__",
                      "__PONT_ECRITURE__", "__PONT_OUVRIR__"):
         if gabarit.count(marqueur) != 1:
             raise SystemExit("Marqueur absent ou en double : " + marqueur)

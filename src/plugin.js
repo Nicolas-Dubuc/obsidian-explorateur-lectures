@@ -533,10 +533,50 @@ function jsonPourScript(valeur) {
   return JSON.stringify(valeur).replace(/<\//g, "<\\/");
 }
 
+/*
+ * Pipeline de réservations, lu dans explorateur/pipeline.json à
+ * côté des notes. Schéma : { updated, reservations: [{ title,
+ * author, platform, position, max_date, best_guess,
+ * reading_window, note }] }, seul title est requis. Validation
+ * tolérante : absent, illisible ou mal formé donne null et
+ * l'interface affiche un message discret, le reste fonctionne.
+ * Tri par arrivée estimée, best_guess ISO sinon max_date, les
+ * sans date à la fin dans leur ordre d'origine.
+ */
+function normaliserPipeline(brut) {
+  if (!brut || typeof brut !== "object" ||
+      !Array.isArray(brut.reservations)) return null;
+  const texte = (v) =>
+    (typeof v === "string" && v.trim()) ? v.trim() : null;
+  const reservations = [];
+  for (const r of brut.reservations) {
+    if (!r || typeof r !== "object" || !texte(r.title)) continue;
+    reservations.push({
+      title: texte(r.title),
+      author: texte(r.author),
+      platform: texte(r.platform),
+      position: Number.isInteger(r.position) && r.position > 0
+        ? r.position : null,
+      max_date: texte(r.max_date),
+      best_guess: texte(r.best_guess),
+      reading_window: texte(r.reading_window),
+      note: texte(r.note),
+    });
+  }
+  const cleTri = (r) => {
+    const iso = [r.best_guess, r.max_date].find((v) =>
+      v && /^\d{4}-\d{2}-\d{2}/.test(v));
+    return iso ? iso.slice(0, 10) : "9999-12-31";
+  };
+  reservations.sort((a, b) => comparer(cleTri(a), cleTri(b)));
+  return { updated: texte(brut.updated), reservations };
+}
+
 function construireHtml(donnees, ecriture, fichierOuvert) {
   return GABARIT
     .replace("__DONNEES__", jsonPourScript(donnees.livres))
     .replace("__CITATIONS__", jsonPourScript(donnees.citations))
+    .replace("__PIPELINE__", jsonPourScript(donnees.pipeline || null))
     .replace("__PONT_ECRITURE__", ecriture ? "true" : "false")
     .replace("__PONT_OUVRIR__", jsonPourScript(fichierOuvert || null));
 }
@@ -1622,10 +1662,23 @@ class ExplorateurPlugin extends Plugin {
       couvertures.set(nom, this.cacheCouvertures.get(cheminCouverture));
     }
 
+    let pipeline = null;
+    const fichierPipeline = this.app.vault.getAbstractFileByPath(
+      prefixe + "explorateur/pipeline.json");
+    if (fichierPipeline) {
+      try {
+        pipeline = normaliserPipeline(JSON.parse(
+          await this.app.vault.cachedRead(fichierPipeline)));
+      } catch (e) {
+        pipeline = null;
+      }
+    }
+
     const livres = construireLivres(notes, couvertures);
     const donnees = {
       livres,
       citations: extraireCitations(livres),
+      pipeline,
       dossier,
       parFichier,
     };
@@ -1828,6 +1881,7 @@ module.exports._internes = {
   appliquerEditionCorps,
   appliquerEditionFrontmatter,
   construireHtml,
+  normaliserPipeline,
   extraireCorps,
   slugCouverture,
   serieDe,

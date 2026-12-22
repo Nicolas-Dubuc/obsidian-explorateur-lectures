@@ -1,7 +1,8 @@
 # Explorateur de lectures
 
 Plugin Obsidian qui transforme un dossier de notes de lecture en
-explorateur visuel : aperçu avec statistiques, liste des livres,
+explorateur visuel : onglet En cours avec lectures commencées et
+réservations, aperçu avec statistiques, liste des livres,
 constellation des thèmes, collections tome par tome et chronologie
 des époques de première parution. Compatible mobile et bureau.
 
@@ -87,9 +88,56 @@ reste, frontmatter comme sections non éditables, est préservé
 octet pour octet. Si le frontmatter a une forme inattendue,
 l'écriture est refusée proprement plutôt que risquée.
 
+## Onglet En cours et réservations
+
+L'onglet « En cours », juste après Aperçu, montre d'abord les
+lectures commencées non terminées tirées des notes, puis les
+réservations suivies, puis les livres à venir des notes qui ne
+sont pas déjà réservés. Il n'a ni barre de filtres, ni recherche,
+ni tri. Le bouton « Ajouter » vit uniquement dans cet onglet,
+intégré à son en-tête.
+
+Les réservations viennent d'un fichier `explorateur/pipeline.json`
+dans le dossier des notes, à côté de `explorateur/couvertures/`.
+Le plugin le lit à chaque rafraîchissement, comme les notes, et
+l'affiche trié par arrivée estimée. Absent ou illisible, la
+section montre un message discret et le reste fonctionne.
+Schéma, seul `title` est requis, tous les autres champs sont
+optionnels et un champ mal formé est simplement ignoré :
+
+```json
+{
+  "updated": "2027-01-05",
+  "reservations": [
+    {
+      "title": "Titre du livre réservé",
+      "author": "Nom de l'auteur",
+      "platform": "Bibliothèque numérique",
+      "position": 2,
+      "max_date": "2027-01-20",
+      "best_guess": "15 au 18 janvier",
+      "reading_window": "20 au 30 janvier",
+      "note": "Note courte libre."
+    }
+  ]
+}
+```
+
+`updated` est la date de dernière vérification, affichée en tête
+de section. `position` est le rang dans la file. `max_date` est
+la date maximale annoncée par la plateforme, au format
+AAAA-MM-JJ ou en texte libre. `best_guess` est l'arrivée estimée,
+date ISO ou texte libre. `reading_window` est la fenêtre de
+lecture estimée, en texte libre. Le tri utilise `best_guess`
+quand c'est une date ISO, sinon `max_date`, et les réservations
+sans date vont à la fin dans leur ordre du fichier. Un livre à
+venir des notes dont le titre, ou le titre original, correspond
+à une réservation du même auteur n'est pas répété dans la section
+« Ensuite dans tes notes ».
+
 ## Ajout de livre par ISBN ou titre
 
-Le bouton « Ajouter » de la barre d'outils ouvre la recherche.
+Le bouton « Ajouter » de l'onglet En cours ouvre la recherche.
 Un champ accepte un ISBN, avec ou sans tirets, ou un titre, avec
 auteur optionnel et langue cherchée. Deux sources gratuites sans
 clé sont interrogées depuis le plugin : le catalogue de la BnF,
