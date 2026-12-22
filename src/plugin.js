@@ -12,7 +12,8 @@
  * couvertures sont lues dans le vault à l'exécution.
  * Ce fichier est généré par build.py, ne pas éditer main.js directement.
  */
-const { Plugin, ItemView, PluginSettingTab, Setting, Notice } =
+const { Plugin, ItemView, PluginSettingTab, Setting, Notice,
+  requestUrl } =
   require("obsidian");
 
 const GABARIT = __GABARIT_JSON__;
@@ -540,6 +541,748 @@ function construireHtml(donnees, ecriture, fichierOuvert) {
     .replace("__PONT_OUVRIR__", jsonPourScript(fichierOuvert || null));
 }
 
+/* ---------- Recherche de livre par ISBN ou titre ---------- */
+
+/*
+ * Port fidèle de chercher_livre.py, le prototype partagé : mêmes
+ * requêtes, même normalisation, même fusion, même classement.
+ * Sources gratuites sans clé : BnF SRU Dublin Core pour les
+ * éditions françaises, Open Library pour l'anglais et les
+ * couvertures. Pas de Google Books par défaut, quota sans clé
+ * épuisé aux tests du prototype. Les requêtes partent du plugin
+ * par requestUrl, jamais de l'iframe, pour éviter les blocages
+ * CORS du webview iOS. Une source en échec n'empêche jamais
+ * l'autre, et chaque champ garde sa provenance.
+ */
+const UA_RECHERCHE =
+  "explorateur-lectures/0.2 (notes de lecture Obsidian; usage personnel)";
+const TIMEOUT_RECHERCHE = 10000;
+const CHAMPS_CANDIDAT = ["titre", "sous_titre", "auteurs", "editeur",
+  "date_parution", "pages", "langue", "isbn10", "isbn13",
+  "couverture_url", "format"];
+
+function normaliserIsbn(brut) {
+  return String(brut || "").replace(/[^0-9Xx]/g, "").toUpperCase();
+}
+
+function isbn10Valide(isbn) {
+  if (isbn.length !== 10) return false;
+  let total = 0;
+  for (let i = 0; i < isbn.length; i++) {
+    const c = isbn[i];
+    const v = c === "X" ? 10 : /\d/.test(c) ? Number(c) : -1;
+    if (v < 0) return false;
+    total += (10 - i) * v;
+  }
+  return total % 11 === 0;
+}
+
+function isbn13Valide(isbn) {
+  if (isbn.length !== 13 || !/^\d+$/.test(isbn)) return false;
+  let total = 0;
+  for (let i = 0; i < isbn.length; i++) {
+    total += Number(isbn[i]) * (i % 2 === 0 ? 1 : 3);
+  }
+  return total % 10 === 0;
+}
+
+function isbn10Vers13(isbn10) {
+  const base = "978" + isbn10.slice(0, 9);
+  let total = 0;
+  for (let i = 0; i < base.length; i++) {
+    total += Number(base[i]) * (i % 2 === 0 ? 1 : 3);
+  }
+  return base + String((10 - (total % 10)) % 10);
+}
+
+function isbn13Vers10(isbn13) {
+  if (!isbn13.startsWith("978")) return null;
+  const base = isbn13.slice(3, 12);
+  let total = 0;
+  for (let i = 0; i < base.length; i++) total += (10 - i) * Number(base[i]);
+  const reste = (11 - (total % 11)) % 11;
+  return base + (reste === 10 ? "X" : String(reste));
+}
+
+/* Retourne { isbn10, isbn13 } valides, ou null si invalide. */
+function formesIsbn(brut) {
+  const isbn = normaliserIsbn(brut);
+  if (isbn.length === 10 && isbn10Valide(isbn)) {
+    return { isbn10: isbn, isbn13: isbn10Vers13(isbn) };
+  }
+  if (isbn.length === 13 && isbn13Valide(isbn)) {
+    return { isbn10: isbn13Vers10(isbn), isbn13: isbn };
+  }
+  return null;
+}
+
+function sansAccents(texte) {
+  return String(texte || "").normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function cleTitre(texte) {
+  return sansAccents(texte).replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+const MOIS_RECHERCHE = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8,
+  sep: 9, oct: 10, nov: 11, dec: 12, janv: 1, fevr: 2, mars: 3,
+  avr: 4, mai: 5, juin: 6, juil: 7, aout: 8, sept: 9, octo: 10,
+  nove: 11, dece: 12,
+};
+
+/* Date d'édition vers AAAA, AAAA-MM ou AAAA-MM-JJ, sans inventer
+   de précision que la source ne donne pas. */
+function normaliserDate(brut) {
+  if (!brut) return null;
+  const texte = String(brut).trim().replace(/^[\[©c.\s]+|[\]©c.\s]+$/g, "");
+  let m = texte.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return texte;
+  m = texte.match(/^(\d{4})-(\d{2})$/);
+  if (m) return texte;
+  const moisDe = (nom) => MOIS_RECHERCHE[sansAccents(nom).slice(0, 4)] ||
+    MOIS_RECHERCHE[sansAccents(nom).slice(0, 3)] || null;
+  m = texte.match(/(\d{1,2})\s+([A-Za-zÀ-ÿ]{3,9})\.?\s+(\d{4})/);
+  if (m && moisDe(m[2])) {
+    return m[3] + "-" + String(moisDe(m[2])).padStart(2, "0") + "-" +
+      String(Number(m[1])).padStart(2, "0");
+  }
+  m = texte.match(/([A-Za-zÀ-ÿ]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})/);
+  if (m && moisDe(m[1])) {
+    return m[3] + "-" + String(moisDe(m[1])).padStart(2, "0") + "-" +
+      String(Number(m[2])).padStart(2, "0");
+  }
+  m = texte.match(/([A-Za-zÀ-ÿ]{3,9})\.?\s+(\d{4})/);
+  if (m && moisDe(m[1])) {
+    return m[2] + "-" + String(moisDe(m[1])).padStart(2, "0");
+  }
+  m = texte.match(/\b(1[5-9]\d\d|20\d\d)\b/);
+  return m ? m[1] : null;
+}
+
+const LANGUES_RECHERCHE = {
+  fre: "français", fra: "français", fr: "français",
+  eng: "anglais", en: "anglais",
+};
+
+function normaliserLangue(brut) {
+  if (!brut) return null;
+  const code = String(brut).trim().toLowerCase().split("/").pop();
+  return LANGUES_RECHERCHE[code] || code;
+}
+
+function candidatVide(source) {
+  const c = {};
+  for (const champ of CHAMPS_CANDIDAT) c[champ] = null;
+  c.auteurs = [];
+  c.sources = [source];
+  c.provenance = {};
+  return c;
+}
+
+function poserChamp(c, champ, valeur, source) {
+  if (valeur === null || valeur === undefined || valeur === "" ||
+      (Array.isArray(valeur) && !valeur.length)) return;
+  const actuel = c[champ];
+  if (actuel === null || actuel === undefined || actuel === "" ||
+      (Array.isArray(actuel) && !actuel.length)) {
+    c[champ] = valeur;
+    c.provenance[champ] = source;
+  }
+}
+
+/*
+ * Client HTTP injectable pour les tests. En production, requestUrl
+ * d'Obsidian. Timeout par course contre la montre : requestUrl ne
+ * prend pas de timeout, la requête peut continuer en arrière-plan,
+ * mais l'interface n'attend jamais plus de 10 secondes par requête.
+ */
+function creerClientRecherche(httpGet, surEtat) {
+  const journal = [];
+  const cacheAuteurs = new Map();
+  const brut = httpGet || (async (url) => {
+    const rep = await requestUrl({
+      url, method: "GET", headers: { "User-Agent": UA_RECHERCHE },
+      throw: false,
+    });
+    return {
+      statut: rep.status, texte: rep.text,
+      json: rep.json, arrayBuffer: rep.arrayBuffer,
+      entetes: rep.headers || {},
+    };
+  });
+  async function get(source, url) {
+    if (surEtat) surEtat(source, "en_cours");
+    const debut = Date.now();
+    try {
+      const rep = await Promise.race([
+        brut(url),
+        new Promise((_, rejeter) => setTimeout(
+          () => rejeter(new Error("timeout")), TIMEOUT_RECHERCHE)),
+      ]);
+      journal.push({ source, url, statut: rep.statut,
+        secondes: Math.round((Date.now() - debut) / 10) / 100 });
+      if (surEtat) surEtat(source, rep.statut === 200 ? "ok" : "echec");
+      return rep;
+    } catch (e) {
+      journal.push({ source, url, statut: 0,
+        erreur: String(e && e.message ? e.message : e),
+        secondes: Math.round((Date.now() - debut) / 10) / 100 });
+      if (surEtat) surEtat(source, "echec");
+      return { statut: 0, texte: "", json: null, arrayBuffer: null };
+    }
+  }
+  async function getJson(source, url) {
+    const rep = await get(source, url);
+    if (rep.statut !== 200) return null;
+    if (rep.json !== null && rep.json !== undefined) return rep.json;
+    try { return JSON.parse(rep.texte); } catch (e) { return null; }
+  }
+  return { get, getJson, journal, cacheAuteurs };
+}
+
+/* ---------- BnF SRU, Dublin Core ---------- */
+
+function decoderEntitesXml(texte) {
+  return String(texte)
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-fA-F]+);/g,
+      (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&amp;/g, "&");
+}
+
+/*
+ * Notices Dublin Core du SRU. DOMParser quand il existe, dans
+ * Obsidian, et un parseur de secours par expressions régulières
+ * pour les tests hors navigateur. Même sortie des deux côtés :
+ * une liste d'objets champ Dublin Core vers valeurs.
+ */
+function parserNoticesBnf(xml) {
+  const texte = String(xml || "");
+  if (typeof DOMParser !== "undefined") {
+    try {
+      const doc = new DOMParser().parseFromString(texte, "text/xml");
+      const notices = [];
+      const donnees = doc.getElementsByTagNameNS("*", "recordData");
+      for (let i = 0; i < donnees.length; i++) {
+        const dc = {};
+        const enfants = donnees[i].getElementsByTagName("*");
+        for (let j = 0; j < enfants.length; j++) {
+          const nom = enfants[j].localName;
+          const valeur = (enfants[j].textContent || "").trim();
+          if (nom && valeur && !enfants[j].children.length) {
+            if (!dc[nom]) dc[nom] = [];
+            dc[nom].push(valeur);
+          }
+        }
+        if (Object.keys(dc).length) notices.push(dc);
+      }
+      if (notices.length || !texte.includes("recordData")) return notices;
+    } catch (e) { /* secours ci-dessous */ }
+  }
+  const notices = [];
+  const reNotice = /<[^>]*recordData[^>]*>([\s\S]*?)<\/[^>]*recordData>/g;
+  let m;
+  while ((m = reNotice.exec(texte)) !== null) {
+    const dc = {};
+    const reChamp = /<(?:[A-Za-z0-9_-]+:)?([A-Za-z]+)(?:\s[^>]*)?>([^<]+)<\//g;
+    let f;
+    while ((f = reChamp.exec(m[1])) !== null) {
+      const valeur = decoderEntitesXml(f[2]).trim();
+      if (!valeur) continue;
+      if (!dc[f[1]]) dc[f[1]] = [];
+      dc[f[1]].push(valeur);
+    }
+    if (Object.keys(dc).length) notices.push(dc);
+  }
+  return notices;
+}
+
+function bnfAuteur(brut) {
+  let texte = String(brut).replace(/\s*\([^)]*\)\s*/g, " ");
+  texte = texte.replace(
+    /\.\s*(Auteur du texte|Traducteur|Illustrateur|Éditeur scientifique|Préfacier).*$/,
+    "").replace(/^[\s.]+|[\s.]+$/g, "");
+  if (texte.includes(",")) {
+    const [nom, prenom] = texte.split(",", 2).map((p) => p.trim());
+    return (prenom + " " + nom).trim();
+  }
+  return texte;
+}
+
+function bnfVersCandidat(dc) {
+  const c = candidatVide("bnf");
+  const titres = dc.title || [];
+  if (titres.length) {
+    let titre = titres[0].split(" / ")[0].split(" ; ")[0].trim();
+    if (titre.includes(" : ")) {
+      const idx = titre.indexOf(" : ");
+      poserChamp(c, "titre", titre.slice(0, idx).trim(), "bnf");
+      poserChamp(c, "sous_titre", titre.slice(idx + 3).trim(), "bnf");
+    } else {
+      poserChamp(c, "titre", titre, "bnf");
+    }
+  }
+  const auteurs = [];
+  for (const brut of dc.creator || []) {
+    if (brut.includes("Traducteur") || brut.includes("Illustrateur")) {
+      continue;
+    }
+    const nom = bnfAuteur(brut);
+    if (nom && !auteurs.includes(nom)) auteurs.push(nom);
+  }
+  poserChamp(c, "auteurs", auteurs, "bnf");
+  for (const brut of dc.publisher || []) {
+    let editeur = brut.split(" : ").pop();
+    editeur = editeur.replace(/,\s*(DL\s*)?\d{4}.*$/, "").trim()
+      .replace(/^,+|,+$/g, "").trim();
+    editeur = editeur.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    poserChamp(c, "editeur", editeur, "bnf");
+  }
+  for (const brut of dc.date || []) {
+    poserChamp(c, "date_parution", normaliserDate(brut), "bnf");
+  }
+  for (const brut of dc.format || []) {
+    const m = brut.match(/(\d+)\s*p\./);
+    if (m) poserChamp(c, "pages", Number(m[1]), "bnf");
+  }
+  for (const brut of dc.language || []) {
+    poserChamp(c, "langue", normaliserLangue(brut), "bnf");
+  }
+  for (const brut of dc.identifier || []) {
+    const jetons = brut.match(/[0-9Xx][0-9Xx\- ]{8,16}[0-9Xx]/g) || [];
+    for (const jeton of jetons) {
+      const formes = formesIsbn(jeton);
+      if (!formes) continue;
+      poserChamp(c, "isbn10", formes.isbn10, "bnf");
+      poserChamp(c, "isbn13", formes.isbn13, "bnf");
+    }
+  }
+  return c;
+}
+
+async function bnfRequete(client, query, maximum) {
+  const params = new URLSearchParams({
+    version: "1.2", operation: "searchRetrieve", query,
+    recordSchema: "dublincore", maximumRecords: String(maximum || 10),
+  });
+  const rep = await client.get("bnf",
+    "https://catalogue.bnf.fr/api/SRU?" + params.toString());
+  if (rep.statut !== 200) return [];
+  return parserNoticesBnf(rep.texte).map(bnfVersCandidat);
+}
+
+function bnfParIsbn(client, isbn10, isbn13) {
+  const formes = [isbn13, isbn10].filter(Boolean)
+    .map((f) => 'bib.isbn all "' + f + '"');
+  return bnfRequete(client, formes.join(" or "), 5);
+}
+
+function bnfParTitre(client, titre, auteur) {
+  let query = 'bib.title all "' + titre + '"';
+  if (auteur) query += ' and bib.author all "' + auteur + '"';
+  return bnfRequete(client, query, 10);
+}
+
+/* ---------- Open Library ---------- */
+
+async function olAuteurs(client, refs) {
+  const noms = [];
+  for (const ref of refs || []) {
+    if (ref && ref.name) {
+      noms.push(ref.name);
+    } else if (ref && ref.key) {
+      if (!client.cacheAuteurs.has(ref.key)) {
+        const data = await client.getJson("openlibrary",
+          "https://openlibrary.org" + ref.key + ".json");
+        client.cacheAuteurs.set(ref.key, data ? data.name || null : null);
+      }
+      const nom = client.cacheAuteurs.get(ref.key);
+      if (nom) noms.push(nom);
+    }
+  }
+  return noms;
+}
+
+async function olEditionVersCandidat(client, ed) {
+  const c = candidatVide("openlibrary");
+  poserChamp(c, "titre", ed.title, "openlibrary");
+  poserChamp(c, "sous_titre", ed.subtitle, "openlibrary");
+  poserChamp(c, "auteurs", await olAuteurs(client, ed.authors),
+    "openlibrary");
+  const editeurs = ed.publishers || [];
+  poserChamp(c, "editeur", editeurs.length ? editeurs[0] : null,
+    "openlibrary");
+  poserChamp(c, "date_parution", normaliserDate(ed.publish_date),
+    "openlibrary");
+  poserChamp(c, "pages", ed.number_of_pages, "openlibrary");
+  const langues = ed.languages || [];
+  if (langues.length) {
+    poserChamp(c, "langue", normaliserLangue(langues[0].key),
+      "openlibrary");
+  }
+  for (const cle of ["isbn_10", "isbn_13"]) {
+    const valeurs = ed[cle] || [];
+    if (valeurs.length) {
+      const formes = formesIsbn(valeurs[0]);
+      if (formes) {
+        poserChamp(c, "isbn10", formes.isbn10, "openlibrary");
+        poserChamp(c, "isbn13", formes.isbn13, "openlibrary");
+      }
+    }
+  }
+  const formatBrut = String(ed.physical_format || "").toLowerCase();
+  const roles = (ed.contributors || [])
+    .map((x) => x.role || "").join(" ");
+  if (formatBrut.includes("audio") || /narrator/i.test(roles)) {
+    poserChamp(c, "format", "audio", "openlibrary");
+  } else if (formatBrut) {
+    poserChamp(c, "format", formatBrut, "openlibrary");
+  }
+  const couvertures = (ed.covers || []).filter((x) => x && x > 0);
+  if (couvertures.length) {
+    poserChamp(c, "couverture_url",
+      "https://covers.openlibrary.org/b/id/" + couvertures[0] + "-L.jpg",
+      "openlibrary");
+  } else if (c.isbn13) {
+    poserChamp(c, "couverture_url",
+      "https://covers.openlibrary.org/b/isbn/" + c.isbn13 +
+      "-L.jpg?default=false", "openlibrary");
+  }
+  return c;
+}
+
+async function olParIsbn(client, isbn10, isbn13) {
+  for (const forme of [isbn13, isbn10]) {
+    if (!forme) continue;
+    const data = await client.getJson("openlibrary",
+      "https://openlibrary.org/isbn/" + forme + ".json");
+    if (data && data.title) {
+      return [await olEditionVersCandidat(client, data)];
+    }
+  }
+  return [];
+}
+
+async function olParTitre(client, titre, auteur) {
+  const params = new URLSearchParams({
+    title: titre, limit: "10",
+    fields: "key,title,author_name,first_publish_year,cover_i,language",
+  });
+  if (auteur) params.set("author", auteur);
+  const data = await client.getJson("openlibrary",
+    "https://openlibrary.org/search.json?" + params.toString());
+  if (!data) return [];
+  const candidats = [];
+  for (const doc of (data.docs || []).slice(0, 3)) {
+    if (!doc.key) continue;
+    const editions = await client.getJson("openlibrary",
+      "https://openlibrary.org" + doc.key + "/editions.json?limit=20");
+    for (const ed of (editions && editions.entries) || []) {
+      candidats.push(await olEditionVersCandidat(client, ed));
+    }
+  }
+  return candidats;
+}
+
+/* ---------- Fusion et classement, miroir du script ---------- */
+
+function cleCandidat(c) {
+  if (c.isbn13) return "isbn\u0000" + c.isbn13;
+  return ["titre", cleTitre(c.titre),
+    cleTitre((c.auteurs || [""])[0]), cleTitre(c.editeur),
+    String(c.date_parution || "").slice(0, 4)].join("\u0000");
+}
+
+const PREFERENCE_SOURCE = {
+  titre: ["bnf", "openlibrary"],
+  sous_titre: ["openlibrary", "bnf"],
+  auteurs: ["openlibrary", "bnf"],
+  editeur: ["bnf", "openlibrary"],
+  date_parution: ["bnf", "openlibrary"],
+  pages: ["bnf", "openlibrary"],
+  langue: ["bnf", "openlibrary"],
+  couverture_url: ["openlibrary", "bnf"],
+};
+
+function fusionnerCandidats(candidats) {
+  const groupes = new Map();
+  for (const c of candidats) {
+    if (!c.titre) continue;
+    const cle = cleCandidat(c);
+    if (!groupes.has(cle)) groupes.set(cle, []);
+    groupes.get(cle).push(c);
+  }
+  const fusionnes = [];
+  for (const membres of groupes.values()) {
+    if (membres.length === 1) {
+      fusionnes.push(membres[0]);
+      continue;
+    }
+    const base = candidatVide(membres[0].sources[0]);
+    base.sources = Array.from(new Set(
+      membres.flatMap((m) => m.sources))).sort(comparer);
+    for (const champ of CHAMPS_CANDIDAT) {
+      const ordre = PREFERENCE_SOURCE[champ] || ["bnf", "openlibrary"];
+      const choisis = membres.filter((m) =>
+        m[champ] !== null && m[champ] !== undefined && m[champ] !== "" &&
+        !(Array.isArray(m[champ]) && !m[champ].length));
+      if (!choisis.length) continue;
+      choisis.sort((a, b) => {
+        const rang = (m) => Math.min(...m.sources.map((s) => {
+          const i = ordre.indexOf(s);
+          return i < 0 ? 9 : i;
+        }));
+        return rang(a) - rang(b);
+      });
+      /* Une date plus précise bat une année seule, quelle que
+         soit la source, comme dans le script. */
+      if (champ === "date_parution") {
+        choisis.sort((a, b) =>
+          String(b[champ]).length - String(a[champ]).length);
+      }
+      base[champ] = choisis[0][champ];
+      base.provenance[champ] = choisis[0].provenance[champ] ||
+        choisis[0].sources[0];
+    }
+    fusionnes.push(base);
+  }
+  return fusionnes;
+}
+
+function classerCandidats(candidats, isbn13, langue, titre) {
+  const score = (c) => {
+    let s = 0;
+    if (isbn13 && c.isbn13 === isbn13) s += 100;
+    if (titre && cleTitre(c.titre) === cleTitre(titre)) s += 20;
+    if (langue && c.langue === langue) s += 30;
+    s += 3 * (c.sources || []).length;
+    s += 2 * CHAMPS_CANDIDAT.filter((champ) =>
+      c[champ] !== null && c[champ] !== undefined && c[champ] !== "" &&
+      !(Array.isArray(c[champ]) && !c[champ].length)).length;
+    if (c.couverture_url) s += 4;
+    return -s;
+  };
+  return candidats.slice().sort((a, b) => score(a) - score(b));
+}
+
+/*
+ * Entrée principale, miroir de chercher() du script.
+ * requete : { isbn, titre, auteur, langue }
+ * Si un ISBN est donné avec un titre et qu'aucun candidat exact
+ * ne ressort, secours par titre, cas des livres numériques
+ * français et québécois absents des sources par ISBN.
+ */
+async function chercherLivre(requete, httpGet, surEtat) {
+  const client = creerClientRecherche(httpGet, surEtat);
+  const auteur = chaine(requete.auteur);
+  const langue = chaine(requete.langue);
+  let candidats = [];
+  const resume = {};
+  let isbn13 = null;
+  let titreClassement = chaine(requete.titre);
+  if (requete.isbn) {
+    const formes = formesIsbn(requete.isbn);
+    if (!formes) throw new Error("ISBN invalide : " + requete.isbn);
+    isbn13 = formes.isbn13;
+    resume.isbn10 = formes.isbn10;
+    resume.isbn13 = formes.isbn13;
+    candidats = candidats.concat(
+      await bnfParIsbn(client, formes.isbn10, formes.isbn13));
+    candidats = candidats.concat(
+      await olParIsbn(client, formes.isbn10, formes.isbn13));
+    if (titreClassement &&
+        !candidats.some((c) => c.isbn13 === isbn13)) {
+      resume.secours_titre = { titre: titreClassement, auteur };
+      candidats = candidats.concat(
+        await bnfParTitre(client, titreClassement, auteur));
+      candidats = candidats.concat(
+        await olParTitre(client, titreClassement, auteur));
+    }
+  } else if (titreClassement) {
+    resume.titre = titreClassement;
+    resume.auteur = auteur;
+    candidats = candidats.concat(
+      await bnfParTitre(client, titreClassement, auteur));
+    candidats = candidats.concat(
+      await olParTitre(client, titreClassement, auteur));
+  } else {
+    throw new Error("Donner un ISBN ou un titre.");
+  }
+  for (const c of candidats) {
+    if (!c.couverture_url && c.isbn13) {
+      poserChamp(c, "couverture_url",
+        "https://covers.openlibrary.org/b/isbn/" + c.isbn13 +
+        "-L.jpg?default=false", "openlibrary (à vérifier)");
+    }
+  }
+  const fusionnes = classerCandidats(
+    fusionnerCandidats(candidats), isbn13, langue, titreClassement);
+  const erreurs = {};
+  for (const entree of client.journal) {
+    if (entree.statut !== 200) {
+      erreurs[entree.source] = entree.statut === 0
+        ? "injoignable ou trop lente"
+        : "réponse " + entree.statut;
+    }
+  }
+  return {
+    requete: resume,
+    isbnExact: Boolean(isbn13 &&
+      fusionnes.some((c) => c.isbn13 === isbn13)),
+    candidats: fusionnes.slice(0, 10),
+    erreursSources: erreurs,
+    requetesHttp: client.journal,
+  };
+}
+
+/* ---------- Création de note ---------- */
+
+function nomFichierNote(auteur, titre) {
+  const propre = (v) => String(v || "")
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ").trim().replace(/^\.+|\.+$/g, "");
+  const a = propre(auteur);
+  const t = propre(titre);
+  if (!a || !t) return null;
+  return a + " - " + t + ".md";
+}
+
+/*
+ * Doublon probable contre les livres existants : ISBN déjà présent,
+ * ou même titre normalisé avec un auteur en commun, nom complet
+ * ou nom de famille. Retourne les livres concernés.
+ */
+function trouverDoublons(livres, champs) {
+  const formes = formesIsbn(champs.isbn13 || champs.isbn || "");
+  const isbnDemandes = new Set();
+  if (formes) {
+    if (formes.isbn10) isbnDemandes.add(formes.isbn10);
+    if (formes.isbn13) isbnDemandes.add(formes.isbn13);
+  }
+  const titreCle = cleTitre(champs.titre);
+  const auteursCles = (champs.auteurs || []).map(cleTitre);
+  const familles = auteursCles.map((a) => a.split(" ").pop());
+  const doublons = [];
+  for (const livre of livres || []) {
+    const jetons = String(livre.isbn || "").split(/[\s,;]+/)
+      .map(normaliserIsbn).filter(Boolean);
+    const memeIsbn = jetons.some((j) => isbnDemandes.has(j));
+    const auteursLivre = (livre.auteurs || []).map(cleTitre);
+    const memeTitre = titreCle && cleTitre(livre.titre) === titreCle;
+    const memeAuteur = auteursLivre.some((a) =>
+      auteursCles.includes(a) || familles.includes(a.split(" ").pop()));
+    if (memeIsbn || (memeTitre && memeAuteur)) {
+      doublons.push({
+        fichier: livre.fichier, titre: livre.titre,
+        auteurs: livre.auteurs, isbn: livre.isbn,
+        raison: memeIsbn ? "isbn" : "titre_auteur",
+      });
+    }
+  }
+  return doublons;
+}
+
+/*
+ * Frontmatter dans l'ordre exact des notes actuelles, collection
+ * et tome après le sous-titre, puis titre original. Corps en
+ * quatre sections vides, Good quotes prêt pour la convention des
+ * blocs de citation. Rien de personnel n'est inventé : dates de
+ * lecture, note, étiquette et recommandation restent vides.
+ */
+function contenuNouvelleNote(champs) {
+  const lignes = ["---", "tag: livre"];
+  lignes.push("title: " + scalaireYaml(champs.titre));
+  lignes.push(champs.sous_titre
+    ? "subtitle: " + scalaireYaml(champs.sous_titre)
+    : 'subtitle: ""');
+  lignes.push(...lignesChamp("collection", champs.collection || null));
+  lignes.push(...lignesChamp("tome",
+    champs.tome === null || champs.tome === undefined
+      ? null : champs.tome));
+  lignes.push(...lignesChamp("original_title",
+    champs.titre_original || null));
+  lignes.push(...lignesChamp("author", champs.auteurs || []));
+  lignes.push(...lignesChamp("category",
+    champs.categorie ? [champs.categorie] : []));
+  lignes.push(...lignesChamp("publisher", champs.editeur || null));
+  lignes.push("publish:" + (champs.date_parution
+    ? " " + champs.date_parution : ""));
+  lignes.push("first_published:" + (champs.premiere_parution
+    ? " " + champs.premiere_parution : ""));
+  lignes.push(...lignesChamp("total",
+    champs.pages === null || champs.pages === undefined
+      ? null : champs.pages));
+  const isbn = [champs.isbn10, champs.isbn13].filter(Boolean).join(" ");
+  lignes.push(...lignesChamp("isbn", isbn || null));
+  lignes.push("started:", "finished:", "updated:");
+  lignes.push(...lignesChamp("source",
+    champs.source ? [champs.source] : []));
+  lignes.push(...lignesChamp("language",
+    champs.langue ? [champs.langue] : []));
+  lignes.push("rating_num:", "rating_txt:", "recommended_by:");
+  lignes.push("---", "");
+  lignes.push("## Contexte", "", "## Impressions", "",
+    "## Good quotes", "", "## Final note", "");
+  return lignes.join("\n");
+}
+
+/*
+ * Vérification d'image par les octets, pas seulement l'entête
+ * HTTP : signature JPEG, PNG, GIF ou WebP, et dimensions quand
+ * l'en-tête les donne. Une couverture carrée signale souvent un
+ * audiolivre, l'appelant décide de l'avertissement.
+ */
+function verifierImageCouverture(arrayBuffer) {
+  if (!arrayBuffer || !arrayBuffer.byteLength) return null;
+  const o = new Uint8Array(arrayBuffer);
+  const texte = (debut, fin) => String.fromCharCode(...o.slice(debut, fin));
+  if (o.length > 24 && o[0] === 0x89 && texte(1, 4) === "PNG") {
+    const vue = new DataView(arrayBuffer);
+    return { type: "png", largeur: vue.getUint32(16),
+      hauteur: vue.getUint32(20) };
+  }
+  if (o.length > 10 && texte(0, 3) === "GIF") {
+    return { type: "gif", largeur: o[6] | (o[7] << 8),
+      hauteur: o[8] | (o[9] << 8) };
+  }
+  if (o.length > 30 && texte(0, 4) === "RIFF" && texte(8, 12) === "WEBP") {
+    return { type: "webp", largeur: null, hauteur: null };
+  }
+  if (o.length > 4 && o[0] === 0xff && o[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < o.length) {
+      if (o[i] !== 0xff) break;
+      const marqueur = o[i + 1];
+      const longueur = (o[i + 2] << 8) | o[i + 3];
+      if (marqueur >= 0xc0 && marqueur <= 0xcf &&
+          marqueur !== 0xc4 && marqueur !== 0xc8 && marqueur !== 0xcc) {
+        return { type: "jpeg",
+          hauteur: (o[i + 5] << 8) | o[i + 6],
+          largeur: (o[i + 7] << 8) | o[i + 8] };
+      }
+      if (longueur < 2) break;
+      i += 2 + longueur;
+    }
+    return { type: "jpeg", largeur: null, hauteur: null };
+  }
+  return null;
+}
+
+function base64DeArrayBuffer(arrayBuffer) {
+  const octets = new Uint8Array(arrayBuffer);
+  let binaire = "";
+  const pas = 0x8000;
+  for (let i = 0; i < octets.length; i += pas) {
+    binaire += String.fromCharCode(...octets.subarray(i, i + pas));
+  }
+  return btoa(binaire);
+}
+
 /* ---------- Vue ---------- */
 
 class ExplorateurView extends ItemView {
@@ -549,6 +1292,7 @@ class ExplorateurView extends ItemView {
     this.iframe = null;
     this.detailOuvert = null;
     this.dernierHtml = null;
+    this.suspendreRafraichissement = false;
   }
 
   getViewType() { return VIEW_TYPE; }
@@ -598,7 +1342,10 @@ class ExplorateurView extends ItemView {
   async surMessage(e) {
     if (!this.iframe || e.source !== this.iframe.contentWindow) return;
     const data = e.data || {};
-    if (data.type === "explorateur:defilement") {
+    if (data.type === "explorateur:pret") {
+      this.repondre({ type: "explorateur:barres",
+        masquees: this.plugin.barresMasquees });
+    } else if (data.type === "explorateur:defilement") {
       this.plugin.surDefilement(data.haut, data.delta);
     } else if (data.type === "explorateur:defilement-reset") {
       this.plugin.etatBarres.accumule = 0;
@@ -610,6 +1357,46 @@ class ExplorateurView extends ItemView {
         await this.app.workspace.getLeaf(false).openFile(fichier);
       } else {
         new Notice("Note introuvable dans le vault.");
+      }
+    } else if (data.type === "explorateur:rechercher") {
+      try {
+        const resultat = await chercherLivre(data.requete || {}, null,
+          (source, etat) => this.repondre({
+            type: "explorateur:recherche-etat",
+            id: data.id, source, etat,
+          }));
+        this.repondre({
+          type: "explorateur:recherche-resultat",
+          id: data.id, ok: true, resultat,
+        });
+      } catch (err) {
+        this.repondre({
+          type: "explorateur:recherche-resultat",
+          id: data.id, ok: false,
+          message: String(err && err.message ? err.message : err),
+        });
+      }
+    } else if (data.type === "explorateur:creer-note") {
+      try {
+        const resultat = await this.plugin.creerNote(
+          data.champs || {}, data.couvertureUrl || null,
+          Boolean(data.confirmerDoublon));
+        if (resultat.ok) this.suspendreRafraichissement = true;
+        this.repondre({
+          type: "explorateur:creation-resultat",
+          id: data.id, ...resultat,
+        });
+      } catch (err) {
+        this.repondre({
+          type: "explorateur:creation-resultat",
+          id: data.id, ok: false,
+          message: String(err && err.message ? err.message : err),
+        });
+      }
+    } else if (data.type === "explorateur:ajout-ferme") {
+      if (this.suspendreRafraichissement) {
+        this.suspendreRafraichissement = false;
+        this.maj(true);
       }
     } else if (data.type === "explorateur:enregistrer") {
       try {
@@ -719,6 +1506,15 @@ class ExplorateurPlugin extends Plugin {
     if (actif === this.barresMasquees) return;
     this.barresMasquees = actif;
     document.body.classList.toggle(CLASSE_BARRES_MASQUEES, actif);
+    /* La navigation du bas de l'explorateur s'ajuste à la
+       présence des barres Obsidian, translation douce dans
+       l'iframe, synchronisée avec ce fondu. */
+    for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (feuille.view && feuille.view.repondre) {
+        feuille.view.repondre(
+          { type: "explorateur:barres", masquees: actif });
+      }
+    }
   }
 
   /*
@@ -759,7 +1555,10 @@ class ExplorateurPlugin extends Plugin {
     this.minuteur = window.setTimeout(() => {
       this.minuteur = null;
       for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-        if (feuille.view && feuille.view.maj) feuille.view.maj(false);
+        if (feuille.view && feuille.view.maj &&
+            !feuille.view.suspendreRafraichissement) {
+          feuille.view.maj(false);
+        }
       }
     }, 800);
   }
@@ -878,6 +1677,93 @@ class ExplorateurPlugin extends Plugin {
         appliquerEditionFrontmatter(contenu, champsPropres), propres));
   }
 
+
+  /*
+   * Création d'une note depuis l'écran d'ajout. Même prudence que
+   * l'édition chirurgicale : écriture désactivée, refus clair,
+   * aucun écrasement, conflit de nom refusé proprement, doublon
+   * probable signalé avant création sauf confirmation explicite.
+   * La couverture est téléchargée et vérifiée avant l'écriture,
+   * mais son échec n'empêche jamais la note, tuile neutre.
+   */
+  async creerNote(champs, couvertureUrl, confirmerDoublon) {
+    if (!this.settings.ecriture) {
+      return { ok: false, code: "ecriture_desactivee",
+        message: "L'écriture est désactivée dans les réglages du " +
+          "plugin. Active-la pour créer la note." };
+    }
+    const titre = chaine(champs.titre);
+    const auteurs = liste(champs.auteurs);
+    if (!titre || !auteurs.length) {
+      return { ok: false, code: "champs_manquants",
+        message: "Titre et auteur sont requis pour créer la note." };
+    }
+    const nom = nomFichierNote(auteurs[0], titre);
+    if (!nom) {
+      return { ok: false, code: "nom_invalide",
+        message: "Nom de fichier impossible avec ce titre et cet auteur." };
+    }
+    const donnees = await this.lireDonnees();
+    const prefixe = donnees.dossier ? donnees.dossier + "/" : "";
+    const chemin = prefixe + nom;
+    if (this.app.vault.getAbstractFileByPath(chemin)) {
+      return { ok: false, code: "conflit_nom", fichier: nom,
+        message: "Une note porte déjà ce nom de fichier, rien n'a " +
+          "été écrasé. Ouvre-la ou change le titre." };
+    }
+    const doublons = trouverDoublons(donnees.livres, champs);
+    if (doublons.length && !confirmerDoublon) {
+      return { ok: false, code: "doublon", doublons,
+        message: "Doublon probable dans tes notes." };
+    }
+    const avertissements = [];
+    let couvertureB64 = null;
+    if (couvertureUrl) {
+      try {
+        const client = creerClientRecherche(null, null);
+        const rep = await client.get("couverture", couvertureUrl);
+        const image = rep.statut === 200
+          ? verifierImageCouverture(rep.arrayBuffer) : null;
+        if (image) {
+          couvertureB64 = base64DeArrayBuffer(rep.arrayBuffer);
+          if (image.largeur && image.hauteur &&
+              Math.abs(image.largeur - image.hauteur) <=
+                Math.max(image.largeur, image.hauteur) * 0.05 &&
+              champs.source && champs.source !== "audio") {
+            avertissements.push("Couverture carrée, souvent un " +
+              "audiolivre, vérifie que c'est bien ton édition.");
+          }
+        } else {
+          avertissements.push("Couverture introuvable ou illisible, " +
+            "note créée sans couverture, tuile neutre.");
+        }
+      } catch (e) {
+        avertissements.push("Couverture non téléchargée, note créée " +
+          "sans couverture, tuile neutre.");
+      }
+    }
+    await this.app.vault.create(chemin, contenuNouvelleNote(champs));
+    if (couvertureB64) {
+      try {
+        const dossierCouvertures = prefixe + "explorateur/couvertures";
+        if (!this.app.vault.getAbstractFileByPath(dossierCouvertures)) {
+          await this.app.vault.createFolder(dossierCouvertures);
+        }
+        const cheminCouverture = dossierCouvertures + "/" +
+          slugCouverture(nom) + ".b64";
+        if (!this.app.vault.getAbstractFileByPath(cheminCouverture)) {
+          await this.app.vault.create(cheminCouverture, couvertureB64);
+        }
+        this.cacheCouvertures.delete(cheminCouverture);
+      } catch (e) {
+        avertissements.push("Note créée, mais la couverture n'a pas " +
+          "pu être rangée dans le vault.");
+      }
+    }
+    return { ok: true, fichier: nom, avertissements,
+      message: "Note créée : " + nom };
+  }
+
   async sauverReglages() {
     await this.saveData(this.settings);
     if (!this.settings.pleinEcran) this.reinitialiserBarres();
@@ -947,5 +1833,18 @@ module.exports._internes = {
   serieDe,
   creerEtatBarres,
   majEtatBarres,
+  formesIsbn,
+  normaliserDate,
+  normaliserLangue,
+  parserNoticesBnf,
+  bnfVersCandidat,
+  fusionnerCandidats,
+  classerCandidats,
+  chercherLivre,
+  nomFichierNote,
+  trouverDoublons,
+  contenuNouvelleNote,
+  verifierImageCouverture,
+  base64DeArrayBuffer,
   GABARIT,
 };

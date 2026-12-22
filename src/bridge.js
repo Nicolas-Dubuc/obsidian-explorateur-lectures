@@ -155,8 +155,658 @@
     });
   }
 
+
+  /* ---------- Ajout de livre par ISBN ou titre ---------- */
+
+  var ajout = {
+    idRequete: 0,
+    etape: "recherche",
+    saisie: "",
+    auteur: "",
+    langue: "français",
+    candidats: [],
+    requete: null,
+    isbnExact: false,
+    erreurs: {},
+    candidat: null,
+    doublons: null,
+    confirmerDoublon: false,
+  };
+
+  function categoriesExistantes(){
+    var vues = {};
+    LIVRES.forEach(function(l){
+      (l.categories || []).forEach(function(c){ vues[c] = true; });
+    });
+    return Object.keys(vues).sort();
+  }
+
+  function collectionProposee(auteurs){
+    var noms = (auteurs || []).map(function(a){
+      return String(a).toLowerCase();
+    });
+    var parCollection = {};
+    LIVRES.forEach(function(l){
+      if(!l.collection) return;
+      var commun = (l.auteurs || []).some(function(a){
+        return noms.indexOf(String(a).toLowerCase()) >= 0;
+      });
+      if(!commun) return;
+      var cle = l.collection.nom;
+      if(!parCollection[cle] ||
+         l.collection.numero > parCollection[cle]){
+        parCollection[cle] = l.collection.numero;
+      }
+    });
+    var cles = Object.keys(parCollection);
+    if(cles.length !== 1) return null;
+    return {nom: cles[0], tome: parCollection[cles[0]] + 1};
+  }
+
+  function isbnValideSaisie(saisie){
+    var brut = String(saisie || "").replace(/[^0-9Xx]/g, "").toUpperCase();
+    var i, total;
+    if(brut.length === 10){
+      total = 0;
+      for(i = 0; i < 10; i++){
+        var v = brut[i] === "X" ? 10 : Number(brut[i]);
+        if(isNaN(v)) return false;
+        total += (10 - i) * v;
+      }
+      return total % 11 === 0;
+    }
+    if(brut.length === 13 && /^\d+$/.test(brut)){
+      total = 0;
+      for(i = 0; i < 13; i++){
+        total += Number(brut[i]) * (i % 2 === 0 ? 1 : 3);
+      }
+      return total % 10 === 0;
+    }
+    return false;
+  }
+
+  function ressembleIsbn(saisie){
+    var brut = String(saisie || "").replace(/[\s-]/g, "");
+    return /^[0-9Xx]{10}$/.test(brut) || /^\d{13}$/.test(brut);
+  }
+
+  function ouvrirAjout(){
+    var ancien = document.getElementById("ajout-livre");
+    if(ancien) ancien.remove();
+    var voile = document.createElement("div");
+    voile.id = "ajout-livre";
+    voile.className = "ajout-voile";
+    voile.setAttribute("role", "dialog");
+    voile.setAttribute("aria-modal", "true");
+    voile.setAttribute("aria-label", "Ajouter un livre");
+    voile.innerHTML = '<div class="ajout-panneau" id="ajout-panneau"></div>';
+    document.body.appendChild(voile);
+    voile.addEventListener("click", function(e){
+      if(e.target === voile) fermerAjout();
+    });
+    ajout.etape = "recherche";
+    ajout.candidats = [];
+    ajout.doublons = null;
+    ajout.confirmerDoublon = false;
+    rendreAjout();
+  }
+
+  function fermerAjout(){
+    var voile = document.getElementById("ajout-livre");
+    if(voile) voile.remove();
+    envoyer({type: "explorateur:ajout-ferme"});
+  }
+
+  function enteteAjout(titre){
+    return '<div class="ajout-entete"><h3>' + echapper(titre) + '</h3>' +
+      '<button type="button" class="pont-icone" id="ajout-fermer" ' +
+      'aria-label="Fermer" title="Fermer">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+      '<path d="M6 6l12 12M18 6 6 18"/></svg></button></div>';
+  }
+
+  function brancherFermeture(){
+    var b = document.getElementById("ajout-fermer");
+    if(b) b.addEventListener("click", fermerAjout);
+  }
+
+  function rendreAjout(){
+    var panneau = document.getElementById("ajout-panneau");
+    if(!panneau) return;
+    if(ajout.etape === "recherche") rendreRecherche(panneau);
+    else if(ajout.etape === "attente") rendreAttente(panneau);
+    else if(ajout.etape === "candidats") rendreCandidats(panneau);
+    else if(ajout.etape === "formulaire") rendreFormulaire(panneau);
+    else if(ajout.etape === "succes") rendreSucces(panneau);
+    brancherFermeture();
+    panneau.scrollTop = 0;
+  }
+
+  function rendreRecherche(panneau){
+    panneau.innerHTML = enteteAjout("Ajouter un livre") +
+      '<p class="ajout-aide">Un ISBN, avec ou sans tirets, ou un ' +
+      'titre. Les éditions françaises viennent du catalogue de la ' +
+      'BnF, les autres et les couvertures d\u2019Open Library.</p>' +
+      '<form id="ajout-form-recherche" class="pont-form ajout-form">' +
+      '<div class="pont-champ"><label for="ajout-saisie">' +
+      'ISBN ou titre</label>' +
+      '<input type="text" id="ajout-saisie" autocomplete="off" ' +
+      'value="' + echapper(ajout.saisie) + '"></div>' +
+      '<div class="pont-champ"><label for="ajout-auteur">' +
+      'Auteur, optionnel</label>' +
+      '<input type="text" id="ajout-auteur" autocomplete="off" ' +
+      'value="' + echapper(ajout.auteur) + '"></div>' +
+      '<div class="pont-champ"><label for="ajout-langue">' +
+      'Langue cherchée</label>' +
+      '<select id="ajout-langue">' +
+      '<option value="français"' +
+      (ajout.langue === "français" ? " selected" : "") +
+      '>français</option>' +
+      '<option value="anglais"' +
+      (ajout.langue === "anglais" ? " selected" : "") +
+      '>anglais</option>' +
+      '<option value=""' + (ajout.langue === "" ? " selected" : "") +
+      '>peu importe</option></select></div>' +
+      '<p class="pont-statut" id="ajout-statut" aria-live="polite"></p>' +
+      '<div class="pont-actions ajout-actions">' +
+      '<button type="button" class="pont-bouton secondaire-bouton" ' +
+      'id="ajout-manuel">Saisie manuelle</button>' +
+      '<button type="submit" class="pont-bouton">Rechercher</button>' +
+      '</div></form>';
+    document.getElementById("ajout-manuel").addEventListener("click",
+      function(){
+        var saisie = document.getElementById("ajout-saisie").value.trim();
+        ajout.saisie = saisie;
+        ajout.auteur = document.getElementById("ajout-auteur").value.trim();
+        ouvrirFormulaire(null, saisie);
+      });
+    document.getElementById("ajout-form-recherche")
+      .addEventListener("submit", function(e){
+        e.preventDefault();
+        var saisie = document.getElementById("ajout-saisie").value.trim();
+        ajout.saisie = saisie;
+        ajout.auteur = document.getElementById("ajout-auteur").value.trim();
+        ajout.langue = document.getElementById("ajout-langue").value;
+        var statut = document.getElementById("ajout-statut");
+        if(!saisie){
+          statut.textContent = "Donne un ISBN ou un titre.";
+          statut.className = "pont-statut erreur";
+          return;
+        }
+        if(ressembleIsbn(saisie) && !isbnValideSaisie(saisie)){
+          statut.textContent = "Cet ISBN semble invalide, clé de " +
+            "contrôle incorrecte. Vérifie les chiffres, ou cherche " +
+            "par titre.";
+          statut.className = "pont-statut erreur";
+          return;
+        }
+        lancerRecherche(saisie, null);
+      });
+  }
+
+  function lancerRecherche(saisie, titreSecours){
+    ajout.idRequete++;
+    ajout.etape = "attente";
+    ajout.etatsSources = {bnf: "en attente", openlibrary: "en attente"};
+    rendreAjout();
+    var requete = {auteur: ajout.auteur || null,
+                   langue: ajout.langue || null};
+    if(isbnValideSaisie(saisie)){
+      requete.isbn = saisie;
+      if(titreSecours) requete.titre = titreSecours;
+    } else {
+      requete.titre = saisie;
+    }
+    ajout.requeteEnvoyee = requete;
+    envoyer({type: "explorateur:rechercher",
+             id: ajout.idRequete, requete: requete});
+  }
+
+  function rendreAttente(panneau){
+    var etat = function(nom){
+      var v = (ajout.etatsSources || {})[nom] || "en attente";
+      return v === "ok" ? "répondu" :
+        v === "echec" ? "sans réponse" :
+        v === "en_cours" ? "en cours…" : "en attente";
+    };
+    panneau.innerHTML = enteteAjout("Recherche en cours") +
+      '<div class="ajout-sources">' +
+      '<p>Catalogue BnF : <span>' + etat("bnf") + '</span></p>' +
+      '<p>Open Library : <span>' + etat("openlibrary") + '</span></p>' +
+      '</div><p class="ajout-aide">Une source lente ou muette ' +
+      'n\u2019empêche jamais l\u2019autre de répondre.</p>';
+  }
+
+  function badgeCandidat(c){
+    var badges = "";
+    if(ajout.requete && ajout.requete.isbn13 &&
+       c.isbn13 === ajout.requete.isbn13){
+      badges += '<span class="ajout-badge exact">ISBN exact</span>';
+    } else if(ajout.requete && ajout.requete.isbn13 && c.isbn13){
+      badges += '<span class="ajout-badge autre">Autre édition</span>';
+    }
+    if(ajout.requete && ajout.requete.secours_titre){
+      badges += '<span class="ajout-badge autre">Secours par titre</span>';
+    }
+    if(c.format === "audio"){
+      badges += '<span class="ajout-badge audio">Audio</span>';
+    } else if(c.format){
+      badges += '<span class="ajout-badge">' + echapper(c.format) +
+        '</span>';
+    }
+    return badges;
+  }
+
+  function rendreCandidats(panneau){
+    var html = enteteAjout("Choisir l\u2019édition");
+    var erreurs = Object.keys(ajout.erreurs || {});
+    if(erreurs.length){
+      html += '<p class="ajout-aide">Source sans réponse : ' +
+        erreurs.map(function(s){
+          return (s === "bnf" ? "BnF" : "Open Library") + " (" +
+            echapper(ajout.erreurs[s]) + ")";
+        }).join(", ") + '.</p>';
+    }
+    if(ajout.requete && ajout.requete.isbn13 && !ajout.isbnExact){
+      html += '<div class="ajout-secours">' +
+        '<p>Aucun candidat à cet ISBN exact. C\u2019est fréquent ' +
+        'pour les livres numériques français et québécois. Les ' +
+        'candidats ci-dessous, s\u2019il y en a, sont d\u2019autres ' +
+        'éditions, jamais présentées comme celle demandée.</p>' +
+        '<div class="pont-champ"><label for="ajout-titre-secours">' +
+        'Titre du livre, pour chercher autrement</label>' +
+        '<input type="text" id="ajout-titre-secours" autocomplete="off">' +
+        '</div><div class="pont-actions ajout-actions">' +
+        '<button type="button" class="pont-bouton" ' +
+        'id="ajout-lancer-secours">Chercher par titre</button>' +
+        '</div></div>';
+    }
+    if(!ajout.candidats.length){
+      html += '<p class="ajout-aide">Aucun candidat trouvé. ' +
+        'La saisie manuelle crée la même note, sans recommencer.</p>';
+    }
+    html += '<div class="ajout-candidats">';
+    ajout.candidats.forEach(function(c, i){
+      var meta = [c.editeur, c.date_parution,
+        c.pages ? c.pages + " p." : null, c.langue,
+        c.isbn13].filter(Boolean).join(" · ");
+      html += '<button type="button" class="ajout-candidat" ' +
+        'data-candidat="' + i + '">' +
+        (c.couverture_url
+          ? '<img class="ajout-couverture" alt="" loading="lazy" src="' +
+            echapper(c.couverture_url) + '" ' +
+            'onerror="this.classList.add(\'absente\');this.removeAttribute(\'src\')">'
+          : '<span class="ajout-couverture absente"></span>') +
+        '<span class="ajout-candidat-texte">' +
+        '<span class="ajout-candidat-titre">' + echapper(c.titre) +
+        (c.sous_titre ? ' <span class="ajout-sous">' +
+          echapper(c.sous_titre) + '</span>' : '') + '</span>' +
+        '<span class="ajout-candidat-auteurs">' +
+        echapper((c.auteurs || []).join(", ")) + '</span>' +
+        '<span class="ajout-candidat-meta">' + echapper(meta) + '</span>' +
+        '<span class="ajout-badges">' + badgeCandidat(c) + '</span>' +
+        '</span></button>';
+    });
+    html += '</div><div class="pont-actions ajout-actions">' +
+      '<button type="button" class="pont-bouton secondaire-bouton" ' +
+      'id="ajout-retour">Nouvelle recherche</button>' +
+      '<button type="button" class="pont-bouton secondaire-bouton" ' +
+      'id="ajout-manuel-2">Saisie manuelle</button></div>';
+    panneau.innerHTML = html;
+    var secours = document.getElementById("ajout-lancer-secours");
+    if(secours){
+      secours.addEventListener("click", function(){
+        var titre = document.getElementById("ajout-titre-secours")
+          .value.trim();
+        if(titre) lancerRecherche(ajout.saisie, titre);
+      });
+    }
+    panneau.querySelectorAll("[data-candidat]").forEach(function(b){
+      b.addEventListener("click", function(){
+        ouvrirFormulaire(
+          ajout.candidats[Number(b.dataset.candidat)], null);
+      });
+    });
+    document.getElementById("ajout-retour").addEventListener("click",
+      function(){ ajout.etape = "recherche"; rendreAjout(); });
+    document.getElementById("ajout-manuel-2").addEventListener("click",
+      function(){ ouvrirFormulaire(null, ajout.saisie); });
+  }
+
+  function ouvrirFormulaire(candidat, saisieManuelle){
+    ajout.candidat = candidat;
+    ajout.doublons = null;
+    ajout.confirmerDoublon = false;
+    var manuel = {};
+    if(!candidat && saisieManuelle){
+      if(isbnValideSaisie(saisieManuelle)) manuel.isbn = saisieManuelle;
+      else manuel.titre = saisieManuelle;
+      if(ajout.auteur) manuel.auteurs = [ajout.auteur];
+    }
+    ajout.manuel = manuel;
+    ajout.etape = "formulaire";
+    rendreAjout();
+  }
+
+  function champTexte(id, libelle, valeur, aide){
+    return '<div class="pont-champ"><label for="' + id + '">' +
+      libelle + '</label><input type="text" id="' + id +
+      '" autocomplete="off" value="' + echapper(valeur || "") + '">' +
+      (aide ? '<span class="ajout-provenance">' + echapper(aide) +
+        '</span>' : '') + '</div>';
+  }
+
+  function rendreFormulaire(panneau){
+    var c = ajout.candidat;
+    var m = ajout.manuel || {};
+    var prov = function(champ){
+      if(!c || !c.provenance || !c.provenance[champ]) return null;
+      var s = c.provenance[champ];
+      return "source : " + (s === "bnf" ? "BnF" :
+        s.indexOf("openlibrary") === 0 ? "Open Library" : s);
+    };
+    var auteurs = c ? (c.auteurs || []) : (m.auteurs || []);
+    var collection = collectionProposee(auteurs);
+    var categories = categoriesExistantes();
+    var html = enteteAjout(c ? "Confirmer l\u2019édition"
+                             : "Saisie manuelle");
+    if(c){
+      html += '<div class="ajout-choisi">' +
+        (c.couverture_url
+          ? '<img class="ajout-couverture grande" alt="" src="' +
+            echapper(c.couverture_url) + '" ' +
+            'onerror="this.classList.add(\'absente\');this.removeAttribute(\'src\')">'
+          : '<span class="ajout-couverture grande absente"></span>') +
+        '<span class="ajout-badges">' + badgeCandidat(c) + '</span>' +
+        '</div>';
+      if(c.format === "audio"){
+        html += '<p class="ajout-aide">Édition audio détectée. ' +
+          'Si tu lis une autre édition, choisis la bonne source ' +
+          'ci-dessous et vérifie les pages.</p>';
+      }
+    }
+    html += '<form id="ajout-form-creation" class="pont-form ajout-form">';
+    html += champTexte("ajout-f-titre", "Titre",
+      c ? c.titre : m.titre, prov("titre"));
+    html += champTexte("ajout-f-sous-titre", "Sous-titre",
+      c ? c.sous_titre : null, prov("sous_titre"));
+    html += champTexte("ajout-f-original", "Titre original",
+      null, "à remplir si l\u2019édition est traduite");
+    html += champTexte("ajout-f-auteurs", "Auteur ou auteurs, séparés par des virgules",
+      auteurs.join(", "), prov("auteurs"));
+    html += '<div class="pont-grille">';
+    html += champTexte("ajout-f-editeur", "Éditeur",
+      c ? c.editeur : null, prov("editeur"));
+    html += champTexte("ajout-f-date", "Date de cette édition",
+      c ? c.date_parution : null, prov("date_parution"));
+    html += champTexte("ajout-f-pages", "Pages",
+      c && c.pages ? String(c.pages) : null, prov("pages"));
+    html += champTexte("ajout-f-isbn", "ISBN",
+      c ? [c.isbn10, c.isbn13].filter(Boolean).join(" ")
+        : (m.isbn || null), prov("isbn13"));
+    html += '</div>';
+    html += '<div class="pont-grille">';
+    html += '<div class="pont-champ"><label for="ajout-f-categorie">' +
+      'Catégorie</label><select id="ajout-f-categorie">' +
+      '<option value="">à choisir</option>' +
+      categories.map(function(cat){
+        return '<option value="' + echapper(cat) + '">' +
+          echapper(cat) + '</option>';
+      }).join("") + '</select></div>';
+    var sourceProposee = c && c.format === "audio" ? "audio" : "";
+    html += '<div class="pont-champ"><label for="ajout-f-source">' +
+      'Source</label><select id="ajout-f-source">' +
+      '<option value="">à choisir</option>' +
+      ["numérique", "papier", "audio"].map(function(s){
+        return '<option value="' + s + '"' +
+          (s === sourceProposee ? " selected" : "") + '>' + s +
+          '</option>';
+      }).join("") + '</select></div>';
+    var langueProposee = (c && c.langue) || ajout.langue || "";
+    html += '<div class="pont-champ"><label for="ajout-f-langue">' +
+      'Langue</label><select id="ajout-f-langue">' +
+      '<option value="">à choisir</option>' +
+      ["français", "anglais"].map(function(s){
+        return '<option value="' + s + '"' +
+          (s === langueProposee ? " selected" : "") + '>' + s +
+          '</option>';
+      }).join("") + '</select>' +
+      (prov("langue") ? '<span class="ajout-provenance">' +
+        echapper(prov("langue")) + ', à confirmer</span>' : '') +
+      '</div>';
+    html += champTexte("ajout-f-premiere",
+      "Première première parution", null,
+      "jamais devinée, à vérifier ou laisser vide");
+    html += champTexte("ajout-f-collection", "Collection",
+      collection ? collection.nom : null,
+      collection ? "proposée, même auteur déjà dans cette collection"
+                 : null);
+    html += champTexte("ajout-f-tome", "Tome",
+      collection ? String(collection.tome) : null, null);
+    html += '</div>';
+    html += '<div id="ajout-doublons"></div>';
+    html += '<p class="pont-statut" id="ajout-statut-creation" ' +
+      'aria-live="polite"></p>';
+    if(!ECRITURE){
+      html += '<p class="ajout-aide">L\u2019écriture est désactivée ' +
+        'dans les réglages du plugin. La recherche et les candidats ' +
+        'restent consultables, mais la création de la note demande ' +
+        'd\u2019activer « Activer l\u2019écriture ».</p>';
+    }
+    html += '<div class="pont-actions ajout-actions">' +
+      '<button type="button" class="pont-bouton secondaire-bouton" ' +
+      'id="ajout-retour-candidats">Retour</button>' +
+      '<button type="submit" class="pont-bouton" id="ajout-creer"' +
+      (ECRITURE ? "" : " disabled") + '>Créer la note</button>' +
+      '</div></form>';
+    panneau.innerHTML = html;
+    document.getElementById("ajout-retour-candidats")
+      .addEventListener("click", function(){
+        ajout.etape = ajout.candidats.length ? "candidats" : "recherche";
+        rendreAjout();
+      });
+    document.getElementById("ajout-form-creation")
+      .addEventListener("submit", function(e){
+        e.preventDefault();
+        soumettreCreation();
+      });
+    if(ajout.doublons) rendreDoublons();
+  }
+
+  function valeurChamp(id){
+    var el = document.getElementById(id);
+    return el ? el.value.trim() : "";
+  }
+
+  function soumettreCreation(){
+    var statut = document.getElementById("ajout-statut-creation");
+    var titre = valeurChamp("ajout-f-titre");
+    var auteurs = valeurChamp("ajout-f-auteurs").split(",")
+      .map(function(a){ return a.trim(); }).filter(Boolean);
+    if(!titre || !auteurs.length){
+      statut.textContent = "Titre et auteur sont requis.";
+      statut.className = "pont-statut erreur";
+      return;
+    }
+    var isbnBrut = valeurChamp("ajout-f-isbn");
+    var jetons = isbnBrut.split(/[\s,;]+/).filter(Boolean);
+    var isbn10 = null, isbn13 = null;
+    for(var i = 0; i < jetons.length; i++){
+      if(isbnValideSaisie(jetons[i])){
+        var brut = jetons[i].replace(/[^0-9Xx]/g, "").toUpperCase();
+        if(brut.length === 10) isbn10 = brut; else isbn13 = brut;
+      }
+    }
+    if(isbnBrut && !isbn10 && !isbn13){
+      statut.textContent = "ISBN invalide, corrige-le ou vide le champ.";
+      statut.className = "pont-statut erreur";
+      return;
+    }
+    var pages = valeurChamp("ajout-f-pages");
+    var tome = valeurChamp("ajout-f-tome");
+    var champs = {
+      titre: titre,
+      sous_titre: valeurChamp("ajout-f-sous-titre") || null,
+      titre_original: valeurChamp("ajout-f-original") || null,
+      auteurs: auteurs,
+      editeur: valeurChamp("ajout-f-editeur") || null,
+      date_parution: valeurChamp("ajout-f-date") || null,
+      premiere_parution: valeurChamp("ajout-f-premiere") || null,
+      pages: pages ? Number(pages) : null,
+      isbn10: isbn10, isbn13: isbn13,
+      categorie: valeurChamp("ajout-f-categorie") || null,
+      source: valeurChamp("ajout-f-source") || null,
+      langue: valeurChamp("ajout-f-langue") || null,
+      collection: valeurChamp("ajout-f-collection") || null,
+      tome: tome ? Number(tome) : null,
+    };
+    ajout.idRequete++;
+    statut.textContent = "Création…";
+    statut.className = "pont-statut";
+    envoyer({
+      type: "explorateur:creer-note",
+      id: ajout.idRequete,
+      champs: champs,
+      couvertureUrl: ajout.candidat
+        ? ajout.candidat.couverture_url : null,
+      confirmerDoublon: ajout.confirmerDoublon,
+    });
+  }
+
+  function rendreDoublons(){
+    var zone = document.getElementById("ajout-doublons");
+    if(!zone || !ajout.doublons) return;
+    var html = '<div class="ajout-secours"><p>Doublon probable ' +
+      'dans tes notes :</p>';
+    ajout.doublons.forEach(function(d){
+      html += '<p class="ajout-doublon">' + echapper(d.titre) +
+        ' <span>' + echapper((d.auteurs || []).join(", ")) +
+        (d.raison === "isbn" ? " · même ISBN" : " · même titre") +
+        '</span> <button type="button" class="ajout-lien" ' +
+        'data-ouvrir-doublon="' + echapper(d.fichier) + '">' +
+        'Ouvrir la note</button></p>';
+    });
+    html += '<div class="pont-actions ajout-actions">' +
+      '<button type="button" class="pont-bouton" ' +
+      'id="ajout-creer-quand-meme">Créer quand même</button>' +
+      '</div></div>';
+    zone.innerHTML = html;
+    zone.querySelectorAll("[data-ouvrir-doublon]").forEach(function(b){
+      b.addEventListener("click", function(){
+        envoyer({type: "explorateur:ouvrir-note",
+                 fichier: b.dataset.ouvrirDoublon});
+      });
+    });
+    document.getElementById("ajout-creer-quand-meme")
+      .addEventListener("click", function(){
+        ajout.confirmerDoublon = true;
+        soumettreCreation();
+      });
+  }
+
+  function rendreSucces(panneau){
+    var html = enteteAjout("Note créée") +
+      '<p class="ajout-aide">' + echapper(ajout.messageSucces || "") +
+      '</p>';
+    (ajout.avertissements || []).forEach(function(a){
+      html += '<p class="ajout-aide">' + echapper(a) + '</p>';
+    });
+    html += '<div class="pont-actions ajout-actions">' +
+      '<button type="button" class="pont-bouton secondaire-bouton" ' +
+      'id="ajout-succes-fermer">Fermer</button>' +
+      '<button type="button" class="pont-bouton" ' +
+      'id="ajout-succes-ouvrir">Ouvrir la note</button></div>';
+    panneau.innerHTML = html;
+    document.getElementById("ajout-succes-fermer")
+      .addEventListener("click", fermerAjout);
+    document.getElementById("ajout-succes-ouvrir")
+      .addEventListener("click", function(){
+        envoyer({type: "explorateur:ouvrir-note",
+                 fichier: ajout.fichierCree});
+      });
+  }
+
+  function surMessageAjout(data){
+    if(!data || data.id !== ajout.idRequete) return;
+    if(data.type === "explorateur:recherche-etat"){
+      if(!ajout.etatsSources) ajout.etatsSources = {};
+      ajout.etatsSources[data.source] = data.etat;
+      if(ajout.etape === "attente") rendreAjout();
+    } else if(data.type === "explorateur:recherche-resultat"){
+      if(!data.ok){
+        ajout.etape = "recherche";
+        rendreAjout();
+        var statut = document.getElementById("ajout-statut");
+        if(statut){
+          statut.textContent = data.message || "Recherche impossible.";
+          statut.className = "pont-statut erreur";
+        }
+        return;
+      }
+      ajout.candidats = data.resultat.candidats || [];
+      ajout.requete = data.resultat.requete || null;
+      ajout.isbnExact = Boolean(data.resultat.isbnExact);
+      ajout.erreurs = data.resultat.erreursSources || {};
+      ajout.etape = "candidats";
+      rendreAjout();
+    } else if(data.type === "explorateur:creation-resultat"){
+      if(data.ok){
+        ajout.fichierCree = data.fichier;
+        ajout.messageSucces = data.message;
+        ajout.avertissements = data.avertissements || [];
+        ajout.etape = "succes";
+        rendreAjout();
+        return;
+      }
+      var statutC = document.getElementById("ajout-statut-creation");
+      if(data.code === "doublon" && data.doublons){
+        ajout.doublons = data.doublons;
+        rendreDoublons();
+        if(statutC){
+          statutC.textContent = data.message || "";
+          statutC.className = "pont-statut erreur";
+        }
+        return;
+      }
+      if(statutC){
+        statutC.textContent = data.message || "Création impossible.";
+        statutC.className = "pont-statut erreur";
+      }
+    }
+  }
+
+  /* Bouton d'entrée discret, dans la barre d'outils permanente. */
+  (function installerBoutonAjout(){
+    var barre = document.querySelector(".actions-filtres");
+    if(!barre || document.getElementById("ajout-ouvrir")) return;
+    var bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.id = "ajout-ouvrir";
+    bouton.className = "ajout-ouvrir";
+    bouton.setAttribute("aria-label", "Ajouter un livre");
+    bouton.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2.2" stroke-linecap="round" aria-hidden="true">' +
+      '<path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span>';
+    bouton.addEventListener("click", ouvrirAjout);
+    barre.appendChild(bouton);
+  })();
+
+
   window.addEventListener("message", function(e){
     if(e.source !== window.parent || !e.data) return;
+    if(e.data.type === "explorateur:barres"){
+      document.body.classList.toggle(
+        "barres-masquees", Boolean(e.data.masquees));
+      return;
+    }
+    if(e.data.type === "explorateur:recherche-etat" ||
+       e.data.type === "explorateur:recherche-resultat" ||
+       e.data.type === "explorateur:creation-resultat"){
+      surMessageAjout(e.data);
+      return;
+    }
     if(e.data.type !== "explorateur:resultat") return;
     var statut = document.getElementById("pont-statut");
     if(!statut) return;
@@ -224,6 +874,8 @@
     envoyer({type: "explorateur:defilement-reset"});
     envoyer({type: "explorateur:detail", fichier: null});
   };
+
+  envoyer({type: "explorateur:pret"});
 
   if(OUVRIR && PAR_FICHIER.has(OUVRIR)){
     window.setTimeout(function(){

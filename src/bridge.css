@@ -2,15 +2,33 @@
    la fiche livre. Réutilise les variables du gabarit (anthracite,
    bordeaux, turquoise). Aucun encadré autour des actions. */
 
-/* Zone sûre du haut, en permanence et sans variation : l'iframe
-   touche le haut de l'écran, son fond anthracite remplit la zone
-   de la barre de statut iOS, qui reste visible, et le contenu
-   utile commence toujours sous cette zone. Aucun décalage au
-   basculement des barres Obsidian, donc aucun flash. */
-.app{padding-top:calc(18px + env(safe-area-inset-top, 0px))}
-.barre-outils{top:calc(10px + env(safe-area-inset-top, 0px))}
-#progression{top:env(safe-area-inset-top, 0px)}
-.feuille{padding-top:calc(10px + env(safe-area-inset-top, 0px))}
+/* Haut de l'écran, padding minimal et constant : la vue
+   Obsidian est déjà sous la barre de statut iOS, qui reste
+   visible sur le fond anthracite, donc aucun inset de zone sûre
+   à rajouter ici, sinon grande bande vide entre le statut et le
+   contenu. Le contenu commence à 8 px du haut de la vue, la
+   barre Filtres collante se colle à 4 px, sans flotter loin
+   sous le haut ni laisser passer le contenu derrière elle.
+   Aucune variation au basculement des barres, aucun flash. */
+.app{padding-top:8px}
+.barre-outils{top:4px}
+#progression{top:0}
+.feuille{padding-top:6px}
+
+/* Navigation du bas adaptative, mobile seulement : quand les
+   barres Obsidian sont visibles, notre navigation siège 78 px
+   plus haut, au-dessus de la barre Obsidian, étiquettes
+   visibles. Quand elles disparaissent en fondu, elle descend à
+   sa place basse, même durée de transition, synchronisée.
+   Translation seulement, aucune géométrie du contenu ne change.
+   Le bas de page garde une marge constante suffisante pour que
+   la navigation relevée ne cache jamais la fin du contenu. */
+@media (max-width:759px){
+  .app{padding-bottom:calc(var(--nav-bas) + 112px)}
+  .navigation{transform:translateY(-78px);
+    transition:transform .25s ease}
+  body.barres-masquees .navigation{transform:translateY(0)}
+}
 .pont{margin:8px 0 2px}
 .pont-actions{display:flex;justify-content:flex-end;gap:2px}
 .pont-icone{width:44px;height:44px;min-width:44px;border:0;
@@ -47,3 +65,74 @@
 .pont-statut{margin:0;font-size:13.5px;color:var(--doux);min-height:1.2em}
 .pont-statut.erreur{color:var(--accent)}
 .pont-statut.ok{color:var(--turq-pale)}
+
+/* Ajout de livre : bouton d'entrée, panneau plein écran, candidats.
+   Mêmes variables que le gabarit, aucun dégradé. */
+.ajout-ouvrir{min-height:44px;border:1px solid rgba(69,214,208,.45);
+  border-radius:999px;background:transparent;color:var(--turq);
+  padding:8px 14px;font-weight:750;cursor:pointer;display:inline-flex;
+  align-items:center;gap:6px;-webkit-tap-highlight-color:transparent}
+.ajout-ouvrir svg{width:16px;height:16px;display:block}
+.ajout-ouvrir:active{transform:scale(.97)}
+.ajout-voile{position:fixed;inset:0;z-index:80;background:rgba(10,12,13,.72);
+  display:flex;align-items:flex-end;justify-content:center}
+.ajout-panneau{background:var(--fond);color:var(--texte);width:min(680px,100%);
+  max-height:calc(100% - env(safe-area-inset-top, 0px));
+  overflow-y:auto;border-radius:22px 22px 0 0;
+  border:1px solid var(--bord);border-bottom:0;
+  padding:18px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-sizing:border-box}
+@media (min-width:760px){
+  .ajout-voile{align-items:center}
+  .ajout-panneau{border-radius:22px;border-bottom:1px solid var(--bord);
+    max-height:92%}
+}
+.ajout-entete{display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-bottom:6px}
+.ajout-entete h3{margin:0;font-size:22px}
+.ajout-aide{color:var(--doux);line-height:1.45;margin:8px 0 14px}
+.ajout-form{border-top:0;padding-top:4px}
+.ajout-form select{width:100%;border:1px solid var(--bord);
+  border-radius:12px;background:var(--carte);color:var(--texte);
+  padding:10px 12px;font:inherit;font-size:16px;min-height:44px}
+.ajout-actions{justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.pont-bouton.secondaire-bouton{border-color:var(--bord);
+  background:transparent;color:var(--texte)}
+.pont-bouton[disabled]{opacity:.45;cursor:default}
+.ajout-provenance{font-size:12px;color:var(--doux)}
+.ajout-sources p{margin:6px 0;color:var(--doux)}
+.ajout-sources span{color:var(--turq-pale);font-weight:700}
+.ajout-secours{border:1px solid rgba(229,138,168,.5);
+  background:var(--accent-doux);border-radius:16px;padding:14px;
+  margin:12px 0;display:grid;gap:10px}
+.ajout-secours p{margin:0;line-height:1.45}
+.ajout-doublon span{color:var(--doux)}
+.ajout-lien{border:0;background:transparent;color:var(--turq);
+  font:inherit;font-weight:750;cursor:pointer;padding:6px 4px}
+.ajout-candidats{display:grid;gap:10px;margin:12px 0}
+.ajout-candidat{display:flex;gap:14px;align-items:stretch;text-align:left;
+  width:100%;border:1px solid var(--bord);border-radius:16px;
+  background:var(--carte);color:var(--texte);padding:12px;cursor:pointer;
+  font:inherit;-webkit-tap-highlight-color:transparent}
+.ajout-candidat:active{transform:scale(.99)}
+.ajout-couverture{width:56px;min-width:56px;height:84px;object-fit:cover;
+  border-radius:8px;background:var(--carte-2);display:block}
+.ajout-couverture.absente{background:var(--carte-2);
+  border:1px dashed var(--bord)}
+.ajout-couverture.grande{width:84px;min-width:84px;height:126px}
+.ajout-candidat-texte{display:grid;gap:4px;align-content:start;min-width:0}
+.ajout-candidat-titre{font-weight:800;font-size:17px;line-height:1.25}
+.ajout-sous{color:var(--doux);font-weight:600}
+.ajout-candidat-auteurs{color:var(--turq-pale)}
+.ajout-candidat-meta{color:var(--doux);font-size:13.5px;line-height:1.4}
+.ajout-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.ajout-badge{font-size:11.5px;font-weight:800;letter-spacing:.04em;
+  text-transform:uppercase;border:1px solid var(--bord);
+  border-radius:999px;padding:3px 9px;color:var(--doux)}
+.ajout-badge.exact{border-color:rgba(69,214,208,.6);
+  color:var(--turq-pale);background:var(--turq-doux)}
+.ajout-badge.autre{border-color:rgba(229,138,168,.55);
+  color:var(--accent);background:var(--accent-doux)}
+.ajout-badge.audio{border-color:rgba(229,138,168,.55);
+  color:var(--accent)}
+.ajout-choisi{display:flex;gap:14px;align-items:flex-start;margin:10px 0 4px}

@@ -34,6 +34,13 @@ class FauxNotice {}
 const fauxObsidian = {
   Plugin: FauxPlugin, ItemView: FauxItemView,
   PluginSettingTab: FauxOnglet, Setting: FauxSetting, Notice: FauxNotice,
+  requestUrl: async () => ({
+    status: 200, text: "", json: null, headers: {},
+    arrayBuffer: new Uint8Array([
+      0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08,
+      0x01, 0xf4, 0x01, 0x38, 0x03, 0x01, 0x22, 0x00,
+    ]).buffer,
+  }),
 };
 const chargementOriginal = Module._load;
 Module._load = function (requete, ...args) {
@@ -318,11 +325,19 @@ verifier("stabilité : géométrie constante, aucun décalage ni transition de m
   !stylesCss.includes("display: none") &&
   stylesCss.includes("opacity: 0 !important") &&
   stylesCss.includes("visibility: hidden !important"));
-verifier("zone sûre du haut : padding interne constant dans l'iframe",
+verifier("haut minimal : padding 8 px, Filtres collante à 4 px, sans inset doublé",
+  html.includes(".app{padding-top:8px}") &&
+  html.includes(".barre-outils{top:4px}") &&
+  !html.includes("padding-top:calc(18px + env(safe-area-inset-top"));
+verifier("navigation adaptative : relevée de 78 px barres visibles, descendue masquées",
+  html.includes(".navigation{transform:translateY(-78px);") &&
+  html.includes("transition:transform .25s ease") &&
   html.includes(
-    ".app{padding-top:calc(18px + env(safe-area-inset-top, 0px))}") &&
-  html.includes(
-    ".barre-outils{top:calc(10px + env(safe-area-inset-top, 0px))}"));
+    "body.barres-masquees .navigation{transform:translateY(0)}") &&
+  html.includes("@media (max-width:759px)") &&
+  html.includes("explorateur:barres") &&
+  html.includes("explorateur:pret") &&
+  mainJs.includes('type: "explorateur:barres"'));
 verifier("barre de statut préservée : aucun masquage natif de la navigation",
   !mainJs.includes("hideNavigation") &&
   mainJs.includes("restoreNavigation"));
@@ -360,6 +375,305 @@ verifier("aucun config.json lu ni mentionné",
 verifier("aucune API Node ou Electron",
   !/require\("(fs|path|os|electron|child_process)"\)/.test(mainJs));
 
-console.log(echecs === 0 ? "\nTous les tests passent."
-  : "\n" + echecs + " échec(s).");
-process.exit(echecs === 0 ? 0 : 1);
+
+/* ---------- Ajout de livre : réponses de sources simulées ---------- */
+
+/* Réponses construites sur les cas réels du prototype, avec un
+   livre inventé : fusion BnF plus Open Library à ISBN exact,
+   ISBN numérique absent avec secours par titre, zéro candidat,
+   édition audio. Aucune donnée personnelle ici. */
+function xmlBnf(notices) {
+  const records = notices.map((dc) => {
+    const champs = Object.entries(dc).flatMap(([nom, valeurs]) =>
+      valeurs.map((v) => "<dc:" + nom + ">" + v + "</dc:" + nom + ">"));
+    return "<srw:record><srw:recordData><oai_dc:dc>" +
+      champs.join("") + "</oai_dc:dc></srw:recordData></srw:record>";
+  });
+  return '<?xml version="1.0"?><srw:searchRetrieveResponse ' +
+    'xmlns:srw="http://www.loc.gov/zing/srw/" ' +
+    'xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
+    'xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/">' +
+    "<srw:records>" + records.join("") +
+    "</srw:records></srw:searchRetrieveResponse>";
+}
+
+const NOTICE_FUSION = {
+  title: ["Le phare de verre : roman / Jeanne Exemple"],
+  creator: ["Exemple, Jeanne (1980-....). Auteur du texte",
+    "Traducteur, Paul. Traducteur"],
+  publisher: ["Paris : Éditions du Large, DL 2020"],
+  date: ["2020"], format: ["1 vol. (321 p.) ; 22 cm"],
+  language: ["fre"], identifier: ["ISBN 9781234567897"],
+};
+const EDITION_OL_FUSION = {
+  title: "Le phare de verre", subtitle: "roman",
+  authors: [{ key: "/authors/OL1A" }],
+  publishers: ["Éditions du Large"], publish_date: "March 4, 2020",
+  number_of_pages: 320, languages: [{ key: "/languages/fre" }],
+  isbn_13: ["9781234567897"], physical_format: "paperback",
+  covers: [424242],
+};
+
+function httpSimule(routes) {
+  return async (url) => {
+    for (const [motif, reponse] of routes) {
+      if (url.includes(motif)) {
+        return {
+          statut: reponse.statut || 200,
+          texte: reponse.texte || "",
+          json: reponse.json !== undefined ? reponse.json : null,
+          arrayBuffer: reponse.arrayBuffer || null,
+          entetes: {},
+        };
+      }
+    }
+    return { statut: 404, texte: "", json: null, arrayBuffer: null };
+  };
+}
+
+async function testsAjout() {
+  verifier("isbn : formes 13 et 10, clé invalide refusée",
+    internes.formesIsbn("978-1-234-56789-7").isbn13 ===
+      "9781234567897" &&
+    internes.formesIsbn("9781234567897").isbn10 ===
+      internes.formesIsbn(internes.formesIsbn("9781234567897").isbn10)
+        .isbn10 &&
+    internes.formesIsbn("9781234567890") === null);
+  verifier("dates : précision jamais inventée",
+    internes.normaliserDate("2020") === "2020" &&
+    internes.normaliserDate("March 4, 2020") === "2020-03-04" &&
+    internes.normaliserDate("4 mars 2020") === "2020-03-04" &&
+    internes.normaliserDate("DL 2020") === "2020" &&
+    internes.normaliserDate("sans date") === null);
+  verifier("langues normalisées",
+    internes.normaliserLangue("fre") === "français" &&
+    internes.normaliserLangue("/languages/eng") === "anglais");
+
+  /* Fusion : même ISBN des deux sources, un seul candidat,
+     pages de la BnF, couverture d'Open Library, date précise. */
+  const fusion = await internes.chercherLivre(
+    { isbn: "9781234567897", langue: "français" },
+    httpSimule([
+      ["catalogue.bnf.fr", { texte: xmlBnf([NOTICE_FUSION]) }],
+      ["/authors/OL1A.json", { json: { name: "Jeanne Exemple" } }],
+      ["openlibrary.org/isbn/", { json: EDITION_OL_FUSION }],
+    ]));
+  verifier("fusion : un candidat, deux sources, ISBN exact",
+    fusion.candidats.length === 1 && fusion.isbnExact &&
+    fusion.candidats[0].sources.join(",") === "bnf,openlibrary",
+    JSON.stringify(fusion.candidats[0] && fusion.candidats[0].sources));
+  verifier("fusion : pages BnF, couverture OL, auteur résolu, date précise",
+    fusion.candidats[0].pages === 321 &&
+    fusion.candidats[0].provenance.pages === "bnf" &&
+    fusion.candidats[0].couverture_url.includes("/b/id/424242-L.jpg") &&
+    fusion.candidats[0].auteurs[0] === "Jeanne Exemple" &&
+    fusion.candidats[0].date_parution === "2020-03-04" &&
+    fusion.candidats[0].editeur === "Éditions du Large" &&
+    fusion.candidats[0].sous_titre === "roman");
+
+  /* ISBN numérique absent des sources, secours par titre :
+     la BnF renvoie l'édition imprimée à ISBN différent, jamais
+     présentée comme exacte, et le titre relance les deux sources. */
+  const noticeImprimee = Object.assign({}, NOTICE_FUSION, {
+    identifier: ["ISBN 9789876543217"],
+  });
+  const secours = await internes.chercherLivre(
+    { isbn: "9791234567896", titre: "Le phare de verre",
+      auteur: "Exemple", langue: "français" },
+    httpSimule([
+      ["bib.isbn", { texte: xmlBnf([noticeImprimee]) }],
+      ["bib.title", { texte: xmlBnf([noticeImprimee]) }],
+      ["openlibrary.org/isbn/", { statut: 404 }],
+      ["search.json", { json: { docs: [] } }],
+    ]));
+  verifier("secours titre : ISBN exact absent, secours déclenché",
+    secours.isbnExact === false &&
+    Boolean(secours.requete.secours_titre) &&
+    secours.candidats.length === 1 &&
+    secours.candidats[0].isbn13 === "9789876543217");
+
+  /* Zéro candidat : sources muettes ou vides, jamais bloqué. */
+  const zero = await internes.chercherLivre(
+    { titre: "Titre introuvable xyz", auteur: "Personne" },
+    httpSimule([
+      ["catalogue.bnf.fr", { texte: xmlBnf([]) }],
+      ["search.json", { json: { docs: [] } }],
+    ]));
+  verifier("zéro candidat : liste vide, saisie manuelle possible",
+    zero.candidats.length === 0 &&
+    html.includes("Saisie manuelle") &&
+    html.includes("ajout-manuel"));
+  const sourceTombee = await internes.chercherLivre(
+    { isbn: "9781234567897" },
+    httpSimule([
+      ["catalogue.bnf.fr", { statut: 503 }],
+      ["/authors/OL1A.json", { json: { name: "Jeanne Exemple" } }],
+      ["openlibrary.org/isbn/", { json: EDITION_OL_FUSION }],
+    ]));
+  verifier("source en échec : l'autre répond, erreur rapportée",
+    sourceTombee.candidats.length === 1 &&
+    Boolean(sourceTombee.erreursSources.bnf));
+
+  /* Édition audio détectée par format et narrateur. */
+  const audio = await internes.chercherLivre(
+    { isbn: "9781111111113" },
+    httpSimule([
+      ["catalogue.bnf.fr", { texte: xmlBnf([]) }],
+      ["openlibrary.org/isbn/", { json: {
+        title: "Le phare de verre",
+        authors: [{ name: "Jeanne Exemple" }],
+        isbn_13: ["9781111111113"],
+        physical_format: "audio CD",
+        contributors: [{ name: "Voix Exemple", role: "Narrator" }],
+        covers: [777],
+      } }],
+    ]));
+  verifier("badge audio : format détecté, badge dans l'interface",
+    audio.candidats.length === 1 &&
+    audio.candidats[0].format === "audio" &&
+    html.includes("ajout-badge audio"));
+
+  /* Classement : la langue choisie pèse. */
+  const classes = internes.classerCandidats([
+    { titre: "Même titre", langue: "anglais", sources: ["openlibrary"],
+      couverture_url: "x" },
+    { titre: "Même titre", langue: "français", sources: ["bnf"] },
+  ], null, "français", "Même titre");
+  verifier("classement : langue choisie devant",
+    classes[0].langue === "français");
+
+  /* Doublons par ISBN et par titre plus auteur. */
+  const existants = [{
+    fichier: "Exemple - Le phare de verre.md",
+    titre: "Le phare de verre", auteurs: ["Jeanne Exemple"],
+    isbn: "123456789X 9781234567897",
+  }];
+  verifier("doublon par ISBN détecté",
+    internes.trouverDoublons(existants,
+      { titre: "Autre titre", auteurs: ["Quelqu'un"],
+        isbn13: "9781234567897" }).length === 1);
+  verifier("doublon par titre et auteur détecté, accents ignorés",
+    internes.trouverDoublons(existants,
+      { titre: "le phare de verre", auteurs: ["J. Exemple"] })
+      .length === 1);
+  verifier("pas de doublon pour un autre livre",
+    internes.trouverDoublons(existants,
+      { titre: "Un autre phare", auteurs: ["Jeanne Exemple"],
+        isbn13: "9789876543217" }).length === 0);
+
+  /* Note créée : ordre exact du frontmatter, sections, nom. */
+  const contenu = internes.contenuNouvelleNote({
+    titre: "Le phare de verre", sous_titre: "roman",
+    collection: "Les phares", tome: 2,
+    titre_original: "The Glass Lighthouse",
+    auteurs: ["Jeanne Exemple"], categorie: "Fiction",
+    editeur: "Éditions du Large", date_parution: "2020-03-04",
+    premiere_parution: null, pages: 321,
+    isbn10: "123456789X", isbn13: "9781234567897",
+    source: "numérique", langue: "français",
+  });
+  const cles = Array.from(contenu.matchAll(/^([a-z_]+):/gm),
+    (m) => m[1]);
+  verifier("note : ordre du frontmatter des notes actuelles",
+    cles.join(",") === "tag,title,subtitle,collection,tome," +
+      "original_title,author,category,publisher,publish," +
+      "first_published,total,isbn,started,finished,updated,source," +
+      "language,rating_num,rating_txt,recommended_by",
+    cles.join(","));
+  verifier("note : champs personnels vides, quatre sections",
+    contenu.includes("first_published:\n") &&
+    contenu.includes("rating_num:\n") &&
+    contenu.includes("isbn: 123456789X 9781234567897") &&
+    contenu.includes("## Contexte\n\n## Impressions\n\n" +
+      "## Good quotes\n\n## Final note\n"));
+  verifier("nom de fichier : auteur tiret titre, interdits retirés",
+    internes.nomFichierNote("Jeanne Exemple", "Le phare: verre") ===
+      "Jeanne Exemple - Le phare verre.md");
+
+  /* Couverture : signature et dimensions JPEG vérifiées. */
+  const jpeg = new Uint8Array([
+    0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08,
+    0x01, 0xf4, 0x01, 0x38, 0x03, 0x01, 0x22, 0x00,
+  ]).buffer;
+  const image = internes.verifierImageCouverture(jpeg);
+  verifier("couverture : JPEG reconnu avec dimensions",
+    image && image.type === "jpeg" && image.largeur === 312 &&
+    image.hauteur === 500);
+  verifier("couverture : non-image refusée",
+    internes.verifierImageCouverture(
+      new TextEncoder().encode("<html>404</html>").buffer) === null);
+
+  /* Création sur vault simulé, chemin réel du plugin. */
+  const fichiersVault = new Map();
+  const instance = Object.create(Plugin.prototype);
+  instance.settings = { ecriture: true, dossierNotes: "",
+    pleinEcran: true };
+  instance.cacheCouvertures = new Map();
+  instance.dernieresDonnees = null;
+  instance.app = {
+    vault: {
+      getMarkdownFiles: () => [],
+      getAbstractFileByPath: (chemin) =>
+        fichiersVault.has(chemin) ? { path: chemin } : null,
+      cachedRead: async () => "",
+      create: async (chemin, contenuNote) => {
+        if (fichiersVault.has(chemin)) throw new Error("existe déjà");
+        fichiersVault.set(chemin, contenuNote);
+        return { path: chemin };
+      },
+      createFolder: async (chemin) => {
+        fichiersVault.set(chemin, null);
+      },
+    },
+    metadataCache: { getFileCache: () => null },
+  };
+  const creation = await instance.creerNote({
+    titre: "Le phare de verre", auteurs: ["Jeanne Exemple"],
+    categorie: "Fiction", source: "numérique", langue: "français",
+    isbn13: "9781234567897", pages: 321,
+    date_parution: "2020-03-04",
+  }, "https://covers.openlibrary.org/b/id/424242-L.jpg", false);
+  const cheminNote = "Jeanne Exemple - Le phare de verre.md";
+  const cheminCouv = "explorateur/couvertures/" +
+    internes.slugCouverture(cheminNote) + ".b64";
+  verifier("création : note et couverture base64 dans le vault",
+    creation.ok && fichiersVault.has(cheminNote) &&
+    fichiersVault.get(cheminNote).includes("tag: livre") &&
+    /^[A-Za-z0-9+/=]+$/.test(fichiersVault.get(cheminCouv) || ""),
+    creation.message);
+  const conflit = await instance.creerNote({
+    titre: "Le phare de verre", auteurs: ["Jeanne Exemple"],
+  }, null, true);
+  verifier("création : conflit de nom refusé, aucun écrasement",
+    !conflit.ok && conflit.code === "conflit_nom");
+  instance.settings.ecriture = false;
+  const bloque = await instance.creerNote({
+    titre: "Autre livre", auteurs: ["Jeanne Exemple"],
+  }, null, false);
+  verifier("création : écriture désactivée bloque avec message clair",
+    !bloque.ok && bloque.code === "ecriture_desactivee" &&
+    bloque.message.includes("désactivée"));
+
+  verifier("interface ajout : bouton, écrans, messages du pont",
+    html.includes("ajout-ouvrir") &&
+    html.includes("Ajouter un livre") &&
+    html.includes("explorateur:rechercher") &&
+    html.includes("explorateur:creer-note") &&
+    html.includes("ISBN exact") &&
+    html.includes("Secours par titre") &&
+    html.includes("Créer quand même") &&
+    html.includes("Première première parution"));
+  verifier("aucun tiret cadratin dans l'ajout",
+    !html.split("ajout-livre")[1].includes("—"));
+}
+
+testsAjout().then(() => {
+  console.log(echecs === 0 ? "\nTous les tests passent."
+    : "\n" + echecs + " échec(s).");
+  process.exit(echecs === 0 ? 0 : 1);
+}).catch((e) => {
+  console.log("ÉCHEC exception dans les tests d'ajout : " +
+    (e && e.stack ? e.stack : e));
+  process.exit(1);
+});
+

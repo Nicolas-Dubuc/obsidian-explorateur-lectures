@@ -87,17 +87,61 @@ reste, frontmatter comme sections non éditables, est préservé
 octet pour octet. Si le frontmatter a une forme inattendue,
 l'écriture est refusée proprement plutôt que risquée.
 
+## Ajout de livre par ISBN ou titre
+
+Le bouton « Ajouter » de la barre d'outils ouvre la recherche.
+Un champ accepte un ISBN, avec ou sans tirets, ou un titre, avec
+auteur optionnel et langue cherchée. Deux sources gratuites sans
+clé sont interrogées depuis le plugin : le catalogue de la BnF,
+excellent sur les éditions françaises imprimées, et Open Library,
+fort en anglais et pour les couvertures. Une source lente ou
+muette n'empêche jamais l'autre de répondre.
+
+Les candidats fusionnés des deux sources montrent couverture,
+éditeur, date, pages, langue et ISBN, avec badge « ISBN exact »
+quand l'édition est bien celle demandée, badge « Autre édition »
+sinon, et badge « Audio » quand le format est détecté. Si un ISBN
+ne donne aucun candidat exact, cas fréquent des livres numériques
+français et québécois, la recherche par titre est proposée sur
+place, sans recommencer.
+
+Le candidat choisi préremplit titre, sous-titre, auteurs, éditeur,
+date, pages et ISBN, chaque champ éditable et avec sa provenance.
+Restent à choisir : catégorie parmi celles déjà présentes dans
+les notes, source, langue confirmée, collection et tome, et la
+première première parution, jamais devinée par les sources.
+Un doublon probable, même ISBN ou même titre et auteur, est
+signalé avant création, avec ouverture de la note existante et
+confirmation explicite pour créer quand même. Aucune note
+existante n'est jamais écrasée.
+
+La note créée suit le format des notes actuelles, frontmatter
+dans le même ordre, sections Contexte, Impressions, Good quotes
+et Final note vides. La couverture est téléchargée, vérifiée
+comme image, et rangée en base64 texte dans
+`explorateur/couvertures/` sous le slug habituel. Son échec ne
+bloque pas la note, tuile neutre. Quand aucune source ne trouve
+l'édition, la saisie manuelle crée la même note avec les mêmes
+champs. Tout le flux de création est couvert par le réglage
+« Activer l'écriture » : désactivé, recherche et candidats
+restent consultables, la création est bloquée avec explication.
+
 ## Plein écran dynamique
 
 Comme les notes Obsidian : en haut de l'explorateur, l'en-tête
 et la barre de navigation d'Obsidian sont visibles. Quand tu
 descends, elles disparaissent en fondu, sans que le contenu
 bouge d'un pixel, et quand tu remontes ou reviens en haut,
-elles réapparaissent. La barre de statut du téléphone, heure
-et batterie comprises, reste toujours visible, sur le fond
-anthracite de l'interface. L'interface normale revient aussi
-dès qu'on change de vue. Le réglage « Plein écran », activé
-par défaut, permet de couper ce comportement.
+elles réapparaissent. La navigation du bas de l'explorateur
+s'ajuste : elle siège au-dessus de la barre Obsidian quand
+celle-ci est là, étiquettes visibles, et descend à sa place
+basse quand elle disparaît, en douceur et en synchronie avec
+le fondu. La barre de statut du téléphone, heure et batterie
+comprises, reste toujours visible, sur le fond anthracite de
+l'interface, et le contenu commence juste sous elle, sans
+grande bande vide. L'interface normale revient aussi dès
+qu'on change de vue. Le réglage « Plein écran », activé par
+défaut, permet de couper ce comportement.
 
 ## Installation
 
