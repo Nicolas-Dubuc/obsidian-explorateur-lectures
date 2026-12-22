@@ -85,3 +85,20 @@ body.explorateur-barres-masquees .mobile-navbar {
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+/* Panneau ouvert, fiche livre ou ajout : la feuille est a
+   position fixe juste sous la zone sure, dans les deux etats
+   des barres, pour que rien ne saute quand elles basculent.
+   L'en-tete Obsidian et sa barre du bas se retirent donc en
+   fondu pendant le panneau, meme fondu que les barres
+   masquees, geometrie de l'iframe inchangee : l'en-tete ne
+   recouvre ni le X ni la feuille, et a la fermeture tout
+   revient en fondu. L'etat des barres est gele pendant le
+   panneau, cote plugin. */
+body.explorateur-panneau-ouvert
+  .workspace-leaf.explorateur-feuille .view-header,
+body.explorateur-panneau-ouvert .mobile-navbar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

@@ -248,6 +248,7 @@
     ajout.candidats = [];
     ajout.doublons = null;
     ajout.confirmerDoublon = false;
+    envoyer({type: "explorateur:ajout-ouvert"});
     rendreAjout();
   }
 
@@ -821,6 +822,75 @@
   });
 
 
+  /* Plafond citation : quand la citation d'ouverture est
+     longue, le basculement des barres masquees appliquait la
+     translation complete a la rangee de boutons alors qu'elle
+     etait encore dans le flux sous la citation, et la rangee
+     venait se poser sur l'attribution, capture du 22 dec.
+     2026. La translation est donc plafonnee : la barre reste
+     au moins 8 px sous le bas de la citation tant que
+     celle-ci n'est pas entierement passee au-dessus de sa
+     position haute. Avant le collage, le plafond vaut a peu
+     pres zero, la rangee suit le flux. Apres le collage, le
+     plafond suit le bas de la citation qui remonte, la barre
+     monte avec elle, puis le plafond se relache exactement
+     quand la position haute est atteinte : aucun saut, la
+     transition est coupee pendant le cap pour suivre le
+     defilement au pixel, et retablie au relachement, valeur
+     inchangee. Vaut pour toute longueur de citation et ne
+     change rien une fois la citation passee. */
+  var barreOutils = document.querySelector(".barre-outils");
+  var citationEntete = document.querySelector(".citation-entete");
+  var capFrame = false;
+  function calculerCapCitation(desiree, basCitation, hautNaturel){
+    var plafond = basCitation + 8 - hautNaturel;
+    return Math.max(desiree, Math.min(0, plafond));
+  }
+  function majCapCitation(){
+    capFrame = false;
+    if(!barreOutils || !citationEntete) return;
+    if(document.body.classList.contains("vue-epoques") ||
+       document.body.classList.contains("vue-encours")){
+      barreOutils.style.transform = "";
+      barreOutils.classList.remove("cap-citation");
+      return;
+    }
+    var racine = getComputedStyle(document.documentElement);
+    var bas = parseFloat(racine.getPropertyValue("--bas-entete")) || 106;
+    var zone = parseFloat(racine.getPropertyValue("--zone-sure")) || 54;
+    var masquees = document.body.classList.contains("barres-masquees");
+    var telephone = window.matchMedia("(max-width:759px)").matches;
+    var desiree = !masquees ? 0 :
+      (telephone ? zone - 15 - bas : zone - bas);
+    var matrice = getComputedStyle(barreOutils).transform;
+    var actuelle = 0;
+    if(matrice && matrice.indexOf("matrix") === 0){
+      var parts = matrice.slice(matrice.indexOf("(") + 1,
+        matrice.lastIndexOf(")")).split(",");
+      actuelle = parseFloat(parts[parts.length - 1]) || 0;
+    }
+    var hautNaturel = barreOutils.getBoundingClientRect().top - actuelle;
+    var basCitation = citationEntete.getBoundingClientRect().bottom;
+    var ty = calculerCapCitation(desiree, basCitation, hautNaturel);
+    var plafonnee = ty > desiree + 0.5;
+    barreOutils.classList.toggle("cap-citation", plafonnee);
+    barreOutils.style.transform =
+      ty ? "translateY(" + ty + "px)" : "";
+  }
+  function planifierCapCitation(){
+    if(capFrame) return;
+    capFrame = true;
+    window.requestAnimationFrame(majCapCitation);
+  }
+  window.addEventListener("resize", planifierCapCitation);
+  document.addEventListener("click", function(e){
+    if(e.target.closest && e.target.closest("#citation-autre")){
+      planifierCapCitation();
+      window.setTimeout(planifierCapCitation, 60);
+    }
+  });
+  planifierCapCitation();
+
   window.addEventListener("message", function(e){
     if(e.source !== window.parent || !e.data) return;
     if(e.data.type === "explorateur:barres"){
@@ -838,6 +908,7 @@
         document.documentElement.style.setProperty(
           "--zone-sure", zone + "px");
       }
+      majCapCitation();
       return;
     }
     if(e.data.type === "explorateur:recherche-etat" ||
@@ -874,6 +945,7 @@
   }
 
   document.addEventListener("scroll", function(e){
+    planifierCapCitation();
     var cible = e.target;
     var haut;
     if(cible === document || cible === document.documentElement ||

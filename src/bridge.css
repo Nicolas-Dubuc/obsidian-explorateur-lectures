@@ -48,11 +48,19 @@ body.barres-masquees .barre-outils{
    l'en-tete. Geometrie captures : bas d'en-tete 120, zone
    sure 54, flou jusqu'a 76, heure vers y 25 a 47, icones a
    droite des x 290. Barres visibles, barre a y 124,
-   controles de 34 px a y 134. Masquees, translation zone
-   sure moins 7 moins bas d'en-tete, barre a y 51, controles
-   a y 60, dans le bas du flou, sous l'heure et loin des
-   icones, alignement a gauche inchange des x 18 environ,
-   rangee large d'environ 176 px donc fin vers x 194.
+   controles de 34 px a y 134. Masquees, montee encore un
+   peu dans la bande libre du haut, translation zone sure
+   moins 15 moins bas d'en-tete, barre a y 43, controles
+   a y 52, marge de 5 px sous l'heure qui finit vers y 47,
+   loin des icones, alignement a gauche inchange des x 18
+   environ, rangee large d'environ 176 px donc fin vers
+   x 194, ilot dynamique fini vers y 37 donc degage.
+   Plafond citation, voir bridge.js : tant que la citation
+   d'ouverture n'est pas entierement passee au-dessus de la
+   rangee, la translation est plafonnee pour que la barre
+   reste 8 px sous le bas de la citation, jamais sur son
+   attribution, et le plafond se relache en douceur au
+   defilement, sans saut, transition coupee pendant le cap.
    Hauteur de rangee constante, aucun
    saut de geometrie du contenu, transition 0,25 s synchronisee
    avec le haut et le bas dynamiques. */
@@ -65,9 +73,10 @@ body.barres-masquees .barre-outils{
   -webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent 100%)}
 body.barres-masquees .flou-haut{opacity:1}
 body.vue-epoques .flou-haut{opacity:0}
+.barre-outils.cap-citation{transition:none}
 @media (max-width:759px){
   body.barres-masquees .barre-outils{
-    transform:translateY(calc(var(--zone-sure) - 7px - var(--bas-entete)))}
+    transform:translateY(calc(var(--zone-sure) - 15px - var(--bas-entete)))}
 }
 /* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
    elle monte juste sous la zone sure comme la barre Filtres. */
@@ -82,24 +91,26 @@ body.barres-masquees .chrono-entete{
 .chrono-scene{scroll-padding-top:74px}
 #vue-epoques.active{margin-top:var(--bas-entete);
   height:calc(100dvh - var(--bas-entete) - 90px)}
-/* Fiche livre : meme logique dynamique que Filtres, mais
-   c'est la feuille entiere qui est calee en haut, pas
-   seulement son en-tete collant. Sur les captures du 22 dec.
-   2026, feuille vers y 55 et rangee En cours et X vers
-   y 180, environ 110 px de vide au-dessus : le calcul
-   relatif a la feuille laissait la rangee loin sous son
-   haut. Maintenant, sur telephone, la hauteur maximale de
-   la feuille, ancree en bas, cale son haut juste sous
-   l'en-tete Obsidian quand il est visible et juste sous la
-   zone sure quand il disparait, transition de 0,25 s
-   synchronisee avec les autres elements, et
-   l'en-tete de fiche, collant a 0 dans la feuille, suit
-   sans vide. Geometrie captures, bas d'en-tete 120, zone
-   sure 54 : feuille et rangee a y 124 barres visibles, X
-   de 44 px a y 130, et feuille et rangee a y 58 masquees,
-   X a y 64, juste sous la zone sure. A l'ouverture, le
-   contenu commence tout de suite sous la rangee, aucun
-   grand espace vide au-dessus. Fond anthracite uni, celui
+/* Fiche livre a position fixe : Nicolas aime la position
+   actuelle et le mouvement de la feuille quand les barres
+   basculent faisait tout sauter. La feuille et sa rangee
+   Termine ou En cours et X ne bougent donc plus jamais
+   selon l'etat des barres : hauteur maximale calee en
+   permanence sur la zone sure, position de l'etat barres
+   masquees, juste sous la zone sure, aucune transition de
+   hauteur. Pendant que la fiche est ouverte, le plugin
+   retire en fondu l'en-tete Obsidian et sa barre du bas,
+   classe explorateur-panneau-ouvert dans styles.css, et
+   gele l'etat des barres : l'en-tete ne recouvre ni le X
+   ni la feuille, rien ne se bat, et a la fermeture tout
+   revient en fondu sans que la feuille ait bouge. Meme
+   fixite pour le panneau Modifier, dans la feuille, et
+   pour l'ajout de livre, cale sur la zone sure lui aussi.
+   Geometrie captures, zone sure 54 : feuille et rangee a
+   y 58 dans les deux etats, X de 44 px a y 64. A
+   l'ouverture, le contenu commence tout de suite sous la
+   rangee, aucun grand espace vide au-dessus. Fond
+   anthracite uni, celui
    de la feuille, prolonge au-dessus de l'en-tete par un
    petit bandeau opaque : le texte de la note ne passe pas
    derriere, rien ne passe sous l'heure, le X reste
@@ -118,21 +129,30 @@ body.barres-masquees .chrono-entete{
   bottom:100%;height:18px;
   background:var(--carte);pointer-events:none}
 @media (max-width:759px){
-  .feuille{max-height:calc(100dvh - var(--bas-entete) - 4px);
+  .feuille{max-height:calc(100dvh - var(--zone-sure) - 4px);
     padding-top:6px;
-    transition:transform .38s cubic-bezier(.2,.85,.25,1),
-      max-height .25s ease}
-  body.barres-masquees .feuille{
-    max-height:calc(100dvh - var(--zone-sure) - 4px)}
+    transition:transform .38s cubic-bezier(.2,.85,.25,1)}
   .entete-detail{top:0;padding:6px 0}
 }
-/* Époques : le rouleau ne montre rien au-dessus de la zone de
-   la frise. La scène est clippée sous l'en-tête Époques et
-   l'odomètre, hauteur de l'en-tête fixe, donc le livre
-   précédent qui flottait hors ligne du temps disparaît, dans
-   les deux états des barres. Rouleau, odomètre, points, années
-   et calcul de roue intacts, l'en-tête réel vit hors scène. */
-.chrono-scene{clip-path:inset(74px 0 0 0)}
+/* Époques : le rouleau ne montre rien au-dessus du début de
+   la frise. Le clip a 74 px, hauteur de l'en-tête, laissait
+   encore des restes du livre précédent, boutons de navigation
+   coupés vers y 180 sur la capture du 22 déc. 2026, parce que
+   la ligne du temps ne commence qu'à 112 px sous le haut de
+   la scène, top de .chrono-ligne-fixe dans le gabarit. La
+   scène est donc clippée à 112 px, exactement au début de la
+   frise, 126 px sur écran large ou la ligne commence a
+   126 px : ni couverture, ni titre, ni boutons, ni ombre
+   au-dessus, dans les deux états des barres et pendant tout
+   le défilement du rouleau, le clip étant fixe par rapport a
+   la scène. Géométrie captures, scène a y 120 : clip a y 232,
+   titre Époques et odomètre hors scène intacts au-dessus,
+   premier livre de la frise sous le clip. Rouleau, points,
+   années et calcul de roue intacts. */
+.chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}
+@media (min-width:700px){
+  .chrono-scene{clip-path:inset(126px 0 0 0)}
+}
 
 /* Navigation du bas adaptative, mobile seulement : quand les
    barres Obsidian sont visibles, notre navigation siège 78 px

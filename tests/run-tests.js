@@ -475,19 +475,18 @@ verifier("v0.2.5 : barre de progression retirée, segments récap gardés",
   !html.includes("majProgression") &&
   html.includes("retro-segments") &&
   html.includes("peindreSegmentsRetro"));
-verifier("v0.2.5 : en-tête de fiche dynamique, bandeau opaque",
-  html.includes("max-height .25s ease}") &&
+verifier("v0.2.5 : bandeau opaque de fiche, fixité v0.2.9",
+  !html.includes("max-height .25s ease}") &&
   html.includes(".entete-detail::before{") &&
   html.includes("background:var(--carte);pointer-events:none}") &&
-  html.includes("body.barres-masquees .feuille{\n" +
-    "    max-height:calc(100dvh - var(--zone-sure) - 4px)}") &&
+  !html.includes("body.barres-masquees .feuille{") &&
   html.includes(".feuille .poignee{display:none}") &&
   html.includes(".ajout-entete{position:sticky;top:-18px;z-index:2;") &&
-  geoCaptures.basEntete + 5 === 125 &&
-  geoCaptures.basEntete + 5 - geoCaptures.translation === 59);
-verifier("v0.2.5 : Époques clippé sous l'en-tête, rien hors frise",
-  html.includes(".chrono-scene{clip-path:inset(74px 0 0 0)}") &&
-  geoCaptures.basEntete + 74 === 194);
+  geoCaptures.zoneSure + 4 === 58 &&
+  geoCaptures.zoneSure + 10 === 64);
+verifier("v0.2.5 : Époques clippé, renforcé v0.2.9 au début de frise",
+  html.includes(".chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}") &&
+  geoCaptures.basEntete + 112 === 232);
 
 /* v0.2.7, captures du 22 déc. 2026 à 0 h 10 : les petits
    boutons compacts plaisent, ils deviennent permanents,
@@ -527,9 +526,9 @@ verifier("v0.2.7 : style compact permanent, aucun retour au gros format",
   !html.includes("body.barres-masquees .bouton-filtres{min-height:34px") &&
   !html.includes("padding-left:104px") &&
   html.includes("body.barres-masquees .barre-outils{\n" +
-    "    transform:translateY(calc(var(--zone-sure) - 7px - var(--bas-entete)))}") &&
+    "    transform:translateY(calc(var(--zone-sure) - 15px - var(--bas-entete)))}") &&
   geoCaptures.basEntete + 4 + 10 === 134 &&
-  geoCaptures.zoneSure + 6 === 60);
+  geoCaptures.zoneSure - 2 === 52);
 verifier("v0.2.7 : flou progressif de contenu, heure native intacte",
   html.includes(".flou-haut{position:fixed") &&
   html.includes("backdrop-filter:blur(14px)") &&
@@ -543,10 +542,9 @@ verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes(".bouton-rond.bouton-fermer{margin-left:auto;flex:0 0 auto;width:44px;height:44px}") &&
   html.includes(".entete-detail::before{content:\"\";position:absolute;left:-12px;right:-12px;") &&
   html.includes(".entete-detail{top:0;padding:6px 0}") &&
-  html.includes("max-height:calc(100dvh - var(--bas-entete) - 4px);") &&
+  html.includes("max-height:calc(100dvh - var(--zone-sure) - 4px);") &&
   20 - 8 === 12 && 402 - 12 - 22 === 368 &&
-  geoCaptures.basEntete + 4 === 124 &&
-  geoCaptures.basEntete + 4 - geoCaptures.translation === 58 &&
+  geoCaptures.zoneSure + 4 === 58 &&
   html.includes(".collection-couvertures{display:flex;gap:8px;height:108px;margin:12px 0 10px;overflow-x:auto;"));
 /* v0.2.8, captures du 22 déc. 2026 à 0 h 14 : le X et les
    boutons peuvent être montés plus haut. Fiche masquée,
@@ -562,24 +560,87 @@ verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
    vers x 194, loin des icônes dès x 290. Barres visibles,
    barre à y 124 et contrôles à y 134, inchangés. */
 verifier("v0.2.8 : fiche montée juste sous la zone sûre, sans vide",
-  html.includes("max-height:calc(100dvh - var(--bas-entete) - 4px);") &&
-  html.includes("body.barres-masquees .feuille{\n" +
-    "    max-height:calc(100dvh - var(--zone-sure) - 4px)}") &&
+  html.includes("max-height:calc(100dvh - var(--zone-sure) - 4px);") &&
+  !html.includes("body.barres-masquees .feuille{") &&
   html.includes(".entete-detail{top:0;padding:6px 0}") &&
   !html.includes(".entete-detail{top:calc(var(--bas-entete) - 48px);") &&
   !html.includes(".feuille{padding-top:calc(var(--zone-sure) + 18px);") &&
-  874 - (874 - geoCaptures.basEntete - 4) === 124 &&
   874 - (874 - geoCaptures.zoneSure - 4) === 58 &&
-  geoCaptures.basEntete + 10 === 130 &&
   geoCaptures.zoneSure + 10 === 64);
-verifier("v0.2.8 : rangée compacte montée dans le bas du flou",
-  html.includes("transform:translateY(calc(var(--zone-sure) - 7px - var(--bas-entete)))") &&
-  !html.includes("calc(var(--zone-sure) + 10px - var(--bas-entete))") &&
+verifier("v0.2.8 : rangée compacte montée, encore plus haut en v0.2.9",
+  html.includes("transform:translateY(calc(var(--zone-sure) - 15px - var(--bas-entete)))") &&
+  !html.includes("calc(var(--zone-sure) - 7px - var(--bas-entete))") &&
   geoCaptures.basEntete + 4 === 124 &&
   geoCaptures.basEntete + 4 + 10 === 134 &&
-  geoCaptures.zoneSure - 3 === 51 &&
-  geoCaptures.zoneSure + 6 === 60 &&
-  geoCaptures.zoneSure + 6 + 34 === 94);
+  geoCaptures.zoneSure - 11 === 43 &&
+  geoCaptures.zoneSure - 2 === 52 &&
+  geoCaptures.zoneSure - 2 + 34 === 86);
+/* v0.2.9, captures du 22 déc. 2026 à 0 h 35. Fiche : la
+   position actuelle plaît, mais le basculement des barres
+   faisait tout sauter. Feuille fixe à y 58 et X à y 64 dans
+   les deux états, en-tête Obsidian retiré en fondu pendant
+   le panneau, état des barres gelé, ajout pareil. Boutons :
+   montés encore un peu dans la bande libre du haut, barre à
+   y 43, contrôles à y 52, marge de 5 px sous l'heure qui
+   finit vers y 47, rangée fin vers x 194, icônes dès x 290.
+   Citation longue : la rangée montait sur l'attribution,
+   plafond à 8 px sous le bas de la citation, relâché sans
+   saut quand elle est passée. Époques : restes de boutons
+   coupés vers y 180 sous l'odomètre, clip renforcé de 74 à
+   112 px, début de la frise, clip à y 232 scène à y 120. */
+verifier("v0.2.9 : fiche fixe dans les deux états des barres",
+  html.includes(".feuille{max-height:calc(100dvh - var(--zone-sure) - 4px);") &&
+  !html.includes("body.barres-masquees .feuille{") &&
+  !html.includes("max-height .25s ease") &&
+  html.includes("transition:transform .38s cubic-bezier(.2,.85,.25,1)}") &&
+  mainJs.includes("explorateur-panneau-ouvert") &&
+  mainJs.includes("majPanneauOuvert") &&
+  mainJs.includes("if (this.panneauOuvert()) return;") &&
+  html.includes('type: "explorateur:ajout-ouvert"') &&
+  stylesCss.includes("body.explorateur-panneau-ouvert") &&
+  stylesCss.includes(
+    "body.explorateur-panneau-ouvert .mobile-navbar") &&
+  874 - (874 - geoCaptures.zoneSure - 4) === 58 &&
+  geoCaptures.zoneSure + 10 === 64);
+verifier("v0.2.9 : boutons plus hauts, marge sous l'heure",
+  html.includes(
+    "transform:translateY(calc(var(--zone-sure) - 15px - var(--bas-entete)))") &&
+  geoCaptures.basEntete + 4 + (54 - 15 - 120) === 43 &&
+  geoCaptures.zoneSure - 2 === 52 &&
+  52 - 47 === 5 && 18 + 176 === 194 && 194 < 290);
+const capTexte = html.match(
+  /function calculerCapCitation\(desiree, basCitation, hautNaturel\)\{[^}]+\}/);
+const calculerCapCitation = capTexte
+  ? eval("(" + capTexte[0].replace("function calculerCapCitation",
+      "function") + ")") : null;
+verifier("v0.2.9 : plafond citation longue, relâche sans saut",
+  Boolean(calculerCapCitation) &&
+  html.includes("cap-citation") &&
+  html.includes(".barre-outils.cap-citation{transition:none}") &&
+  html.includes("planifierCapCitation") &&
+  /* Citation longue, attribution vers y 340, barre naturelle
+     à 348 : plafond à 0, barre 8 px sous la citation. */
+  calculerCapCitation(-81, 340, 348) === 0 &&
+  348 + calculerCapCitation(-81, 340, 348) === 340 + 8 &&
+  /* Collée à 124, citation remontée à 80 : plafond suit. */
+  calculerCapCitation(-81, 80, 124) === -36 &&
+  124 + calculerCapCitation(-81, 80, 124) === 80 + 8 &&
+  /* Citation à 35 : position haute 43 atteinte, relâche. */
+  calculerCapCitation(-81, 35, 124) === -81 &&
+  /* Citation passée : translation complète, comportement normal. */
+  calculerCapCitation(-81, 0, 124) === -81 &&
+  calculerCapCitation(-81, -200, 124) === -81 &&
+  /* Barres visibles : aucune translation. */
+  calculerCapCitation(0, 340, 348) === 0);
+verifier("v0.2.9 : Époques clippé au début de la frise, sans reste",
+  html.includes(
+    ".chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}") &&
+  html.includes(".chrono-scene{clip-path:inset(126px 0 0 0)}") &&
+  !html.includes("clip-path:inset(74px 0 0 0)") &&
+  html.includes(".chrono-ligne-fixe{position:absolute;z-index:4;" +
+    "left:var(--chrono-rail-x);\n  top:112px;") &&
+  geoCaptures.basEntete + 112 === 232 &&
+  232 > 180);
 verifier("haut transparent : aucun panneau gris, contrôles en verre",
   html.includes("background:transparent}") &&
   !html.includes(".barre-outils{position:sticky;top:10px;z-index:40;" +

@@ -20,6 +20,7 @@ const GABARIT = __GABARIT_JSON__;
 const VIEW_TYPE = "explorateur-lectures-vue";
 const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true };
 const CLASSE_BARRES_MASQUEES = "explorateur-barres-masquees";
+const CLASSE_PANNEAU_OUVERT = "explorateur-panneau-ouvert";
 const SECTIONS_EDITABLES = ["Impressions", "Good quotes", "Final note"];
 
 /* ---------- Normalisation, miroir du générateur Python ---------- */
@@ -1361,6 +1362,7 @@ class ExplorateurView extends ItemView {
     this.plugin = plugin;
     this.iframe = null;
     this.detailOuvert = null;
+    this.panneauOuvert = false;
     this.geometrieHaut = calculerGeometrieHaut(null);
     this.dernierHtml = null;
     this.suspendreRafraichissement = false;
@@ -1391,6 +1393,8 @@ class ExplorateurView extends ItemView {
   }
 
   async onClose() {
+    this.panneauOuvert = false;
+    this.plugin.majPanneauOuvert();
     if (this.iframe) {
       this.iframe.classList.remove("explorateur-retro-plein");
     }
@@ -1474,6 +1478,11 @@ class ExplorateurView extends ItemView {
       this.plugin.etatBarres.accumule = 0;
     } else if (data.type === "explorateur:detail") {
       this.detailOuvert = data.fichier || null;
+      /* Fiche a position fixe, juste sous la zone sure : le
+         plugin retire l'en-tete Obsidian pendant qu'elle est
+         ouverte, voir majPanneauOuvert. */
+      this.panneauOuvert = Boolean(data.fichier);
+      this.plugin.majPanneauOuvert();
     } else if (data.type === "explorateur:ouvrir-note") {
       const fichier = this.plugin.trouverFichier(data.fichier);
       if (fichier) {
@@ -1516,7 +1525,12 @@ class ExplorateurView extends ItemView {
           message: String(err && err.message ? err.message : err),
         });
       }
+    } else if (data.type === "explorateur:ajout-ouvert") {
+      this.panneauOuvert = true;
+      this.plugin.majPanneauOuvert();
     } else if (data.type === "explorateur:ajout-ferme") {
+      this.panneauOuvert = false;
+      this.plugin.majPanneauOuvert();
       if (this.suspendreRafraichissement) {
         this.suspendreRafraichissement = false;
         this.maj(true);
@@ -1620,9 +1634,39 @@ class ExplorateurPlugin extends Plugin {
   surDefilement(haut, delta) {
     if (!this.settings || !this.settings.pleinEcran) return;
     if (!this.vueActiveEstExplorateur()) return;
+    /* Panneau ouvert, fiche ou ajout : etat des barres gele,
+       le defilement dans la fiche ne fait rien basculer sous
+       elle, donc rien ne saute a la fermeture. */
+    if (this.panneauOuvert()) return;
     const change = majEtatBarres(
       this.etatBarres, Number(haut) || 0, Number(delta) || 0);
     if (change) this.majBarres();
+  }
+
+  panneauOuvert() {
+    for (const feuille of
+        this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (feuille.view && feuille.view.panneauOuvert) return true;
+    }
+    return false;
+  }
+
+  /*
+   * Fiche et ajout a position fixe, juste sous la zone sure,
+   * dans les deux etats des barres. Choix : l'en-tete Obsidian
+   * et sa barre du bas se retirent en fondu pendant qu'un
+   * panneau est ouvert, classe sur body dans styles.css,
+   * plutot que de passer l'iframe au-dessus d'eux. La
+   * geometrie de l'iframe ne change jamais, donc aucun saut a
+   * l'ouverture ni a la fermeture, l'en-tete ne recouvre ni le
+   * X ni la feuille, et ses boutons ne se battent pas avec
+   * elle. A la fermeture, tout revient en fondu, et l'etat des
+   * barres, gele pendant le panneau, est celui d'avant.
+   */
+  majPanneauOuvert() {
+    const actif = Boolean(this.vueActiveEstExplorateur() &&
+      this.panneauOuvert());
+    document.body.classList.toggle(CLASSE_PANNEAU_OUVERT, actif);
   }
 
   reinitialiserBarres() {
@@ -1630,6 +1674,7 @@ class ExplorateurPlugin extends Plugin {
   }
 
   majBarres() {
+    this.majPanneauOuvert();
     const chezNous = this.vueActiveEstExplorateur();
     if (!chezNous) this.reinitialiserBarres();
     const actif = Boolean(this.settings && this.settings.pleinEcran &&
@@ -1666,6 +1711,7 @@ class ExplorateurPlugin extends Plugin {
     this.majBarres();
     this.restaurerNavigationNative();
     document.body.classList.remove(CLASSE_BARRES_MASQUEES);
+    document.body.classList.remove(CLASSE_PANNEAU_OUVERT);
     this.barresMasquees = false;
   }
 

@@ -215,16 +215,23 @@ le fondu. La barre de statut du téléphone, heure et batterie
 comprises, reste toujours visible, sur le fond anthracite de
 l'interface, et le contenu commence juste sous elle, sans
 grande bande vide. Même logique en haut : la barre Filtres,
-transparente, l'en-tête Époques et l'en-tête de la fiche d'un
-livre siègent juste sous l'en-tête
+transparente, et l'en-tête Époques siègent juste sous l'en-tête
 Obsidian, montent tranquillement juste sous la barre de statut
 quand il disparaît, et redescendent quand il réapparaît, le
-contenu défilant dessous sans panneau gris. Les boutons du haut
+contenu défilant dessous sans panneau gris. La fiche d'un
+livre, elle, est à position fixe juste sous la barre de
+statut, dans les deux états : pendant qu'elle est ouverte,
+l'en-tête et la barre du bas d'Obsidian se retirent en fondu
+et l'état des barres est gelé, donc rien ne saute à
+l'ouverture, au défilement ni à la fermeture. Même fixité
+pour le panneau d'ajout de livre. Les boutons du haut
 sont petits et subtils en tout temps, alignés à gauche dans
 l'ordre filtre, livres et réinitialisation, compteur en icône
 livre plus nombre. Quand les barres sont masquées, la rangée
-remonte dans le bas d'une petite bande de flou de contenu
-progressif vers le bord supérieur, sans changer de taille.
+remonte dans une petite bande de flou de contenu
+progressif vers le bord supérieur, sans changer de taille,
+et un plafond l'empêche de monter sur la citation
+d'ouverture tant que celle-ci n'est pas entièrement passée.
 L'heure et la batterie restent celles du téléphone, natives,
 jamais masquées par le plugin. Les positions sont
 mesurées dans l'interface d'Obsidian à l'ouverture et aux
