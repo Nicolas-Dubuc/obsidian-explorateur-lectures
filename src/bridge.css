@@ -2,16 +2,41 @@
    la fiche livre. Réutilise les variables du gabarit (anthracite,
    bordeaux, turquoise). Aucun encadré autour des actions. */
 
-/* Haut de l'écran, padding minimal et constant : la vue
-   Obsidian est déjà sous la barre de statut iOS, qui reste
-   visible sur le fond anthracite, donc aucun inset de zone sûre
-   à rajouter ici, sinon grande bande vide entre le statut et le
-   contenu. Le contenu commence à 8 px du haut de la vue, la
-   barre Filtres collante se colle à 4 px, sans flotter loin
-   sous le haut ni laisser passer le contenu derrière elle.
-   Aucune variation au basculement des barres, aucun flash. */
-.app{padding-top:8px}
-.barre-outils{top:4px}
+/* Haut adaptatif, meme logique que le bas. L'iframe du plugin
+   monte par-dessus la zone de l'en-tete Obsidian, qui reste
+   au-dessus d'elle dans l'empilement : en-tete visible, elle
+   couvre la bande du haut, et un masque anthracite dans
+   l'iframe empeche le contenu defilant de passer derriere ses
+   boutons. Quand l'en-tete disparait en fondu, le masque fond
+   avec elle et la barre Filtres, transparente, monte
+   tranquillement dans la bande liberee, translation seulement,
+   meme duree que le fondu des barres et la descente de la
+   navigation du bas. Quand l'en-tete reapparait, tout
+   redescend de la meme facon. Aucune geometrie du contenu ne
+   change, aucun flash, heure et batterie toujours visibles
+   au-dessus de la bande. La hauteur d'en-tete est mesuree par
+   le plugin et recue par message, 52 px par defaut. */
+:root{--hauteur-entete:52px}
+.app{padding-top:calc(var(--hauteur-entete) + 8px)}
+body.vue-epoques .app{padding-top:0}
+.masque-haut{position:fixed;top:0;left:0;right:0;z-index:39;
+  height:var(--hauteur-entete);background:var(--fond);
+  pointer-events:none;transition:opacity .25s ease}
+body.barres-masquees .masque-haut{opacity:0}
+.barre-outils{top:calc(var(--hauteur-entete) + 4px);
+  transition:transform .25s ease}
+body.barres-masquees .barre-outils{
+  transform:translateY(calc(-1 * var(--hauteur-entete)))}
+/* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
+   elle monte dans la bande liberee comme la barre Filtres. */
+.chrono-entete{position:fixed;left:0;right:0;z-index:40;
+  top:var(--hauteur-entete);height:74px;padding-top:14px;
+  transition:transform .25s ease}
+body.barres-masquees .chrono-entete{
+  transform:translateY(calc(-1 * var(--hauteur-entete)))}
+.chrono-scene{scroll-padding-top:74px}
+#vue-epoques.active{
+  height:calc(100dvh - var(--hauteur-entete) - 90px)}
 #progression{top:0}
 .feuille{padding-top:6px}
 

@@ -426,10 +426,49 @@ verifier("stabilité : géométrie constante, aucun décalage ni transition de m
   !stylesCss.includes("display: none") &&
   stylesCss.includes("opacity: 0 !important") &&
   stylesCss.includes("visibility: hidden !important"));
-verifier("haut minimal : padding 8 px, Filtres collante à 4 px, sans inset doublé",
-  html.includes(".app{padding-top:8px}") &&
-  html.includes(".barre-outils{top:4px}") &&
+verifier("haut adaptatif : Filtres monte dans la bande d'en-tête, masque fondu",
+  html.includes("--hauteur-entete:52px") &&
+  html.includes(".app{padding-top:calc(var(--hauteur-entete) + 8px)}") &&
+  html.includes(".barre-outils{top:calc(var(--hauteur-entete) + 4px);") &&
+  html.includes("body.barres-masquees .barre-outils{") &&
+  html.includes("transform:translateY(calc(-1 * var(--hauteur-entete)))") &&
+  html.includes(".masque-haut{position:fixed") &&
+  html.includes("body.barres-masquees .masque-haut{opacity:0}") &&
+  html.includes("hauteurEntete") &&
+  mainJs.includes("appliquerHauteurEntete") &&
+  mainJs.includes("--hauteur-entete-obsidian") &&
+  stylesCss.includes("top: calc(-1 * var(--hauteur-entete-obsidian, 52px))") &&
+  stylesCss.includes(".view-header") &&
   !html.includes("padding-top:calc(18px + env(safe-area-inset-top"));
+verifier("haut transparent : aucun panneau gris, contrôles en verre",
+  html.includes("background:transparent}") &&
+  !html.includes(".barre-outils{position:sticky;top:10px;z-index:40;" +
+    "margin:0 0 16px;padding:8px;\n  border:1px solid var(--bord)") &&
+  html.includes(".compte-visibles{color:var(--doux)") &&
+  html.includes("background:var(--verre);\n  backdrop-filter:blur(26px)") &&
+  html.includes(".chrono-entete{position:fixed") &&
+  html.includes("body.barres-masquees .chrono-entete{"));
+verifier("récap plein espace : plein écran plugin, segments sous le statut",
+  stylesCss.includes(".explorateur-retro-plein") &&
+  stylesCss.includes("position: fixed;\n  inset: 0;") &&
+  mainJs.includes("explorateur:retrospective") &&
+  html.includes("MutationObserver") &&
+  html.includes(".retro-scene{position:relative;height:100%;") &&
+  html.includes("top:calc(10px + var(--zone-sure-haut))") &&
+  html.includes("bottom:calc(12px + var(--zone-sure-bas))") &&
+  html.includes(".retro-grand{font-size:clamp(80px,24vw,190px);") &&
+  !html.includes(".retro-scene{padding-top:calc(10px"));
+const readme = fs.readFileSync(path.join(RACINE, "README.md"), "utf-8");
+const imagesReadme = ["en-cours", "retrospective", "fiche-livre",
+  "epoques", "themes", "ajout-isbn"];
+verifier("readme : images de démonstration présentes et légendées",
+  imagesReadme.every((nom) =>
+    readme.includes("docs/" + nom + ".png") &&
+    fs.existsSync(path.join(RACINE, "docs", nom + ".png")) &&
+    fs.statSync(path.join(RACINE, "docs", nom + ".png")).size > 10000) &&
+  readme.includes("entièrement fictifs") &&
+  readme.includes("BRAT") &&
+  !readme.includes("—"));
 verifier("navigation adaptative : relevée de 78 px barres visibles, descendue masquées",
   html.includes(".navigation{transform:translateY(-78px);") &&
   html.includes("transition:transform .25s ease") &&

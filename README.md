@@ -11,6 +11,29 @@ et à chaque modification. Aucune donnée personnelle n'est embarquée
 dans le code : notes et couvertures restent dans le
 vault de chaque utilisateur.
 
+## Aperçu
+
+Captures de démonstration, livres, auteurs, citations, réservations
+et statistiques entièrement fictifs, rendues depuis la vraie
+interface en format téléphone.
+
+| En cours et réservations | Rétrospective de l'année | Fiche d'un livre |
+| --- | --- | --- |
+| ![Onglet En cours, lectures commencées et réservations fictives](docs/en-cours.png) | ![Rétrospective, mur de couvertures fictives plein écran](docs/retrospective.png) | ![Fiche d'un livre fictif, thèmes et sections de la note](docs/fiche-livre.png) |
+
+| Époques | Thèmes | Ajout par ISBN |
+| --- | --- | --- |
+| ![Chronologie des époques de première parution, livres fictifs](docs/epoques.png) | ![Constellation des thèmes, données fictives](docs/themes.png) | ![Ajout de livre par ISBN ou titre](docs/ajout-isbn.png) |
+
+Six vues : Aperçu avec statistiques et rétrospective de l'année
+en plein écran, Livres avec recherche et filtres, Thèmes en
+constellation, Collections tome par tome, Époques en rouleau
+chronologique, et En cours, la vue d'ouverture, avec lectures
+commencées, réservations suivies et livres à venir. La fiche de
+chaque livre s'ouvre dans l'explorateur, avec édition des
+métadonnées et des sections quand l'écriture est activée, et
+l'ajout de livre par ISBN ou titre crée la note au même format.
+
 ## Format de notes attendu
 
 Une note Markdown par livre, dans un même dossier du vault, avec un
@@ -191,7 +214,14 @@ basse quand elle disparaît, en douceur et en synchronie avec
 le fondu. La barre de statut du téléphone, heure et batterie
 comprises, reste toujours visible, sur le fond anthracite de
 l'interface, et le contenu commence juste sous elle, sans
-grande bande vide. L'interface normale revient aussi dès
+grande bande vide. Même logique en haut : la barre Filtres,
+transparente, et l'en-tête Époques montent tranquillement dans
+la bande libérée par l'en-tête Obsidian quand il disparaît, et
+redescendent quand il réapparaît, le contenu défilant dessous
+sans panneau gris. La rétrospective de l'année passe en plein
+écran bord à bord, segments juste sous la barre de statut et
+mur de couvertures qui remplit tout le fond. L'interface
+normale revient aussi dès
 qu'on change de vue. Le réglage « Plein écran », activé par
 défaut, permet de couper ce comportement.
 
@@ -246,7 +276,9 @@ python3 tests/audit.py --notes-dir /chemin/vers/les/notes
 
 ## Limites connues du prototype
 
-- Pas encore testé dans Obsidian iOS réel.
+- Les décalages du haut et du bas, et le plein écran de la
+  rétrospective, se valident sur l'appareil de chaque
+  utilisateur, les barres d'Obsidian variant selon les versions.
 - Après une écriture ou une modification externe, l'interface se
   recharge en rouvrant la fiche du livre, mais les filtres et la
   position de défilement repartent à zéro.

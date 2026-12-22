@@ -1331,6 +1331,7 @@ class ExplorateurView extends ItemView {
     this.plugin = plugin;
     this.iframe = null;
     this.detailOuvert = null;
+    this.hauteurEntete = 52;
     this.dernierHtml = null;
     this.suspendreRafraichissement = false;
   }
@@ -1350,11 +1351,15 @@ class ExplorateurView extends ItemView {
     this.registerDomEvent(window, "message", (e) => this.surMessage(e));
     const feuille = conteneur.closest(".workspace-leaf");
     if (feuille) feuille.classList.add("explorateur-feuille");
+    this.appliquerHauteurEntete();
     await this.maj(true);
     this.plugin.majBarres();
   }
 
   async onClose() {
+    if (this.iframe) {
+      this.iframe.classList.remove("explorateur-retro-plein");
+    }
     const feuille = this.contentEl.closest(".workspace-leaf");
     if (feuille) feuille.classList.remove("explorateur-feuille");
     this.plugin.reinitialiserBarres();
@@ -1373,6 +1378,28 @@ class ExplorateurView extends ItemView {
     this.plugin.majBarres();
   }
 
+  /* Hauteur reelle de l'en-tete Obsidian de la feuille, mesuree
+     dans le DOM : l'iframe monte par-dessus sa zone (styles.css)
+     et les elements collants du haut s'y deplacent quand
+     l'en-tete disparait, comme la navigation du bas. */
+  appliquerHauteurEntete() {
+    const feuille = this.contentEl.closest(".workspace-leaf");
+    const entete = feuille && feuille.querySelector(".view-header");
+    const hauteur = entete ? entete.offsetHeight : 0;
+    this.hauteurEntete = hauteur > 0
+      ? Math.max(0, Math.min(90, hauteur)) : 52;
+    if (feuille) {
+      feuille.style.setProperty("--hauteur-entete-obsidian",
+        this.hauteurEntete + "px");
+    }
+    return this.hauteurEntete;
+  }
+
+  envoyerBarres(masquees) {
+    this.repondre({ type: "explorateur:barres", masquees,
+      hauteurEntete: this.hauteurEntete });
+  }
+
   repondre(message) {
     if (this.iframe && this.iframe.contentWindow) {
       this.iframe.contentWindow.postMessage(message, "*");
@@ -1383,8 +1410,16 @@ class ExplorateurView extends ItemView {
     if (!this.iframe || e.source !== this.iframe.contentWindow) return;
     const data = e.data || {};
     if (data.type === "explorateur:pret") {
-      this.repondre({ type: "explorateur:barres",
-        masquees: this.plugin.barresMasquees });
+      this.appliquerHauteurEntete();
+      this.envoyerBarres(this.plugin.barresMasquees);
+    } else if (data.type === "explorateur:retrospective") {
+      /* Recap ouvert : l'iframe passe en plein ecran par-dessus
+         l'en-tete et la barre du bas, le recap remplit tout
+         l'espace sans bande grise. Ferme, geometrie normale. */
+      if (this.iframe) {
+        this.iframe.classList.toggle("explorateur-retro-plein",
+          Boolean(data.ouverte));
+      }
     } else if (data.type === "explorateur:defilement") {
       this.plugin.surDefilement(data.haut, data.delta);
     } else if (data.type === "explorateur:defilement-reset") {
@@ -1491,8 +1526,16 @@ class ExplorateurPlugin extends Plugin {
     this.registerEvent(this.app.metadataCache.on("changed", planifier));
     this.registerEvent(this.app.workspace.on("active-leaf-change",
       () => this.majBarres()));
-    this.registerEvent(this.app.workspace.on("layout-change",
-      () => this.majBarres()));
+    this.registerEvent(this.app.workspace.on("layout-change", () => {
+      for (const feuille of
+          this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+        if (feuille.view && feuille.view.appliquerHauteurEntete) {
+          feuille.view.appliquerHauteurEntete();
+          feuille.view.envoyerBarres(this.barresMasquees);
+        }
+      }
+      this.majBarres();
+    }));
     this.restaurerNavigationNative();
     this.app.workspace.onLayoutReady(() => this.majBarres());
   }
@@ -1550,9 +1593,8 @@ class ExplorateurPlugin extends Plugin {
        présence des barres Obsidian, translation douce dans
        l'iframe, synchronisée avec ce fondu. */
     for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-      if (feuille.view && feuille.view.repondre) {
-        feuille.view.repondre(
-          { type: "explorateur:barres", masquees: actif });
+      if (feuille.view && feuille.view.envoyerBarres) {
+        feuille.view.envoyerBarres(actif);
       }
     }
   }

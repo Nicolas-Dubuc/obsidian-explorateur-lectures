@@ -103,11 +103,22 @@ def main(argv=None):
     }
 
     fichiers = []
+    noms_fichiers = []
     for racine, dossiers, noms in os.walk(args.plugin_dir):
         dossiers[:] = [d for d in dossiers if d != ".git"]
         for nom in noms:
+            noms_fichiers.append(
+                os.path.relpath(os.path.join(racine, nom),
+                                args.plugin_dir))
+            # Les images de demonstration sont auditees par leur
+            # nom et visuellement, pas comme du texte binaire, qui
+            # declenche de faux motifs.
+            if os.path.splitext(nom)[1].lower() in (
+                    ".png", ".jpg", ".jpeg", ".gif", ".webp"):
+                continue
             fichiers.append(os.path.join(racine, nom))
     fichiers.sort()
+    noms_fichiers.sort()
 
     total_occurrences = 0
     for nom_categorie, chaines in categories.items():
@@ -137,7 +148,17 @@ def main(argv=None):
         print("motif %s : %d fichier(s)" % (nom_motif, occurrences))
         total_occurrences += occurrences
 
-    print("Fichiers audités : %d" % len(fichiers))
+    # Noms de fichiers, images comprises : aucun titre, auteur ou
+    # identifiant personnel ne doit s'y retrouver.
+    for nom_categorie, chaines in categories.items():
+        for nom_fichier in noms_fichiers:
+            for chaine in chaines:
+                if present(nom_fichier, chaine):
+                    total_occurrences += 1
+                    print("OCCURRENCE nom de fichier %s dans %s"
+                          % (nom_categorie, nom_fichier))
+    print("Fichiers audités : %d texte, %d noms"
+          % (len(fichiers), len(noms_fichiers)))
     print("Résultat : %s" % ("zéro occurrence" if total_occurrences == 0
                              else str(total_occurrences) + " occurrence(s)"))
     return 0 if total_occurrences == 0 else 1

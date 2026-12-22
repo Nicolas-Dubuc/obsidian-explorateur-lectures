@@ -780,6 +780,22 @@
      gabarit en tête de « Ensuite dans tes notes », visible seulement
      quand le pont est là. Délégation, car la liste est re-rendue. */
   document.body.classList.add("pont-actif");
+  /* Masque de la bande d'en-tete, voir bridge.css. */
+  var masqueHaut = document.createElement("div");
+  masqueHaut.className = "masque-haut";
+  masqueHaut.setAttribute("aria-hidden", "true");
+  document.body.appendChild(masqueHaut);
+  /* Recap ouvert ou ferme : le plugin etend alors l'iframe en
+     plein ecran pour que le recap remplisse tout l'espace,
+     sans bande grise en haut ni en bas. */
+  var retro = document.getElementById("retrospective");
+  if(retro && window.MutationObserver){
+    new MutationObserver(function(){
+      var ouverte = retro.classList.contains("ouvert");
+      document.body.classList.toggle("retro-ouverte", ouverte);
+      envoyer({type: "explorateur:retrospective", ouverte: ouverte});
+    }).observe(retro, {attributes: true, attributeFilter: ["class"]});
+  }
   document.addEventListener("click", function(e){
     if(e.target.closest && e.target.closest("#ajout-ouvrir")) ouvrirAjout();
   });
@@ -790,6 +806,12 @@
     if(e.data.type === "explorateur:barres"){
       document.body.classList.toggle(
         "barres-masquees", Boolean(e.data.masquees));
+      var hauteur = Number(e.data.hauteurEntete);
+      if(isFinite(hauteur)){
+        hauteur = Math.max(0, Math.min(90, hauteur));
+        document.documentElement.style.setProperty(
+          "--hauteur-entete", hauteur + "px");
+      }
       return;
     }
     if(e.data.type === "explorateur:recherche-etat" ||
