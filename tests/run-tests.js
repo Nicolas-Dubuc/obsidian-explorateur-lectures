@@ -476,7 +476,7 @@ verifier("v0.2.5 : barre de progression retirée, segments récap gardés",
   html.includes("retro-segments") &&
   html.includes("peindreSegmentsRetro"));
 verifier("v0.2.5 : en-tête de fiche dynamique, bandeau opaque",
-  html.includes(".entete-detail{transition:transform .25s ease}") &&
+  html.includes("transition:transform .25s ease}") &&
   html.includes(".entete-detail::before{") &&
   html.includes("background:var(--carte);pointer-events:none}") &&
   html.includes("body.barres-masquees .entete-detail{\n" +
@@ -489,49 +489,70 @@ verifier("v0.2.5 : Époques clippé sous l'en-tête, rien hors frise",
   html.includes(".chrono-scene{clip-path:inset(74px 0 0 0)}") &&
   geoCaptures.basEntete + 74 === 194);
 
-/* v0.2.6, captures du 22 déc. 2026 à minuit : boutons de
-   l'en-tête coupés par le masque, haut compact demandé, fiche
-   défilable de gauche à droite. Géométrie : bas d'en-tête 120,
-   boutons ronds jusqu'à environ 124, masque à 128. Compact :
-   barre à y 23, contrôles de 34 px centrés dans la rangée de
-   44, donc y 36 à 70, sous l'îlot dynamique qui finit vers
-   34, à droite de l'heure, compteur fini avant les icônes.
-   Fiche : bandeau de 20 px de chaque côté, exactement la
-   marge, en-tête sans marge négative, débordement nul. */
-verifier("v0.2.6 : masque baissé de 8 px sous le bas de l'en-tête",
+/* v0.2.7, captures du 22 déc. 2026 à 0 h 10 : les petits
+   boutons compacts plaisent, ils deviennent permanents,
+   alignés à gauche, ordre filtre, livres, reset, compteur en
+   icône livre plus nombre, remontés juste sous la bande
+   floutée. Géométrie : bas d'en-tête 120, zone sûre 54, flou
+   jusqu'à 76, masque à 128. Barres visibles, barre à y 124,
+   contrôles de 34 px à y 134, x à partir de 22, jamais sous
+   l'heure ni sous les boutons de l'en-tête. Masquées,
+   translation 54 plus 10 moins 120, barre à y 68, contrôles
+   à y 78, juste sous la bande de flou. Fiche : coins Obsidian
+   centres x 34 et 368, Terminé à x 12, X rond de 44 px fini
+   à x 390, centre 368, en-tête à y 124 visible et 58 masqué,
+   bandeau de 12 px jusqu'aux bords, débordement nul. */
+verifier("v0.2.7 : masque baissé de 8 px sous le bas de l'en-tête",
   html.includes("height:calc(var(--bas-entete) + 8px)") &&
   geoCaptures.basEntete + 8 === 128);
-verifier("v0.2.6 : haut compact, boutons rapetissés dans la bande de statut",
+verifier("v0.2.7 : ordre filtre, livres, reset, alignés à gauche",
+  html.indexOf('id="bascule-filtres"') <
+    html.indexOf('id="compte-visibles"') &&
+  html.indexOf('id="compte-visibles"') <
+    html.indexOf('id="reinitialiser"') &&
+  html.includes("justify-content:flex-start") &&
+  !html.includes("justify-content:space-between;gap:10px"));
+verifier("v0.2.7 : compteur icône livre plus nombre, sans le mot",
+  html.includes('id="compte-nombre"') &&
+  html.includes("M12 6c-1.8-1.5-4-2-8-2v14") &&
+  html.includes('document.getElementById("compte-nombre").textContent') &&
+  !html.includes('class="compte-suffixe"') &&
+  !html.includes('class="texte-filtres"') &&
+  !html.includes(">Filtres</span>"));
+verifier("v0.2.7 : style compact permanent, aucun retour au gros format",
+  html.includes(".bouton-filtres{position:relative;min-height:34px") &&
+  html.includes(".bouton-reinitialiser{flex:0 0 auto;width:34px;height:34px") &&
+  html.includes(".barre-permanente{display:flex;align-items:center;" +
+    "justify-content:flex-start;gap:10px;height:38px}") &&
+  !html.includes("body.barres-masquees .bouton-filtres{min-height:34px") &&
+  !html.includes("padding-left:104px") &&
   html.includes("body.barres-masquees .barre-outils{\n" +
-    "    transform:translateY(calc(19px - var(--bas-entete)))}") &&
-  html.includes("padding-left:104px;padding-right:64px") &&
-  html.includes("body.barres-masquees .bouton-filtres{min-height:34px") &&
-  html.includes("body.barres-masquees .bouton-reinitialiser{width:34px;height:34px}") &&
-  html.includes(".barre-permanente{height:44px") &&
-  geoCaptures.basEntete + 4 + (19 - geoCaptures.basEntete) === 23);
-verifier("v0.2.6 : compteur compact chiffre plus livres, exact",
-  html.includes('class="compte-suffixe"') &&
-  html.includes("body.barres-masquees .compte-suffixe{max-width:0;opacity:0}") &&
-  html.includes('"<b>" + liste.length + "</b> "'));
-verifier("v0.2.6 : flou progressif de contenu, heure native intacte",
+    "    transform:translateY(calc(var(--zone-sure) + 10px - var(--bas-entete)))}") &&
+  geoCaptures.basEntete + 4 + 10 === 134 &&
+  geoCaptures.zoneSure + 22 + 2 === 78);
+verifier("v0.2.7 : flou progressif de contenu, heure native intacte",
   html.includes(".flou-haut{position:fixed") &&
   html.includes("backdrop-filter:blur(14px)") &&
   html.includes("body.barres-masquees .flou-haut{opacity:1}") &&
   html.includes("body.vue-epoques .flou-haut{opacity:0}") &&
   html.includes('flouHaut.className = "flou-haut"') &&
   !mainJs.includes("hideNavigation"));
-verifier("v0.2.6 : fiche sans défilement horizontal, X au bord du contenu",
+verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes("overflow-y:auto;overflow-x:hidden;max-width:100%") &&
-  html.includes("gap:10px;margin:0 0 8px;padding:10px 0") &&
+  html.includes("gap:10px;margin:0 -8px 8px;padding:10px 0") &&
   html.includes(".bouton-rond.bouton-fermer{margin-left:auto;flex:0 0 auto;width:44px;height:44px}") &&
-  html.includes(".entete-detail::before{content:\"\";position:absolute;left:-20px;right:-20px;") &&
-  !html.includes("margin:0 -6px 8px") &&
+  html.includes(".entete-detail::before{content:\"\";position:absolute;left:-12px;right:-12px;") &&
+  html.includes(".entete-detail{top:calc(var(--bas-entete) - 48px);") &&
+  html.includes(".feuille{padding-top:calc(var(--zone-sure) + 18px);") &&
+  20 - 8 === 12 && 402 - 12 - 22 === 368 &&
+  geoCaptures.basEntete + 4 === 124 &&
+  geoCaptures.basEntete + 4 - geoCaptures.translation === 58 &&
   html.includes(".collection-couvertures{display:flex;gap:8px;height:108px;margin:12px 0 10px;overflow-x:auto;"));
 verifier("haut transparent : aucun panneau gris, contrôles en verre",
   html.includes("background:transparent}") &&
   !html.includes(".barre-outils{position:sticky;top:10px;z-index:40;" +
     "margin:0 0 16px;padding:8px;\n  border:1px solid var(--bord)") &&
-  html.includes(".compte-visibles{color:var(--doux)") &&
+  html.includes(".compte-visibles{display:inline-flex") &&
   html.includes("background:var(--verre);\n  backdrop-filter:blur(26px)") &&
   html.includes(".chrono-entete{position:fixed") &&
   html.includes("body.barres-masquees .chrono-entete{"));

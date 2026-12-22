@@ -32,23 +32,26 @@ body.barres-masquees .masque-haut{opacity:0}
 body.barres-masquees .barre-outils{
   transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
 
-/* Haut compact, experience : quand les barres Obsidian sont
-   masquees, la barre Filtres monte dans le bas de la bande de
-   statut et rapetisse, boutons de 34 px, texte Filtres replie,
-   compteur reduit a chiffre plus livres, le tout centre entre
-   l'heure a gauche et les icones a droite, avec un petit flou
-   de contenu progressif vers le bord superieur. L'heure et la
-   batterie sont la barre de statut native iOS : le CSS ne peut
-   pas la masquer, et l'API interne qui le faisait causait le
-   flash et la bande grise retires en v0.1.4, donc on ne la
-   touche pas, les controles compacts vivent a cote et juste
-   sous elle, jamais derriere l'heure ni la batterie. Le flou
-   est un flou de contenu, aucun degrade de couleur, fond
-   anthracite. Hauteur de la rangee constante, 44 px, donc
-   aucun saut de geometrie du contenu, transitions de 0,25 s
-   synchronisees avec le haut et le bas dynamiques, retour au
-   format normal quand les barres reapparaissent. Mobile
-   seulement, le rail iPad ne change pas. */
+/* Boutons compacts permanents : le petit style subtil du haut
+   compact de la v0.2.6 est maintenant l'etat normal, barres
+   visibles ou masquees, sans changement de taille ni de style
+   entre les etats. Rangee alignee a gauche, ordre filtre,
+   livres, reset, compteur en icone livre plus nombre, definie
+   dans le gabarit. Ici seulement le positionnement dynamique :
+   juste sous l'en-tete Obsidian quand il est visible, juste
+   sous la bande de flou quand il disparait. Le flou de contenu
+   progressif vers le bord superieur reste, aucun degrade de
+   couleur, fond anthracite. L'heure et la batterie sont la
+   barre de statut native iOS, jamais touchees : la rangee
+   masquee siege sous la bande de flou, donc sous l'heure,
+   jamais derriere elle ni sous les boutons de l'en-tete.
+   Geometrie captures : bas d'en-tete 120, zone sure 54, flou
+   jusqu'a 76. Barres visibles, barre a y 124, controles de
+   34 px a y 134. Masquees, translation zone sure plus 10
+   moins bas d'en-tete, barre a y 68, controles a y 78, juste
+   sous la bande de flou. Hauteur de rangee constante, aucun
+   saut de geometrie du contenu, transition 0,25 s synchronisee
+   avec le haut et le bas dynamiques. */
 .flou-haut{position:fixed;top:0;left:0;right:0;z-index:38;
   height:calc(var(--zone-sure) + 22px);pointer-events:none;
   opacity:0;transition:opacity .25s ease;
@@ -58,26 +61,9 @@ body.barres-masquees .barre-outils{
   -webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent 100%)}
 body.barres-masquees .flou-haut{opacity:1}
 body.vue-epoques .flou-haut{opacity:0}
-.barre-permanente{height:44px;transition:padding .25s ease}
-.texte-filtres,.compte-suffixe{display:inline-block;overflow:hidden;
-  white-space:nowrap;vertical-align:bottom;max-width:80px;opacity:1;
-  transition:max-width .25s ease,opacity .25s ease}
-.bouton-filtres{transition:min-height .25s ease,padding .25s ease}
-.bouton-reinitialiser{transition:width .25s ease,height .25s ease}
-.compte-visibles{transition:padding .25s ease,font-size .25s ease}
 @media (max-width:759px){
   body.barres-masquees .barre-outils{
-    transform:translateY(calc(19px - var(--bas-entete)))}
-  body.barres-masquees .barre-permanente{
-    padding-left:104px;padding-right:64px}
-  body.barres-masquees .bouton-filtres{min-height:34px;padding:0 10px}
-  body.barres-masquees .texte-filtres,
-  body.barres-masquees .compte-suffixe{max-width:0;opacity:0}
-  body.barres-masquees .bouton-filtres .compteur{
-    min-width:20px;height:20px;font-size:11.5px}
-  body.barres-masquees .bouton-reinitialiser{width:34px;height:34px}
-  body.barres-masquees .bouton-reinitialiser svg{width:16px;height:16px}
-  body.barres-masquees .compte-visibles{padding:6px 10px;font-size:12.5px}
+    transform:translateY(calc(var(--zone-sure) + 10px - var(--bas-entete)))}
 }
 /* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
    elle monte juste sous la zone sure comme la barre Filtres. */
@@ -101,16 +87,25 @@ body.barres-masquees .chrono-entete{
    au-dessus de l'en-tête par un bandeau opaque : le texte de la
    note ne passe plus derrière de façon sale, rien ne passe sous
    l'heure, le X reste cliquable, géométrie du contenu stable.
-   La poignée disparaît, le bandeau couvre sa zone. Le bandeau
-   s'étend de 20 px de chaque côté, exactement la marge de la
-   feuille, jamais au-delà : c'est ce dépassement, combiné à
-   l'ancienne marge négative de l'en-tête, qui rendait la
-   fiche défilable de gauche à droite. */
-.feuille{padding-top:calc(var(--zone-sure) + 6px);
+   La poignée disparaît, le bandeau couvre sa zone. Alignement
+   sur les coins Obsidian : l'en-tête déborde de 8 px de chaque
+   côté de la marge de 20 px de la feuille, Terminé commence
+   à x 12 comme le bord du bouton de gauche, le X rond de
+   44 px finit à x 390, centre 368 comme le bouton de droite,
+   sur un écran de 402. Le bandeau s'étend alors de 12 px de
+   chaque côté, exactement jusqu'aux bords de la feuille,
+   jamais au-delà, et la feuille garde overflow-x caché :
+   aucun défilement horizontal. Verticalement, le haut collant
+   est calé sur le bas mesuré de l'en-tête, feuille à environ
+   6 dvh du haut : en-tête à y 124 barres visibles, juste sous
+   l'en-tête Obsidian, et y 58 masquées après la translation,
+   juste sous la zone sûre, sans grand vide. */
+.feuille{padding-top:calc(var(--zone-sure) + 18px);
   overflow-x:hidden;max-width:100%}
 .feuille .poignee{display:none}
-.entete-detail{transition:transform .25s ease}
-.entete-detail::before{content:"";position:absolute;left:-20px;right:-20px;
+.entete-detail{top:calc(var(--bas-entete) - 48px);
+  transition:transform .25s ease}
+.entete-detail::before{content:"";position:absolute;left:-12px;right:-12px;
   bottom:100%;height:calc(var(--bas-entete) + 90px);
   background:var(--carte);pointer-events:none}
 body.barres-masquees .entete-detail{
