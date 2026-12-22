@@ -785,6 +785,21 @@
   masqueHaut.className = "masque-haut";
   masqueHaut.setAttribute("aria-hidden", "true");
   document.body.appendChild(masqueHaut);
+  /* En-tete Epoques : la scene a une perspective, qui piege le
+     positionnement fixe de ses enfants et le decalait d'autant.
+     On le sort vers body, ou fixe veut dire ecran, avec un
+     placeholder de meme hauteur dans la scene pour que le
+     calcul de la roue garde sa reference. Visible seulement
+     dans la vue Epoques, voir bridge.css. */
+  var chronoEntete = document.querySelector(".chrono-entete");
+  if(chronoEntete && chronoEntete.parentNode){
+    var chronoPlace = document.createElement("div");
+    chronoPlace.className = "chrono-entete chrono-entete-place";
+    chronoPlace.setAttribute("aria-hidden", "true");
+    chronoEntete.parentNode.insertBefore(chronoPlace, chronoEntete);
+    chronoEntete.classList.add("chrono-entete-reelle");
+    document.body.appendChild(chronoEntete);
+  }
   /* Recap ouvert ou ferme : le plugin etend alors l'iframe en
      plein ecran pour que le recap remplisse tout l'espace,
      sans bande grise en haut ni en bas. */
@@ -806,11 +821,17 @@
     if(e.data.type === "explorateur:barres"){
       document.body.classList.toggle(
         "barres-masquees", Boolean(e.data.masquees));
-      var hauteur = Number(e.data.hauteurEntete);
-      if(isFinite(hauteur)){
-        hauteur = Math.max(0, Math.min(90, hauteur));
+      var bas = Number(e.data.basEntete);
+      var zone = Number(e.data.zoneSureHaut);
+      if(isFinite(bas)){
+        bas = Math.max(0, Math.min(240, bas));
         document.documentElement.style.setProperty(
-          "--hauteur-entete", hauteur + "px");
+          "--bas-entete", bas + "px");
+      }
+      if(isFinite(zone)){
+        zone = Math.max(0, Math.min(90, zone));
+        document.documentElement.style.setProperty(
+          "--zone-sure", zone + "px");
       }
       return;
     }

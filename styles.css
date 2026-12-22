@@ -1,14 +1,18 @@
 /* Explorateur de lectures : stabilite d'abord.
-   L'iframe monte par-dessus la zone de l'en-tete Obsidian, qui
-   reste au-dessus d'elle dans l'empilement. En-tete visible,
-   elle couvre la bande du haut et ses boutons restent
-   cliquables. Quand elle disparait en fondu, les elements
-   collants du haut de l'explorateur montent dans la bande
-   liberee, translation seulement, comme la navigation du bas
-   descend. Aucun redimensionnement au basculement, aucun
-   flash, barre de statut iOS toujours visible au-dessus.
-   La hauteur d'en-tete est mesuree par le plugin et posee en
-   variable sur la feuille, 52 px par defaut. */
+   L'iframe remonte de tout le haut reel de la vue, mesure par
+   le plugin dans le DOM et pose en variable sur la feuille,
+   jusqu'en haut de l'ecran : sur iPhone la vue commence bien
+   plus bas que le bas de l'en-tete Obsidian, environ 108 px
+   de vide entre les deux, et compenser seulement la hauteur
+   d'en-tete laissait tout le haut trop bas. L'en-tete reste
+   au-dessus de l'iframe dans l'empilement, ses boutons
+   restent cliquables quand elle est visible. Quand elle
+   disparait en fondu, les elements collants du haut montent
+   juste sous la zone sure, translation seulement, comme la
+   navigation du bas descend. Aucun redimensionnement au
+   basculement, aucun flash, barre de statut iOS toujours
+   visible au-dessus. Decalage borne a 320 px par le plugin,
+   106 px par defaut avant la premiere mesure. */
 .explorateur-lectures-vue {
   position: relative;
   height: 100%;
@@ -22,10 +26,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(-1 * var(--hauteur-entete-obsidian, 52px));
+  top: calc(-1 * var(--decalage-haut-obsidian, 106px));
   display: block;
   width: 100%;
-  height: calc(100% + var(--hauteur-entete-obsidian, 52px));
+  height: calc(100% + var(--decalage-haut-obsidian, 106px));
   border: 0;
   background: #232629;
 }

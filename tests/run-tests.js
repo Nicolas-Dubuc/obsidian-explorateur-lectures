@@ -426,20 +426,43 @@ verifier("stabilité : géométrie constante, aucun décalage ni transition de m
   !stylesCss.includes("display: none") &&
   stylesCss.includes("opacity: 0 !important") &&
   stylesCss.includes("visibility: hidden !important"));
-verifier("haut adaptatif : Filtres monte dans la bande d'en-tête, masque fondu",
-  html.includes("--hauteur-entete:52px") &&
-  html.includes(".app{padding-top:calc(var(--hauteur-entete) + 8px)}") &&
-  html.includes(".barre-outils{top:calc(var(--hauteur-entete) + 4px);") &&
+verifier("haut adaptatif : géométrie mesurée, Filtres sous l'en-tête réel",
+  html.includes("--bas-entete:106px;--zone-sure:54px") &&
+  html.includes(".app{padding-top:calc(var(--bas-entete) + 8px)}") &&
+  html.includes(".barre-outils{top:calc(var(--bas-entete) + 4px);") &&
   html.includes("body.barres-masquees .barre-outils{") &&
-  html.includes("transform:translateY(calc(-1 * var(--hauteur-entete)))") &&
+  html.includes(
+    "transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))") &&
   html.includes(".masque-haut{position:fixed") &&
+  html.includes("height:var(--bas-entete)") &&
   html.includes("body.barres-masquees .masque-haut{opacity:0}") &&
-  html.includes("hauteurEntete") &&
-  mainJs.includes("appliquerHauteurEntete") &&
-  mainJs.includes("--hauteur-entete-obsidian") &&
-  stylesCss.includes("top: calc(-1 * var(--hauteur-entete-obsidian, 52px))") &&
+  html.includes("basEntete") && html.includes("zoneSureHaut") &&
+  html.includes("chrono-entete-reelle") &&
+  mainJs.includes("appliquerGeometrieHaut") &&
+  mainJs.includes("getBoundingClientRect") &&
+  mainJs.includes("--decalage-haut-obsidian") &&
+  stylesCss.includes("top: calc(-1 * var(--decalage-haut-obsidian, 106px))") &&
   stylesCss.includes(".view-header") &&
+  !html.includes("--hauteur-entete") &&
   !html.includes("padding-top:calc(18px + env(safe-area-inset-top"));
+/* Géométrie des captures iPhone du 21 déc. 2026 : vue à y 228,
+   en-tête de 70 à 120, zone sûre 54. L'iframe remonte de 228,
+   Filtres siège à 124 barres visibles et 58 masquées. */
+const geoCaptures = internes.calculerGeometrieHaut(
+  { hautVue: 228, basEntete: 120, zoneSure: 54 });
+verifier("géométrie haut : captures iPhone, décalage complet compensé",
+  geoCaptures.decalage === 228 && geoCaptures.basEntete === 120 &&
+  geoCaptures.zoneSure === 54 && geoCaptures.translation === 66 &&
+  geoCaptures.basEntete + 4 === 124 && geoCaptures.zoneSure + 4 === 58,
+  JSON.stringify(geoCaptures));
+const geoBornes = internes.calculerGeometrieHaut(
+  { hautVue: 9999, basEntete: 9999, zoneSure: 9999 });
+const geoDefauts = internes.calculerGeometrieHaut(null);
+verifier("géométrie haut : bornes et défauts sans mesure",
+  geoBornes.decalage === 320 && geoBornes.basEntete === 240 &&
+  geoBornes.zoneSure === 90 &&
+  geoDefauts.decalage === 106 && geoDefauts.basEntete === 106 &&
+  geoDefauts.zoneSure === 54);
 verifier("haut transparent : aucun panneau gris, contrôles en verre",
   html.includes("background:transparent}") &&
   !html.includes(".barre-outils{position:sticky;top:10px;z-index:40;" +

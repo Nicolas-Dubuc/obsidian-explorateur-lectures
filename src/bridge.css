@@ -3,42 +3,48 @@
    bordeaux, turquoise). Aucun encadré autour des actions. */
 
 /* Haut adaptatif, meme logique que le bas. L'iframe du plugin
-   monte par-dessus la zone de l'en-tete Obsidian, qui reste
-   au-dessus d'elle dans l'empilement : en-tete visible, elle
-   couvre la bande du haut, et un masque anthracite dans
-   l'iframe empeche le contenu defilant de passer derriere ses
-   boutons. Quand l'en-tete disparait en fondu, le masque fond
-   avec elle et la barre Filtres, transparente, monte
-   tranquillement dans la bande liberee, translation seulement,
-   meme duree que le fondu des barres et la descente de la
-   navigation du bas. Quand l'en-tete reapparait, tout
-   redescend de la meme facon. Aucune geometrie du contenu ne
-   change, aucun flash, heure et batterie toujours visibles
-   au-dessus de la bande. La hauteur d'en-tete est mesuree par
-   le plugin et recue par message, 52 px par defaut. */
-:root{--hauteur-entete:52px}
-.app{padding-top:calc(var(--hauteur-entete) + 8px)}
+   remonte jusqu'en haut de l'ecran, par-dessus la zone de
+   l'en-tete Obsidian, qui reste au-dessus d'elle dans
+   l'empilement : en-tete visible, elle couvre sa bande et ses
+   boutons restent cliquables, et un masque anthracite dans
+   l'iframe, du haut de l'ecran au bas reel de l'en-tete,
+   empeche le contenu defilant de passer derriere eux. Quand
+   l'en-tete disparait en fondu, le masque fond avec elle et
+   la barre Filtres, transparente, monte tranquillement juste
+   sous la zone sure, translation seulement, meme duree que le
+   fondu des barres et la descente de la navigation du bas.
+   Quand l'en-tete reapparait, tout redescend sous son bas
+   reel. Aucune geometrie du contenu ne change, aucun flash,
+   heure et batterie toujours visibles au-dessus. Le bas reel
+   de l'en-tete et la zone sure sont mesures par le plugin
+   dans le DOM et recus par message, bornes, defauts avant la
+   premiere mesure. */
+:root{--bas-entete:106px;--zone-sure:54px}
+.app{padding-top:calc(var(--bas-entete) + 8px)}
 body.vue-epoques .app{padding-top:0}
 .masque-haut{position:fixed;top:0;left:0;right:0;z-index:39;
-  height:var(--hauteur-entete);background:var(--fond);
+  height:var(--bas-entete);background:var(--fond);
   pointer-events:none;transition:opacity .25s ease}
 body.barres-masquees .masque-haut{opacity:0}
-.barre-outils{top:calc(var(--hauteur-entete) + 4px);
+.barre-outils{top:calc(var(--bas-entete) + 4px);
   transition:transform .25s ease}
 body.barres-masquees .barre-outils{
-  transform:translateY(calc(-1 * var(--hauteur-entete)))}
+  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
 /* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
-   elle monte dans la bande liberee comme la barre Filtres. */
+   elle monte juste sous la zone sure comme la barre Filtres. */
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
-  top:var(--hauteur-entete);height:74px;padding-top:14px;
+  top:var(--bas-entete);height:74px;padding-top:14px;
   transition:transform .25s ease}
+body:not(.vue-epoques) .chrono-entete-reelle{display:none}
+.chrono-entete-place{position:static;height:74px;
+  visibility:hidden;pointer-events:none}
 body.barres-masquees .chrono-entete{
-  transform:translateY(calc(-1 * var(--hauteur-entete)))}
+  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
 .chrono-scene{scroll-padding-top:74px}
-#vue-epoques.active{
-  height:calc(100dvh - var(--hauteur-entete) - 90px)}
-#progression{top:0}
-.feuille{padding-top:6px}
+#vue-epoques.active{margin-top:var(--bas-entete);
+  height:calc(100dvh - var(--bas-entete) - 90px)}
+#progression{top:var(--zone-sure)}
+.feuille{padding-top:calc(var(--zone-sure) + 6px)}
 
 /* Navigation du bas adaptative, mobile seulement : quand les
    barres Obsidian sont visibles, notre navigation siège 78 px

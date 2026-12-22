@@ -501,6 +501,36 @@ function creerEtatBarres() {
   return { masquees: false, accumule: 0 };
 }
 
+/*
+ * Géométrie du haut, mesurée dans le DOM, jamais supposée.
+ * Sur iPhone, la vue commence bien plus bas que le bas de
+ * l'en-tête Obsidian : captures du 21 déc. 2026, en-tête de
+ * y 70 à 120, vue à y 228, soit environ 108 px de vide entre
+ * les deux, à peu près la zone sûre plus l'en-tête comptés une
+ * deuxième fois par la chrome mobile. Compenser seulement la
+ * hauteur d'en-tête laissait donc tout le haut environ 125 px
+ * trop bas. On mesure plutôt trois positions réelles : le haut
+ * de la vue, le bas de l'en-tête et la zone sûre du haut.
+ * L'iframe remonte de tout le haut de la vue, jusqu'en haut de
+ * l'écran ; dans l'iframe, les éléments collants siègent sous
+ * le bas réel de l'en-tête, barres visibles, et juste sous la
+ * zone sûre, barres masquées. Valeurs bornées pour qu'une
+ * mesure aberrante ne casse jamais la mise en page.
+ */
+function calculerGeometrieHaut(mesures) {
+  const borner = (v, max, defaut) => {
+    if (v === null || v === undefined) return defaut;
+    const n = Number(v);
+    return isFinite(n) ? Math.max(0, Math.min(max, n)) : defaut;
+  };
+  const decalage = borner(mesures && mesures.hautVue, 320, 106);
+  const zoneSure = borner(mesures && mesures.zoneSure, 90, 54);
+  const basEntete = Math.max(zoneSure,
+    borner(mesures && mesures.basEntete, 240, 106));
+  return { decalage, basEntete, zoneSure,
+    translation: basEntete - zoneSure };
+}
+
 function majEtatBarres(etat, haut, delta) {
   if (haut <= BARRES_HAUT_VISIBLE) {
     etat.accumule = 0;
@@ -1331,7 +1361,7 @@ class ExplorateurView extends ItemView {
     this.plugin = plugin;
     this.iframe = null;
     this.detailOuvert = null;
-    this.hauteurEntete = 52;
+    this.geometrieHaut = calculerGeometrieHaut(null);
     this.dernierHtml = null;
     this.suspendreRafraichissement = false;
   }
@@ -1349,9 +1379,13 @@ class ExplorateurView extends ItemView {
       attr: { sandbox: "allow-scripts", title: "Explorateur de lectures" },
     });
     this.registerDomEvent(window, "message", (e) => this.surMessage(e));
+    this.registerDomEvent(window, "resize", () => {
+      this.appliquerGeometrieHaut();
+      this.envoyerBarres(this.plugin.barresMasquees);
+    });
     const feuille = conteneur.closest(".workspace-leaf");
     if (feuille) feuille.classList.add("explorateur-feuille");
-    this.appliquerHauteurEntete();
+    this.appliquerGeometrieHaut();
     await this.maj(true);
     this.plugin.majBarres();
   }
@@ -1378,26 +1412,40 @@ class ExplorateurView extends ItemView {
     this.plugin.majBarres();
   }
 
-  /* Hauteur reelle de l'en-tete Obsidian de la feuille, mesuree
-     dans le DOM : l'iframe monte par-dessus sa zone (styles.css)
-     et les elements collants du haut s'y deplacent quand
-     l'en-tete disparait, comme la navigation du bas. */
-  appliquerHauteurEntete() {
+  /* Géométrie réelle du haut, mesurée dans le DOM : haut de la
+     vue, bas de l'en-tête Obsidian et zone sûre. L'iframe
+     remonte de tout le haut de la vue, jusqu'en haut de
+     l'écran (styles.css), et les éléments collants du haut se
+     placent depuis le bas réel de l'en-tête, comme la
+     navigation du bas. Voir calculerGeometrieHaut. */
+  appliquerGeometrieHaut() {
     const feuille = this.contentEl.closest(".workspace-leaf");
     const entete = feuille && feuille.querySelector(".view-header");
-    const hauteur = entete ? entete.offsetHeight : 0;
-    this.hauteurEntete = hauteur > 0
-      ? Math.max(0, Math.min(90, hauteur)) : 52;
+    const sonde = document.createElement("div");
+    sonde.style.cssText = "position:fixed;top:0;left:0;width:0;" +
+      "visibility:hidden;pointer-events:none;" +
+      "padding-top:env(safe-area-inset-top, 0px)";
+    document.body.appendChild(sonde);
+    const zoneSure = parseFloat(
+      getComputedStyle(sonde).paddingTop) || 0;
+    sonde.remove();
+    this.geometrieHaut = calculerGeometrieHaut({
+      hautVue: this.contentEl.getBoundingClientRect().top,
+      basEntete: entete
+        ? entete.getBoundingClientRect().bottom : null,
+      zoneSure,
+    });
     if (feuille) {
-      feuille.style.setProperty("--hauteur-entete-obsidian",
-        this.hauteurEntete + "px");
+      feuille.style.setProperty("--decalage-haut-obsidian",
+        this.geometrieHaut.decalage + "px");
     }
-    return this.hauteurEntete;
+    return this.geometrieHaut;
   }
 
   envoyerBarres(masquees) {
     this.repondre({ type: "explorateur:barres", masquees,
-      hauteurEntete: this.hauteurEntete });
+      basEntete: this.geometrieHaut.basEntete,
+      zoneSureHaut: this.geometrieHaut.zoneSure });
   }
 
   repondre(message) {
@@ -1410,7 +1458,7 @@ class ExplorateurView extends ItemView {
     if (!this.iframe || e.source !== this.iframe.contentWindow) return;
     const data = e.data || {};
     if (data.type === "explorateur:pret") {
-      this.appliquerHauteurEntete();
+      this.appliquerGeometrieHaut();
       this.envoyerBarres(this.plugin.barresMasquees);
     } else if (data.type === "explorateur:retrospective") {
       /* Recap ouvert : l'iframe passe en plein ecran par-dessus
@@ -1529,8 +1577,8 @@ class ExplorateurPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("layout-change", () => {
       for (const feuille of
           this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-        if (feuille.view && feuille.view.appliquerHauteurEntete) {
-          feuille.view.appliquerHauteurEntete();
+        if (feuille.view && feuille.view.appliquerGeometrieHaut) {
+          feuille.view.appliquerGeometrieHaut();
           feuille.view.envoyerBarres(this.barresMasquees);
         }
       }
@@ -1929,6 +1977,7 @@ module.exports._internes = {
   serieDe,
   creerEtatBarres,
   majEtatBarres,
+  calculerGeometrieHaut,
   formesIsbn,
   normaliserDate,
   normaliserLangue,

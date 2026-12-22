@@ -215,10 +215,13 @@ le fondu. La barre de statut du téléphone, heure et batterie
 comprises, reste toujours visible, sur le fond anthracite de
 l'interface, et le contenu commence juste sous elle, sans
 grande bande vide. Même logique en haut : la barre Filtres,
-transparente, et l'en-tête Époques montent tranquillement dans
-la bande libérée par l'en-tête Obsidian quand il disparaît, et
-redescendent quand il réapparaît, le contenu défilant dessous
-sans panneau gris. La rétrospective de l'année passe en plein
+transparente, et l'en-tête Époques siègent juste sous l'en-tête
+Obsidian, montent tranquillement juste sous la barre de statut
+quand il disparaît, et redescendent quand il réapparaît, le
+contenu défilant dessous sans panneau gris. Les positions sont
+mesurées dans l'interface d'Obsidian à l'ouverture et aux
+changements de mise en page, jamais supposées, parce que la
+vue peut commencer bien plus bas que l'en-tête selon l'appareil. La rétrospective de l'année passe en plein
 écran bord à bord, segments juste sous la barre de statut et
 mur de couvertures qui remplit tout le fond. L'interface
 normale revient aussi dès
