@@ -628,6 +628,14 @@ function construireHtml(donnees, ecriture, fichierOuvert) {
 const UA_RECHERCHE =
   "explorateur-lectures/0.2 (notes de lecture Obsidian; usage personnel)";
 const TIMEOUT_RECHERCHE = 10000;
+/* Les couvertures Open Library redirigent vers archive.org, lent
+   et variable : mesuré de 1,2 a 5,2 s depuis un centre de
+   donnees le 22 dec. 2026, donc facilement plus de 10 s sur
+   telephone quand le reseau peine. Le telechargement d'une
+   couverture choisie attend plus longtemps que la recherche,
+   avec replis sur des variantes plus legeres. */
+const TIMEOUT_COUVERTURE = 30000;
+const TIMEOUT_COUVERTURE_REPLI = 20000;
 const CHAMPS_CANDIDAT = ["titre", "sous_titre", "auteurs", "editeur",
   "date_parution", "pages", "langue", "isbn10", "isbn13",
   "couverture_url", "format"];
@@ -783,14 +791,15 @@ function creerClientRecherche(httpGet, surEtat) {
       entetes: rep.headers || {},
     };
   });
-  async function get(source, url) {
+  async function get(source, url, timeoutMs) {
     if (surEtat) surEtat(source, "en_cours");
     const debut = Date.now();
     try {
       const rep = await Promise.race([
         brut(url),
         new Promise((_, rejeter) => setTimeout(
-          () => rejeter(new Error("timeout")), TIMEOUT_RECHERCHE)),
+          () => rejeter(new Error("timeout")),
+          timeoutMs || TIMEOUT_RECHERCHE)),
       ]);
       journal.push({ source, url, statut: rep.statut,
         secondes: Math.round((Date.now() - debut) / 10) / 100 });
@@ -1344,6 +1353,94 @@ function verifierImageCouverture(arrayBuffer) {
   return null;
 }
 
+/*
+ * Variantes a essayer pour une couverture, dans l'ordre :
+ * l'URL affichee, la meme en taille moyenne (plus legere,
+ * archive.org repond souvent plus vite), puis les variantes
+ * par ISBN du candidat. Dedoublonne, motifs Open Library
+ * seulement, toute autre URL reste seule.
+ */
+function urlsCouverture(couvertureUrl, isbn13) {
+  const urls = [];
+  const ajouter = (u) => {
+    if (u && !urls.includes(u)) urls.push(u);
+  };
+  ajouter(couvertureUrl);
+  if (couvertureUrl &&
+      /covers\.openlibrary\.org\/b\/(id|isbn)\//.test(couvertureUrl)) {
+    ajouter(couvertureUrl.replace(/-L\.jpg/, "-M.jpg"));
+  }
+  const isbn = normaliserIsbn(isbn13);
+  if (isbn.length === 13) {
+    ajouter("https://covers.openlibrary.org/b/isbn/" + isbn +
+      "-L.jpg?default=false");
+    ajouter("https://covers.openlibrary.org/b/isbn/" + isbn +
+      "-M.jpg?default=false");
+  }
+  return urls;
+}
+
+/*
+ * Telecharge une couverture choisie, avec replis. Retourne
+ * { ok, b64, image, url } ou { ok:false, code, message } ou
+ * le code distingue injoignable (timeout ou reseau, source
+ * lente), introuvable (404), illisible (signature absente)
+ * et trop_petite (placeholder ou vignette minuscule).
+ */
+async function telechargerCouverture(couvertureUrl, isbn13, httpGet) {
+  const urls = urlsCouverture(couvertureUrl, isbn13);
+  if (!urls.length) {
+    return { ok: false, code: "sans_couverture",
+      message: "Ce candidat n'a pas de couverture téléchargeable" };
+  }
+  const client = creerClientRecherche(httpGet || null, null);
+  const echecs = [];
+  for (let i = 0; i < urls.length; i++) {
+    const rep = await client.get("couverture", urls[i],
+      i === 0 ? TIMEOUT_COUVERTURE : TIMEOUT_COUVERTURE_REPLI);
+    if (rep.statut === 0) {
+      echecs.push("injoignable");
+      continue;
+    }
+    if (rep.statut === 404) {
+      echecs.push("introuvable");
+      continue;
+    }
+    if (rep.statut !== 200) {
+      echecs.push("reponse_" + rep.statut);
+      continue;
+    }
+    const image = verifierImageCouverture(rep.arrayBuffer);
+    if (!image) {
+      echecs.push("illisible");
+      continue;
+    }
+    if (image.largeur && image.hauteur &&
+        (image.largeur < 50 || image.hauteur < 50)) {
+      echecs.push("trop_petite");
+      continue;
+    }
+    return { ok: true, b64: base64DeArrayBuffer(rep.arrayBuffer),
+      image, url: urls[i] };
+  }
+  if (echecs.includes("injoignable")) {
+    return { ok: false, code: "injoignable",
+      message: "Couverture injoignable pour le moment, la " +
+        "source est lente" };
+  }
+  if (echecs.includes("trop_petite")) {
+    return { ok: false, code: "trop_petite",
+      message: "Couverture trop petite ou placeholder, " +
+        "choisis une autre édition" };
+  }
+  if (echecs.includes("illisible")) {
+    return { ok: false, code: "illisible",
+      message: "Couverture illisible, choisis une autre édition" };
+  }
+  return { ok: false, code: "introuvable",
+    message: "Couverture introuvable, choisis une autre édition" };
+}
+
 function base64DeArrayBuffer(arrayBuffer) {
   const octets = new Uint8Array(arrayBuffer);
   let binaire = "";
@@ -1534,7 +1631,8 @@ class ExplorateurView extends ItemView {
       this.suspendreRafraichissement = true;
       try {
         const resultat = await this.plugin.changerCouverture(
-          data.fichier, data.couvertureUrl || null);
+          data.fichier, data.couvertureUrl || null,
+          data.isbn13 || null);
         if (!resultat.ok) this.suspendreRafraichissement = false;
         this.repondre({
           type: "explorateur:couverture-resultat",
@@ -1944,27 +2042,21 @@ class ExplorateurPlugin extends Plugin {
     const avertissements = [];
     let couvertureB64 = null;
     if (couvertureUrl) {
-      try {
-        const client = creerClientRecherche(null, null);
-        const rep = await client.get("couverture", couvertureUrl);
-        const image = rep.statut === 200
-          ? verifierImageCouverture(rep.arrayBuffer) : null;
-        if (image) {
-          couvertureB64 = base64DeArrayBuffer(rep.arrayBuffer);
-          if (image.largeur && image.hauteur &&
-              Math.abs(image.largeur - image.hauteur) <=
-                Math.max(image.largeur, image.hauteur) * 0.05 &&
-              champs.source && champs.source !== "audio") {
-            avertissements.push("Couverture carrée, souvent un " +
-              "audiolivre, vérifie que c'est bien ton édition.");
-          }
-        } else {
-          avertissements.push("Couverture introuvable ou illisible, " +
-            "note créée sans couverture, tuile neutre.");
+      const telechargee = await telechargerCouverture(
+        couvertureUrl, champs.isbn13);
+      if (telechargee.ok) {
+        couvertureB64 = telechargee.b64;
+        const image = telechargee.image;
+        if (image.largeur && image.hauteur &&
+            Math.abs(image.largeur - image.hauteur) <=
+              Math.max(image.largeur, image.hauteur) * 0.05 &&
+            champs.source && champs.source !== "audio") {
+          avertissements.push("Couverture carrée, souvent un " +
+            "audiolivre, vérifie que c'est bien ton édition.");
         }
-      } catch (e) {
-        avertissements.push("Couverture non téléchargée, note créée " +
-          "sans couverture, tuile neutre.");
+      } else {
+        avertissements.push(telechargee.message +
+          ", note créée sans couverture, tuile neutre.");
       }
     }
     await this.app.vault.create(chemin, contenuNouvelleNote(champs));
@@ -1996,7 +2088,7 @@ class ExplorateurPlugin extends Plugin {
    * Telechargement et verification de l'image avant toute
    * ecriture, refus propre sans rien changer si ca echoue.
    */
-  async changerCouverture(nom, couvertureUrl) {
+  async changerCouverture(nom, couvertureUrl, isbn13) {
     if (!this.settings.ecriture) {
       return { ok: false, code: "ecriture_desactivee",
         message: "L'écriture est désactivée dans les réglages du " +
@@ -2012,21 +2104,16 @@ class ExplorateurPlugin extends Plugin {
         message: "Ce candidat n'a pas de couverture " +
           "téléchargeable, rien n'a été changé." };
     }
-    let couvertureB64 = null;
-    try {
-      const client = creerClientRecherche(null, null);
-      const rep = await client.get("couverture", couvertureUrl);
-      const image = rep.statut === 200
-        ? verifierImageCouverture(rep.arrayBuffer) : null;
-      if (image) couvertureB64 = base64DeArrayBuffer(rep.arrayBuffer);
-    } catch (e) {
-      couvertureB64 = null;
+    const telechargee = await telechargerCouverture(
+      couvertureUrl, isbn13);
+    if (!telechargee.ok) {
+      return { ok: false, code: telechargee.code,
+        message: telechargee.message +
+          (telechargee.code === "injoignable"
+            ? ", rien n'a été changé. Réessaie dans un instant."
+            : ", rien n'a été changé.") };
     }
-    if (!couvertureB64) {
-      return { ok: false, code: "telechargement",
-        message: "Couverture introuvable ou illisible, " +
-          "rien n'a été changé." };
-    }
+    const couvertureB64 = telechargee.b64;
     const dossier = this.dossierDe(fichier);
     const prefixe = dossier ? dossier + "/" : "";
     const dossierCouvertures = prefixe + "explorateur/couvertures";
@@ -2130,6 +2217,8 @@ module.exports._internes = {
   trouverDoublons,
   contenuNouvelleNote,
   verifierImageCouverture,
+  urlsCouverture,
+  telechargerCouverture,
   base64DeArrayBuffer,
   GABARIT,
 };

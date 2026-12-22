@@ -203,16 +203,20 @@ restent consultables, la création est bloquée avec explication.
 
 ## Changer la couverture d'un livre
 
-Dans la fiche d'un livre, un petit crayon en surimpression sur la
-couverture, ou sur la tuile neutre quand elle manque, ouvre la même
+Dans la fiche d'un livre, toucher la couverture entière, ou la
+tuile neutre quand elle manque, petit crayon discret en indice,
+ouvre la même
 recherche que l'ajout, préremplie avec le titre et l'auteur
 seulement, ISBN vide et langue libre pour laisser plus de choix,
 recherche lancée tout de suite. Toucher un candidat remplace
 seulement la couverture : le fichier base64 dans
 `explorateur/couvertures/`, sous le même slug, est réécrit après
 téléchargement et vérification de l'image, la note n'est jamais
-touchée. Un candidat sans couverture téléchargeable est refusé
-sans rien changer, fermer la recherche sans choisir aussi.
+touchée. Le téléchargement est patient, la source des
+couvertures est lente, et essaie des variantes plus légères et
+par ISBN avant d'abandonner. Un échec dit lequel : injoignable,
+introuvable, illisible ou trop petite, sans rien changer.
+Fermer la recherche sans choisir ne change rien non plus.
 L'édition dont l'ISBN correspond à celui de la note porte le
 badge « Édition de ta note ». Même réglage « Activer l'écriture » :
 désactivé, recherche et candidats restent consultables, le

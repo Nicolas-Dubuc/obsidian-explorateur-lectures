@@ -662,6 +662,23 @@ verifier("v0.3.0 : crayon couverture, recherche titre auteur seulement",
   html.includes("Sans couverture") &&
   mainJs.includes("changerCouverture") &&
   mainJs.includes("couvertureChangee"));
+/* v0.3.1, retour du 22 dec. 2026 a 12 h 19 : swap echoue
+   sur un candidat dont la couverture s'affichait, source BnF
+   sans reponse dans la meme session. Diagnostic reel :
+   image bonne, JPEG 333 par 500, 66 Ko, mais redirigee vers
+   archive.org, 1,2 a 5,2 s mesurees depuis un centre de
+   donnees, donc timeout de 10 s plausible sur telephone.
+   Correction : telechargement patient 30 s, replis taille
+   moyenne et par ISBN, messages distingues. Crayon plus
+   petit sans cercle, couverture entiere cliquable. */
+verifier("v0.3.1 : couverture entiere cliquable, crayon sans cercle",
+  html.includes("couverture-cliquable") &&
+  html.includes('zoneCouverture.setAttribute("role", "button")') &&
+  html.includes(".couverture-crayon svg{width:14px;height:14px") &&
+  !html.includes("backdrop-filter:blur(10px)") &&
+  html.includes("isbn13: c.isbn13 || null") &&
+  mainJs.includes("TIMEOUT_COUVERTURE = 30000") &&
+  mainJs.includes("telechargerCouverture"));
 verifier("v0.2.9 : Époques clippé au début de la frise, sans reste",
   html.includes(
     ".chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}") &&
@@ -1059,6 +1076,54 @@ async function testsAjout() {
   verifier("couverture : ecriture desactivee bloque cote plugin",
     !swapBloque.ok && swapBloque.code === "ecriture_desactivee" &&
     fichiersVault.get(cheminNote) === noteAvant);
+
+  /* v0.3.1 : replis de telechargement et codes distingues. */
+  const jpegDims = (l, h) => new Uint8Array([
+    0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08,
+    (h >> 8) & 255, h & 255, (l >> 8) & 255, l & 255,
+    0x03, 0x01, 0x22, 0x00]).buffer;
+  const urls = internes.urlsCouverture(
+    "https://covers.openlibrary.org/b/id/777-L.jpg",
+    "9781234567897");
+  verifier("couverture : variantes L, M, ISBN L, ISBN M",
+    urls.length === 4 &&
+    urls[0].endsWith("/b/id/777-L.jpg") &&
+    urls[1].endsWith("/b/id/777-M.jpg") &&
+    urls[2].includes("/b/isbn/9781234567897-L.jpg") &&
+    urls[3].includes("/b/isbn/9781234567897-M.jpg"),
+    urls.join(" "));
+  const repli = await internes.telechargerCouverture(
+    "https://covers.openlibrary.org/b/id/777-L.jpg",
+    "9781234567897",
+    async (url) => url.includes("-M.jpg")
+      ? { statut: 200, texte: "", json: null,
+          arrayBuffer: jpegDims(180, 270), entetes: {} }
+      : { statut: 0, texte: "", json: null,
+          arrayBuffer: null, entetes: {} });
+  verifier("couverture : L injoignable, repli M reussit",
+    repli.ok && repli.url.endsWith("-M.jpg") &&
+    repli.image.largeur === 180);
+  const codes = {};
+  for (const [nom, reponse] of [
+    ["injoignable", { statut: 0, arrayBuffer: null }],
+    ["introuvable", { statut: 404, arrayBuffer: null }],
+    ["illisible", { statut: 200,
+      arrayBuffer: new TextEncoder().encode("<html>").buffer }],
+    ["trop_petite", { statut: 200,
+      arrayBuffer: jpegDims(1, 1) }],
+  ]) {
+    const r = await internes.telechargerCouverture(
+      "https://covers.openlibrary.org/b/id/777-L.jpg", null,
+      async () => ({ texte: "", json: null, entetes: {},
+        ...reponse }));
+    codes[nom] = r.code;
+  }
+  verifier("couverture : echecs distingues par code",
+    codes.injoignable === "injoignable" &&
+    codes.introuvable === "introuvable" &&
+    codes.illisible === "illisible" &&
+    codes.trop_petite === "trop_petite",
+    JSON.stringify(codes));
 
   verifier("interface ajout : bouton, écrans, messages du pont",
     html.includes("ajout-ouvrir") &&

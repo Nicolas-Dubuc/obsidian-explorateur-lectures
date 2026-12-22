@@ -44,25 +44,38 @@
   function installerPont(livre){
     var feuille = document.getElementById("feuille");
     if(!feuille || feuille.querySelector(".pont")) return;
-    /* Crayon sur la couverture, aussi sur la tuile neutre :
-       ouvre la recherche pre-remplie titre et auteur, choisir
-       un candidat ne swappe que la couverture. */
+    /* Toute la couverture est cliquable, tuile neutre aussi :
+       petit crayon sans cercle en indice, comme celui de
+       modifier une note. Ouvre la recherche pre-remplie titre
+       et auteur, choisir un candidat ne swappe que la
+       couverture. */
     var zoneCouverture = feuille.querySelector(".detail-couverture");
-    if(zoneCouverture && !zoneCouverture.querySelector(".couverture-crayon")){
-      var crayon = document.createElement("button");
-      crayon.type = "button";
+    if(zoneCouverture &&
+       !zoneCouverture.classList.contains("couverture-cliquable")){
+      zoneCouverture.classList.add("couverture-cliquable");
+      zoneCouverture.setAttribute("role", "button");
+      zoneCouverture.setAttribute("tabindex", "0");
+      zoneCouverture.setAttribute("aria-label",
+        "Changer la couverture");
+      zoneCouverture.title = "Changer la couverture";
+      var crayon = document.createElement("span");
       crayon.className = "couverture-crayon";
-      crayon.setAttribute("aria-label", "Changer la couverture");
-      crayon.title = "Changer la couverture";
+      crayon.setAttribute("aria-hidden", "true");
       crayon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" ' +
         'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
         'stroke-linejoin="round" aria-hidden="true">' +
         '<path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/>' +
         '<path d="m15 5 4 4"/></svg>';
-      crayon.addEventListener("click", function(){
+      zoneCouverture.appendChild(crayon);
+      zoneCouverture.addEventListener("click", function(){
         ouvrirCouverture(livre);
       });
-      zoneCouverture.appendChild(crayon);
+      zoneCouverture.addEventListener("keydown", function(e){
+        if(e.key === "Enter" || e.key === " "){
+          e.preventDefault();
+          ouvrirCouverture(livre);
+        }
+      });
     }
     var bloc = document.createElement("div");
     bloc.className = "pont";
@@ -320,7 +333,8 @@
     envoyer({type: "explorateur:changer-couverture",
              id: ajout.idRequete,
              fichier: ajout.livreCible.fichier,
-             couvertureUrl: c.couverture_url});
+             couvertureUrl: c.couverture_url,
+             isbn13: c.isbn13 || null});
   }
 
   function appliquerNouvelleCouverture(b64){
