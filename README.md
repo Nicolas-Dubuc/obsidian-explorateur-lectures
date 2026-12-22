@@ -40,7 +40,8 @@ source:
 language:
   - français
 rating_num: 9
-rating_txt: excellent
+rating_txt:
+  - excellent
 recommended_by:
 ---
 ```
@@ -79,20 +80,24 @@ désactivée par défaut. En activant le réglage « Activer l'écriture »,
 l'icône crayon déplie un formulaire dans la fiche : note sur 10,
 étiquette de note, dates de début et de fin avec boutons
 « Aujourd'hui », et les sections Impressions, Good quotes et
-Final note. Le frontmatter est écrit avec l'API officielle
-d'Obsidian, le corps en préservant tout le reste du fichier, y
-compris les sections non éditables.
+Final note. L'écriture est chirurgicale : seuls les champs
+réellement modifiés changent dans le fichier, `rating_txt`
+reste une liste YAML, les dates restent des dates, et tout le
+reste, frontmatter comme sections non éditables, est préservé
+octet pour octet. Si le frontmatter a une forme inattendue,
+l'écriture est refusée proprement plutôt que risquée.
 
 ## Plein écran dynamique
 
 Comme les notes Obsidian : en haut de l'explorateur, l'en-tête
 et la barre de navigation d'Obsidian sont visibles. Quand tu
-descends, elles disparaissent et l'interface prend tout
-l'écran, décalée sous la barre de statut. Quand tu remontes
-ou reviens en haut, elles réapparaissent. L'interface normale
-revient aussi dès qu'on change de vue. Le réglage
-« Plein écran », activé par défaut, permet de couper ce
-comportement.
+descends, elles disparaissent en fondu, sans que le contenu
+bouge d'un pixel, et quand tu remontes ou reviens en haut,
+elles réapparaissent. La barre de statut du téléphone, heure
+et batterie comprises, reste toujours visible, sur le fond
+anthracite de l'interface. L'interface normale revient aussi
+dès qu'on change de vue. Le réglage « Plein écran », activé
+par défaut, permet de couper ce comportement.
 
 ## Installation
 
@@ -149,7 +154,8 @@ python3 tests/audit.py --notes-dir /chemin/vers/les/notes
 - Après une écriture ou une modification externe, l'interface se
   recharge en rouvrant la fiche du livre, mais les filtres et la
   position de défilement repartent à zéro.
-- L'étiquette de note est un seul texte, comme dans les notes.
+- Les étiquettes de note se saisissent séparées par des virgules
+  et sont écrites en liste YAML.
 - Le champ `updated` n'est pas touché par l'édition.
 
 ## Licence

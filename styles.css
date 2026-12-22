@@ -1,5 +1,10 @@
-/* Explorateur de lectures : le panneau prend toute la place,
-   l'interface vit dans l'iframe et porte ses propres styles. */
+/* Explorateur de lectures : stabilité d'abord.
+   L'iframe garde une géométrie constante en tout temps, aucun
+   redimensionnement, aucun décalage, aucune transition de mise
+   en page. Le fond est l'anthracite exact de l'interface, y
+   compris derrière la barre de statut iOS, qui reste visible.
+   Le contenu utile reste sous la zone sûre grâce au padding
+   interne constant de l'iframe, voir src/bridge.css. */
 .explorateur-lectures-vue {
   position: relative;
   height: 100%;
@@ -11,44 +16,41 @@
 
 .explorateur-lectures-cadre {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
   background: #232629;
-  transition: top 0.25s ease, height 0.25s ease;
 }
 
-/* Barres dynamiques, comme les notes : la classe est sur body
-   seulement quand l'explorateur est la feuille active, que le
-   réglage est activé et que le défilement vers le bas a demandé
-   le masquage. L'en-tête de la feuille et la barre de navigation
-   mobile disparaissent, le contenu touche les bords, fond
-   anthracite partout. L'iframe est décalée sous la zone sûre du
-   haut pour que son contenu, bouton Filtres compris, ne passe
-   jamais sous la barre de statut iOS. Remonter ou revenir en
-   haut retire la classe et restaure les barres. */
-body.explorateur-barres-masquees .workspace-leaf.explorateur-feuille .view-header {
-  display: none !important;
+/* La feuille de l'explorateur et ses conteneurs portent le fond
+   anthracite en permanence, barres visibles ou non, pour qu'aucune
+   bande grise n'apparaisse au basculement. */
+.workspace-leaf.explorateur-feuille,
+.workspace-leaf.explorateur-feuille .workspace-leaf-content,
+.workspace-leaf.explorateur-feuille .view-content {
+  padding: 0;
+  margin: 0;
+  background: #232629;
 }
+
+/* Barres dynamiques, comme les notes, mais en fondu seulement :
+   opacité et visibilité, jamais display, jamais de changement de
+   géométrie. Le contenu ne bouge pas d'un pixel quand les barres
+   disparaissent ou réapparaissent, donc aucun flash. La classe
+   est sur body seulement quand l'explorateur est la feuille
+   active, que le réglage est activé et que le défilement vers
+   le bas a demandé le masquage. Remonter ou revenir en haut
+   retire la classe et les barres reviennent en fondu. */
+.workspace-leaf.explorateur-feuille .view-header,
+.mobile-navbar {
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+body.explorateur-barres-masquees
+  .workspace-leaf.explorateur-feuille .view-header,
 body.explorateur-barres-masquees .mobile-navbar {
-  display: none !important;
-}
-body.explorateur-barres-masquees .workspace-leaf.explorateur-feuille,
-body.explorateur-barres-masquees .workspace-leaf.explorateur-feuille .workspace-leaf-content,
-body.explorateur-barres-masquees .workspace-leaf.explorateur-feuille .view-content {
-  padding: 0 !important;
-  margin: 0 !important;
-  background: #232629;
-}
-body.explorateur-barres-masquees .explorateur-lectures-cadre {
-  top: env(safe-area-inset-top, 0px);
-  height: calc(100% - env(safe-area-inset-top, 0px));
-}
-body.explorateur-barres-masquees .app-container,
-body.explorateur-barres-masquees .workspace {
-  background: #232629;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }

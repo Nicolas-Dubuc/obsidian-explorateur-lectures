@@ -273,6 +273,169 @@ function extraireCitations(livres) {
   return citations;
 }
 
+/* ---------- Édition chirurgicale du frontmatter ---------- */
+
+/*
+ * Le crayon ne doit jamais abîmer les métadonnées. processFrontMatter
+ * réécrit le YAML à sa façon et, si on lui donne une chaîne pour un
+ * champ qui était une liste, la liste devient un scalaire. Ici on
+ * édite les lignes du frontmatter directement : seuls les champs
+ * dont la valeur a réellement changé sont réécrits, rating_txt reste
+ * une liste YAML, les dates restent des dates, et toutes les autres
+ * lignes du fichier sont préservées octet pour octet. Si le
+ * frontmatter a une forme inattendue, on refuse proprement plutôt
+ * que de risquer une réécriture.
+ */
+function decouperFrontmatter(contenu) {
+  const texte = String(contenu);
+  const finLigne = texte.includes("\r\n") ? "\r\n" : "\n";
+  const lignes = texte.split(finLigne);
+  if (!lignes.length || lignes[0].trim() !== "---") return null;
+  let fermeture = -1;
+  for (let i = 1; i < lignes.length; i++) {
+    if (lignes[i].trim() === "---" || lignes[i].trim() === "...") {
+      fermeture = i;
+      break;
+    }
+  }
+  if (fermeture < 0) return null;
+  return { lignes, fermeture, finLigne };
+}
+
+function nettoyerScalaire(valeur) {
+  let v = String(valeur).trim();
+  if (v.length >= 2 &&
+      ((v[0] === '"' && v[v.length - 1] === '"') ||
+       (v[0] === "'" && v[v.length - 1] === "'"))) {
+    if (v[0] === '"') {
+      try { v = JSON.parse(v); } catch (e) { v = v.slice(1, -1); }
+    } else {
+      v = v.slice(1, -1).replace(/''/g, "'");
+    }
+  }
+  return chaine(v);
+}
+
+/*
+ * Repère les champs de premier niveau du frontmatter : pour chacun,
+ * l'index de sa ligne, la fin de son bloc (lignes indentées ou items
+ * de liste qui le suivent) et sa valeur lue, liste ou scalaire.
+ * Retourne null si une clé éditée apparaît en double.
+ */
+function champsFrontmatter(decoupe) {
+  const champs = new Map();
+  const { lignes, fermeture } = decoupe;
+  let i = 1;
+  while (i < fermeture) {
+    const m = lignes[i].match(/^([A-Za-z_][A-Za-z0-9_-]*):[ \t]?(.*)$/);
+    if (!m) { i++; continue; }
+    const cle = m[1];
+    let fin = i + 1;
+    while (fin < fermeture &&
+        (/^[ \t]/.test(lignes[fin]) || /^-[ \t]/.test(lignes[fin]))) {
+      fin++;
+    }
+    const brut = m[2].trim();
+    let valeur;
+    if (brut.startsWith("[") && brut.endsWith("]")) {
+      valeur = brut.slice(1, -1).split(",")
+        .map(nettoyerScalaire).filter(Boolean);
+    } else if (brut === "" && fin > i + 1) {
+      valeur = [];
+      for (let j = i + 1; j < fin; j++) {
+        const item = lignes[j].match(/^[ \t]*-[ \t]+(.*)$/);
+        if (item) {
+          const v = nettoyerScalaire(item[1]);
+          if (v) valeur.push(v);
+        }
+      }
+      if (!valeur.length) valeur = null;
+    } else {
+      valeur = nettoyerScalaire(brut);
+    }
+    if (champs.has(cle)) return null;
+    champs.set(cle, { debut: i, fin, valeur });
+    i = fin;
+  }
+  return champs;
+}
+
+function scalaireYaml(valeur) {
+  const v = String(valeur);
+  if (/^[^\s:#\[\]{},&*!|>'"%@`][^:#]*$/.test(v) &&
+      !/^(true|false|null|~|yes|no|on|off)$/i.test(v) &&
+      !/^-?\d+(\.\d+)?$/.test(v)) {
+    return v;
+  }
+  return JSON.stringify(v);
+}
+
+function lignesChamp(cle, valeur) {
+  if (Array.isArray(valeur)) {
+    if (!valeur.length) return [cle + ":"];
+    return [cle + ":"].concat(
+      valeur.map((v) => "  - " + scalaireYaml(v)));
+  }
+  if (valeur === null || valeur === undefined || valeur === "") {
+    return [cle + ":"];
+  }
+  if (typeof valeur === "number") return [cle + ": " + valeur];
+  return [cle + ": " + scalaireYaml(valeur)];
+}
+
+/*
+ * champs : { rating_num, rating_txt, started, finished } tels que le
+ * formulaire les envoie, rating_txt en texte séparé par des virgules.
+ * Seuls les champs modifiés par rapport au fichier sont réécrits.
+ * Sans aucun changement, le contenu retourné est identique.
+ */
+function appliquerEditionFrontmatter(contenu, champs) {
+  const decoupe = decouperFrontmatter(contenu);
+  if (!decoupe) {
+    throw new Error("frontmatter illisible, rien n'a été modifié.");
+  }
+  const existants = champsFrontmatter(decoupe);
+  if (!existants) {
+    throw new Error("frontmatter ambigu, rien n'a été modifié.");
+  }
+  const etiquettes = champs.rating_txt === null ||
+      champs.rating_txt === undefined
+    ? []
+    : String(champs.rating_txt).split(",")
+        .map((v) => v.trim()).filter(Boolean);
+  const demandes = [
+    ["rating_num",
+      champs.rating_num === undefined ? null : champs.rating_num,
+      (actuel) => entier(actuel)],
+    ["rating_txt", etiquettes, (actuel) => liste(actuel)],
+    ["started", champs.started || null, (actuel) => chaine(actuel)],
+    ["finished", champs.finished || null, (actuel) => chaine(actuel)],
+  ];
+  const { lignes, fermeture, finLigne } = decoupe;
+  const remplacements = [];
+  for (const [cle, nouvelle, lireActuelle] of demandes) {
+    const champ = existants.get(cle);
+    const actuelle = champ ? lireActuelle(champ.valeur)
+      : (cle === "rating_txt" ? [] : null);
+    const inchange = Array.isArray(nouvelle)
+      ? actuelle.length === nouvelle.length &&
+        actuelle.every((v, i) => v === nouvelle[i])
+      : actuelle === nouvelle;
+    if (inchange) continue;
+    remplacements.push({
+      debut: champ ? champ.debut : fermeture,
+      fin: champ ? champ.fin : fermeture,
+      lignes: lignesChamp(cle, nouvelle),
+    });
+  }
+  if (!remplacements.length) return String(contenu);
+  remplacements.sort((a, b) => b.debut - a.debut);
+  for (const r of remplacements) {
+    lignes.splice(r.debut, r.fin - r.debut, ...r.lignes);
+  }
+  return lignes.join(finLigne);
+}
+
 /* ---------- Édition du corps, en préservant le reste ---------- */
 
 /*
@@ -299,6 +462,9 @@ function appliquerEditionCorps(contenu, sections) {
       "^(#{1,4}[ \\t]+" + nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
       "[ \\t]*\\n)([\\s\\S]*?)(?=^#{1,4}[ \\t]+|(?![\\s\\S]))", "m");
     const m = corps.match(re);
+    if (m && m[2].trim() === nouveau) {
+      continue;
+    }
     if (m) {
       const remplacement = m[1] + (nouveau ? "\n" + nouveau + "\n\n" : "\n");
       corps = corps.slice(0, m.index) + remplacement +
@@ -320,33 +486,27 @@ function appliquerEditionCorps(contenu, sections) {
  * Hystérésis par accumulation : il faut descendre de 48 px de suite
  * (et être à plus de 120 px du haut) pour masquer, remonter de
  * 32 px de suite pour réafficher, et revenir à 80 px ou moins du
- * haut réaffiche toujours. Après chaque bascule, 450 ms de
- * refroidissement absorbent le saut de mise en page causé par
- * l'apparition ou la disparition des barres, pour éviter le
- * clignotement. Retourne vrai si l'état a changé.
+ * haut réaffiche toujours. Aucun refroidissement : depuis la
+ * v0.1.4 le basculement ne déplace plus rien à l'écran, donc il
+ * n'y a aucun saut de mise en page à absorber. Retourne vrai si
+ * l'état a changé.
  */
 const BARRES_HAUT_VISIBLE = 80;
 const BARRES_HAUT_MASQUAGE = 120;
 const BARRES_SEUIL_DESCENTE = 48;
 const BARRES_SEUIL_MONTEE = 32;
-const BARRES_REFROIDISSEMENT = 450;
 
 function creerEtatBarres() {
-  return { masquees: false, accumule: 0, refroidissementJusqua: 0 };
+  return { masquees: false, accumule: 0 };
 }
 
-function majEtatBarres(etat, haut, delta, maintenant) {
+function majEtatBarres(etat, haut, delta) {
   if (haut <= BARRES_HAUT_VISIBLE) {
     etat.accumule = 0;
     if (etat.masquees) {
       etat.masquees = false;
-      etat.refroidissementJusqua = maintenant + BARRES_REFROIDISSEMENT;
       return true;
     }
-    return false;
-  }
-  if (maintenant < etat.refroidissementJusqua) {
-    etat.accumule = 0;
     return false;
   }
   if (!delta) return false;
@@ -356,13 +516,11 @@ function majEtatBarres(etat, haut, delta, maintenant) {
       etat.accumule >= BARRES_SEUIL_DESCENTE) {
     etat.masquees = true;
     etat.accumule = 0;
-    etat.refroidissementJusqua = maintenant + BARRES_REFROIDISSEMENT;
     return true;
   }
   if (etat.masquees && etat.accumule <= -BARRES_SEUIL_MONTEE) {
     etat.masquees = false;
     etat.accumule = 0;
-    etat.refroidissementJusqua = maintenant + BARRES_REFROIDISSEMENT;
     return true;
   }
   return false;
@@ -482,7 +640,6 @@ class ExplorateurPlugin extends Plugin {
     this.minuteur = null;
     this.barresMasquees = false;
     this.etatBarres = creerEtatBarres();
-    this.barreMasqueeParNous = false;
 
     this.registerView(VIEW_TYPE, (leaf) => new ExplorateurView(leaf, this));
     this.addRibbonIcon("book-open", "Ouvrir l'explorateur de lectures",
@@ -509,6 +666,7 @@ class ExplorateurPlugin extends Plugin {
       () => this.majBarres()));
     this.registerEvent(this.app.workspace.on("layout-change",
       () => this.majBarres()));
+    this.restaurerNavigationNative();
     this.app.workspace.onLayoutReady(() => this.majBarres());
   }
 
@@ -524,23 +682,28 @@ class ExplorateurPlugin extends Plugin {
   }
 
   /*
-   * Barres dynamiques, comme les notes : le pont dans l'iframe
-   * rapporte le défilement, la machine à états décide, et quand
-   * les barres doivent disparaître, une classe sur body masque
-   * l'en-tête de la feuille et la barre de navigation mobile
-   * (styles.css) et décale l'iframe sous la zone sûre du haut.
-   * L'API interne mobileNavbar, quand elle existe, est aussi
-   * appelée pour les barres rendues hors du DOM par l'interface
-   * native. Tout est restauré dès que la feuille active change,
-   * que la vue se ferme, que le réglage est coupé ou que le
-   * plugin se décharge. En haut de la vue, barres toujours
-   * visibles, donc jamais prisonnier.
+   * Barres dynamiques, stabilité d'abord. Le pont dans l'iframe
+   * rapporte le défilement, la machine à états décide, et une
+   * classe sur body fait fondre l'en-tête de la feuille et la
+   * barre de navigation mobile en CSS seulement (styles.css).
+   * L'iframe garde une géométrie constante en tout temps, aucun
+   * redimensionnement, aucun décalage, donc aucun flash et aucun
+   * saut au basculement. On n'appelle plus l'API interne de
+   * masquage de la navigation : sur iPhone elle masquait aussi
+   * la barre de statut iOS, heure et batterie comprises. La
+   * barre de statut reste visible, sur le fond anthracite de
+   * l'interface, et le contenu utile reste sous la zone sûre
+   * grâce au padding interne constant de l'iframe (bridge.css).
+   * Tout est restauré dès que la feuille active change, que la
+   * vue se ferme, que le réglage est coupé ou que le plugin se
+   * décharge. En haut de la vue, barres toujours visibles, donc
+   * jamais prisonnier.
    */
   surDefilement(haut, delta) {
     if (!this.settings || !this.settings.pleinEcran) return;
     if (!this.vueActiveEstExplorateur()) return;
     const change = majEtatBarres(
-      this.etatBarres, Number(haut) || 0, Number(delta) || 0, Date.now());
+      this.etatBarres, Number(haut) || 0, Number(delta) || 0);
     if (change) this.majBarres();
   }
 
@@ -556,22 +719,26 @@ class ExplorateurPlugin extends Plugin {
     if (actif === this.barresMasquees) return;
     this.barresMasquees = actif;
     document.body.classList.toggle(CLASSE_BARRES_MASQUEES, actif);
+  }
+
+  /*
+   * Une seule restauration défensive au chargement et au
+   * déchargement, pour défaire un masquage laissé par une
+   * ancienne version du plugin. Aucun masquage par API ici.
+   */
+  restaurerNavigationNative() {
     const barre = this.app.mobileNavbar;
     try {
-      if (actif && barre && typeof barre.hideNavigation === "function") {
-        barre.hideNavigation();
-        this.barreMasqueeParNous = true;
-      } else if (!actif && this.barreMasqueeParNous && barre &&
-          typeof barre.restoreNavigation === "function") {
+      if (barre && typeof barre.restoreNavigation === "function") {
         barre.restoreNavigation();
-        this.barreMasqueeParNous = false;
       }
-    } catch (e) { /* API interne absente ou changée, le CSS reste. */ }
+    } catch (e) { /* API interne absente ou changée, rien à faire. */ }
   }
 
   retirerBarres() {
     this.reinitialiserBarres();
     this.majBarres();
+    this.restaurerNavigationNative();
     document.body.classList.remove(CLASSE_BARRES_MASQUEES);
     this.barresMasquees = false;
   }
@@ -694,22 +861,21 @@ class ExplorateurPlugin extends Plugin {
         throw new Error("date invalide : " + cle + ".");
       }
     }
-    await this.app.fileManager.processFrontMatter(fichier, (fm) => {
-      fm.rating_num = note === undefined ? null : note;
-      fm.rating_txt = champs.rating_txt || null;
-      fm.started = champs.started || null;
-      fm.finished = champs.finished || null;
-    });
     const propres = {};
     for (const nomSection of SECTIONS_EDITABLES) {
       if (sections && Object.prototype.hasOwnProperty.call(sections, nomSection)) {
         propres[nomSection] = sections[nomSection];
       }
     }
-    if (Object.keys(propres).length) {
-      await this.app.vault.process(fichier,
-        (contenu) => appliquerEditionCorps(contenu, propres));
-    }
+    const champsPropres = {
+      rating_num: note === undefined ? null : note,
+      rating_txt: champs.rating_txt || null,
+      started: champs.started || null,
+      finished: champs.finished || null,
+    };
+    await this.app.vault.process(fichier, (contenu) =>
+      appliquerEditionCorps(
+        appliquerEditionFrontmatter(contenu, champsPropres), propres));
   }
 
   async sauverReglages() {
@@ -774,6 +940,7 @@ module.exports._internes = {
   construireLivres,
   extraireCitations,
   appliquerEditionCorps,
+  appliquerEditionFrontmatter,
   construireHtml,
   extraireCorps,
   slugCouverture,

@@ -167,56 +167,86 @@ for (const [nom, attendu] of echantillons) {
       (attendu.couverture ? "présente" : "absente") : "introuvable");
 }
 
-/* Écriture sur copie temporaire : frontmatter simulé comme Obsidian
-   (réécriture des seules lignes touchées) plus édition des sections. */
+/* Écriture sur copie temporaire, par le chemin réel du plugin :
+   frontmatter chirurgical plus édition des sections. La cible est
+   une note dont rating_txt est une liste de deux étiquettes ou
+   plus, le cas qui a abîmé les métadonnées avant la v0.1.4. */
 const cible = reference.livres.find((l) =>
+  l.etiquettes.length >= 2 &&
   l.texte.includes("## Contexte") && l.texte.includes("## Impressions") &&
-  l.texte.includes("## Good quotes") && l.texte.includes("## Final note") &&
-  l.texte.includes("## Thèmes ajoutés")) ||
-  reference.livres.find((l) =>
-    l.texte.includes("## Contexte") && l.texte.includes("## Impressions") &&
-    l.texte.includes("## Good quotes") &&
-    l.texte.includes("## Final note"));
+  l.texte.includes("## Good quotes") && l.texte.includes("## Final note")) ||
+  reference.livres.find((l) => l.etiquettes.length >= 2);
 const original = fs.readFileSync(path.join(NOTES_DIR, cible.fichier), "utf-8");
 const copie = path.join(os.tmpdir(), "explorateur-note-test.md");
 fs.writeFileSync(copie, original);
-
-function fauxProcessFrontMatter(contenu, champs) {
-  let sortie = contenu;
-  for (const [cle, valeur] of Object.entries(champs)) {
-    const re = new RegExp("^" + cle + ":.*$", "m");
-    sortie = sortie.replace(re,
-      cle + ": " + (valeur === null ? "" : valeur));
-  }
-  return sortie;
-}
-let modifie = fauxProcessFrontMatter(fs.readFileSync(copie, "utf-8"), {
-  rating_num: 7, rating_txt: "test", started: "2026-01-02",
-  finished: "2026-01-20",
-});
-modifie = internes.appliquerEditionCorps(modifie, {
-  "Impressions": "Impression de test.",
-  "Final note": "Note finale de test.",
-});
 const segment = (texte, debut, fin) => {
   const i = texte.indexOf(debut);
   if (i < 0) return null;
   const j = fin ? texte.indexOf(fin, i + debut.length) : texte.length;
   return texte.slice(i, j < 0 ? texte.length : j);
 };
+const champsInchanges = {
+  rating_num: cible.note,
+  rating_txt: cible.etiquettes.join(", "),
+  started: cible.debut,
+  finished: cible.fin,
+};
+verifier("écriture : aucun champ modifié, fichier identique octet pour octet",
+  internes.appliquerEditionFrontmatter(original, champsInchanges) === original);
+let modifie = internes.appliquerEditionFrontmatter(original, {
+  rating_num: 7, rating_txt: champsInchanges.rating_txt,
+  started: "2026-01-02", finished: "2026-01-20",
+});
+modifie = internes.appliquerEditionCorps(modifie, {
+  "Impressions": "Impression de test.",
+  "Final note": "Note finale de test.",
+});
 verifier("écriture : rating et dates modifiés",
   /^rating_num: 7$/m.test(modifie) &&
+  /^started: 2026-01-02$/m.test(modifie) &&
   /^finished: 2026-01-20$/m.test(modifie));
+verifier("écriture : rating_txt inchangé reste la même liste, lignes intactes",
+  segment(modifie, "rating_txt:", "recommended_by:") ===
+    segment(original, "rating_txt:", "recommended_by:") &&
+  cible.etiquettes.every((e) =>
+    modifie.includes("\n  - " + e + "\n")));
+const etiquettesModifiees = internes.appliquerEditionFrontmatter(original, {
+  rating_num: cible.note,
+  rating_txt: cible.etiquettes.concat(["test"]).join(", "),
+  started: cible.debut, finished: cible.fin,
+});
+verifier("écriture : rating_txt modifié reste une liste YAML",
+  etiquettesModifiees.includes(
+    "rating_txt:\n" +
+    cible.etiquettes.concat(["test"]).map((e) => "  - " + e).join("\n") +
+    "\n") &&
+  !/^rating_txt: \S/m.test(etiquettesModifiees));
+const lignesDifferentes = (a, b) => {
+  const la = a.split("\n"), lb = b.split("\n");
+  const compte = (lignes) => {
+    const m = new Map();
+    for (const l of lignes) m.set(l, (m.get(l) || 0) + 1);
+    return m;
+  };
+  const ma = compte(la), mb = compte(lb);
+  const diff = [];
+  for (const [l, n] of ma) if ((mb.get(l) || 0) < n) diff.push("- " + l);
+  for (const [l, n] of mb) if ((ma.get(l) || 0) < n) diff.push("+ " + l);
+  return diff;
+};
+const diffFrontmatter = lignesDifferentes(original,
+  internes.appliquerEditionFrontmatter(original, {
+    rating_num: 7, rating_txt: champsInchanges.rating_txt,
+    started: "2026-01-02", finished: "2026-01-20",
+  }));
+verifier("écriture : seules les lignes des champs modifiés changent",
+  diffFrontmatter.length <= 8 &&
+  diffFrontmatter.every((l) =>
+    /^[-+] (rating_num|started|finished):/.test(l)),
+  diffFrontmatter.join(" | "));
 verifier("écriture : sections modifiées présentes",
   modifie.includes("Impression de test.") &&
   modifie.includes("Note finale de test."));
-verifier("écriture : tout avant Impressions intact, octet pour octet",
-  segment(modifie, "---", "## Impressions") ===
-    segment(original, "---", "## Impressions")
-      .replace(/^rating_num:.*$/m, "rating_num: 7")
-      .replace(/^rating_txt:.*$/m, "rating_txt: test")
-      .replace(/^started:.*$/m, "started: 2026-01-02")
-      .replace(/^finished:.*$/m, "finished: 2026-01-20"));
 verifier("écriture : ancien contenu des sections remplacé, pas empilé",
   segment(modifie, "## Impressions", "## Good quotes") ===
     "## Impressions\n\nImpression de test.\n\n");
@@ -231,6 +261,12 @@ verifier("écriture : Thèmes ajoutés intact si présent",
 verifier("écriture : section absente ajoutée à la fin",
   internes.appliquerEditionCorps("# Titre\n\n## Contexte\n\nX\n",
     { "Final note": "Y" }).endsWith("## Final note\n\nY\n"));
+let refusPropre = false;
+try {
+  internes.appliquerEditionFrontmatter("pas de frontmatter\n",
+    champsInchanges);
+} catch (e) { refusPropre = true; }
+verifier("écriture : frontmatter illisible refusé proprement", refusPropre);
 
 /* HTML de l'iframe : vues, pont, syntaxe des scripts, pas de lookbehind. */
 const html = internes.construireHtml(
@@ -276,11 +312,20 @@ verifier("barres dynamiques : classe body, en-tête et barre mobile masqués",
   mainJs.includes("pleinEcran: true") &&
   stylesCss.includes("body.explorateur-barres-masquees .mobile-navbar") &&
   stylesCss.includes(".view-header"));
-verifier("zone sûre du haut : iframe décalée sous la barre de statut",
-  stylesCss.includes(
-    "body.explorateur-barres-masquees .explorateur-lectures-cadre") &&
-  stylesCss.includes("top: env(safe-area-inset-top, 0px)") &&
-  stylesCss.includes("height: calc(100% - env(safe-area-inset-top, 0px))"));
+verifier("stabilité : géométrie constante, aucun décalage ni transition de mise en page",
+  !stylesCss.includes("env(safe-area-inset-top") &&
+  !/transition:[^;]*(top|height|margin|padding)/.test(stylesCss) &&
+  !stylesCss.includes("display: none") &&
+  stylesCss.includes("opacity: 0 !important") &&
+  stylesCss.includes("visibility: hidden !important"));
+verifier("zone sûre du haut : padding interne constant dans l'iframe",
+  html.includes(
+    ".app{padding-top:calc(18px + env(safe-area-inset-top, 0px))}") &&
+  html.includes(
+    ".barre-outils{top:calc(10px + env(safe-area-inset-top, 0px))}"));
+verifier("barre de statut préservée : aucun masquage natif de la navigation",
+  !mainJs.includes("hideNavigation") &&
+  mainJs.includes("restoreNavigation"));
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));
@@ -297,9 +342,7 @@ verifier("barres : visibles en haut, petit défilement sans effet",
   etat.masquees === false);
 verifier("barres : descente franche au-delà de 120 masque",
   maj(130, 70, 20) === true && etat.masquees === true);
-verifier("barres : refroidissement absorbe le saut de mise en page",
-  maj(90, -40, 100) === false && etat.masquees === true);
-verifier("barres : remontée de 32 après refroidissement réaffiche",
+verifier("barres : remontée de 32 réaffiche sans délai",
   maj(200, -20, 600) === false && maj(180, -20, 650) === true &&
   etat.masquees === false);
 verifier("barres : accumulation cassée par un changement de sens",

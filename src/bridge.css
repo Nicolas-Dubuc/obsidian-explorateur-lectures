@@ -1,6 +1,16 @@
 /* Pont plugin : actions discrètes et panneau d'édition injectés dans
    la fiche livre. Réutilise les variables du gabarit (anthracite,
    bordeaux, turquoise). Aucun encadré autour des actions. */
+
+/* Zone sûre du haut, en permanence et sans variation : l'iframe
+   touche le haut de l'écran, son fond anthracite remplit la zone
+   de la barre de statut iOS, qui reste visible, et le contenu
+   utile commence toujours sous cette zone. Aucun décalage au
+   basculement des barres Obsidian, donc aucun flash. */
+.app{padding-top:calc(18px + env(safe-area-inset-top, 0px))}
+.barre-outils{top:calc(10px + env(safe-area-inset-top, 0px))}
+#progression{top:env(safe-area-inset-top, 0px)}
+.feuille{padding-top:calc(10px + env(safe-area-inset-top, 0px))}
 .pont{margin:8px 0 2px}
 .pont-actions{display:flex;justify-content:flex-end;gap:2px}
 .pont-icone{width:44px;height:44px;min-width:44px;border:0;
