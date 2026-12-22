@@ -7,7 +7,8 @@
    l'en-tete Obsidian, qui reste au-dessus d'elle dans
    l'empilement : en-tete visible, elle couvre sa bande et ses
    boutons restent cliquables, et un masque anthracite dans
-   l'iframe, du haut de l'ecran au bas reel de l'en-tete,
+   l'iframe, du haut de l'ecran a 8 px sous le bas reel de
+   l'en-tete, pour ne pas couper le bas de ses boutons ronds,
    empeche le contenu defilant de passer derriere eux. Quand
    l'en-tete disparait en fondu, le masque fond avec elle et
    la barre Filtres, transparente, monte tranquillement juste
@@ -23,13 +24,61 @@
 .app{padding-top:calc(var(--bas-entete) + 8px)}
 body.vue-epoques .app{padding-top:0}
 .masque-haut{position:fixed;top:0;left:0;right:0;z-index:39;
-  height:var(--bas-entete);background:var(--fond);
+  height:calc(var(--bas-entete) + 8px);background:var(--fond);
   pointer-events:none;transition:opacity .25s ease}
 body.barres-masquees .masque-haut{opacity:0}
 .barre-outils{top:calc(var(--bas-entete) + 4px);
   transition:transform .25s ease}
 body.barres-masquees .barre-outils{
   transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
+
+/* Haut compact, experience : quand les barres Obsidian sont
+   masquees, la barre Filtres monte dans le bas de la bande de
+   statut et rapetisse, boutons de 34 px, texte Filtres replie,
+   compteur reduit a chiffre plus livres, le tout centre entre
+   l'heure a gauche et les icones a droite, avec un petit flou
+   de contenu progressif vers le bord superieur. L'heure et la
+   batterie sont la barre de statut native iOS : le CSS ne peut
+   pas la masquer, et l'API interne qui le faisait causait le
+   flash et la bande grise retires en v0.1.4, donc on ne la
+   touche pas, les controles compacts vivent a cote et juste
+   sous elle, jamais derriere l'heure ni la batterie. Le flou
+   est un flou de contenu, aucun degrade de couleur, fond
+   anthracite. Hauteur de la rangee constante, 44 px, donc
+   aucun saut de geometrie du contenu, transitions de 0,25 s
+   synchronisees avec le haut et le bas dynamiques, retour au
+   format normal quand les barres reapparaissent. Mobile
+   seulement, le rail iPad ne change pas. */
+.flou-haut{position:fixed;top:0;left:0;right:0;z-index:38;
+  height:calc(var(--zone-sure) + 22px);pointer-events:none;
+  opacity:0;transition:opacity .25s ease;
+  backdrop-filter:blur(14px) saturate(1.05);
+  -webkit-backdrop-filter:blur(14px) saturate(1.05);
+  mask-image:linear-gradient(to bottom,#000 45%,transparent 100%);
+  -webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent 100%)}
+body.barres-masquees .flou-haut{opacity:1}
+body.vue-epoques .flou-haut{opacity:0}
+.barre-permanente{height:44px;transition:padding .25s ease}
+.texte-filtres,.compte-suffixe{display:inline-block;overflow:hidden;
+  white-space:nowrap;vertical-align:bottom;max-width:80px;opacity:1;
+  transition:max-width .25s ease,opacity .25s ease}
+.bouton-filtres{transition:min-height .25s ease,padding .25s ease}
+.bouton-reinitialiser{transition:width .25s ease,height .25s ease}
+.compte-visibles{transition:padding .25s ease,font-size .25s ease}
+@media (max-width:759px){
+  body.barres-masquees .barre-outils{
+    transform:translateY(calc(19px - var(--bas-entete)))}
+  body.barres-masquees .barre-permanente{
+    padding-left:104px;padding-right:64px}
+  body.barres-masquees .bouton-filtres{min-height:34px;padding:0 10px}
+  body.barres-masquees .texte-filtres,
+  body.barres-masquees .compte-suffixe{max-width:0;opacity:0}
+  body.barres-masquees .bouton-filtres .compteur{
+    min-width:20px;height:20px;font-size:11.5px}
+  body.barres-masquees .bouton-reinitialiser{width:34px;height:34px}
+  body.barres-masquees .bouton-reinitialiser svg{width:16px;height:16px}
+  body.barres-masquees .compte-visibles{padding:6px 10px;font-size:12.5px}
+}
 /* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
    elle monte juste sous la zone sure comme la barre Filtres. */
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
@@ -52,8 +101,13 @@ body.barres-masquees .chrono-entete{
    au-dessus de l'en-tête par un bandeau opaque : le texte de la
    note ne passe plus derrière de façon sale, rien ne passe sous
    l'heure, le X reste cliquable, géométrie du contenu stable.
-   La poignée disparaît, le bandeau couvre sa zone. */
-.feuille{padding-top:calc(var(--zone-sure) + 6px)}
+   La poignée disparaît, le bandeau couvre sa zone. Le bandeau
+   s'étend de 20 px de chaque côté, exactement la marge de la
+   feuille, jamais au-delà : c'est ce dépassement, combiné à
+   l'ancienne marge négative de l'en-tête, qui rendait la
+   fiche défilable de gauche à droite. */
+.feuille{padding-top:calc(var(--zone-sure) + 6px);
+  overflow-x:hidden;max-width:100%}
 .feuille .poignee{display:none}
 .entete-detail{transition:transform .25s ease}
 .entete-detail::before{content:"";position:absolute;left:-20px;right:-20px;

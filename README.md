@@ -219,7 +219,13 @@ transparente, l'en-tête Époques et l'en-tête de la fiche d'un
 livre siègent juste sous l'en-tête
 Obsidian, montent tranquillement juste sous la barre de statut
 quand il disparaît, et redescendent quand il réapparaît, le
-contenu défilant dessous sans panneau gris. Les positions sont
+contenu défilant dessous sans panneau gris. Sur téléphone, la
+barre Filtres va plus loin quand les barres sont masquées : elle
+rapetisse et monte dans le bas de la bande de statut, entre
+l'heure et les icônes, compteur réduit au nombre de livres, avec
+un petit flou de contenu progressif vers le bord supérieur.
+L'heure et la batterie restent celles du téléphone, natives,
+jamais masquées par le plugin. Les positions sont
 mesurées dans l'interface d'Obsidian à l'ouverture et aux
 changements de mise en page, jamais supposées, parce que la
 vue peut commencer bien plus bas que l'en-tête selon l'appareil. La rétrospective de l'année passe en plein

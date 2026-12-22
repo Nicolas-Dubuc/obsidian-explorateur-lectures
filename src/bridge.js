@@ -785,6 +785,11 @@
   masqueHaut.className = "masque-haut";
   masqueHaut.setAttribute("aria-hidden", "true");
   document.body.appendChild(masqueHaut);
+  /* Flou progressif du haut compact, voir bridge.css. */
+  var flouHaut = document.createElement("div");
+  flouHaut.className = "flou-haut";
+  flouHaut.setAttribute("aria-hidden", "true");
+  document.body.appendChild(flouHaut);
   /* En-tete Epoques : la scene a une perspective, qui piege le
      positionnement fixe de ses enfants et le decalait d'autant.
      On le sort vers body, ou fixe veut dire ecran, avec un

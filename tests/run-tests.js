@@ -434,7 +434,7 @@ verifier("haut adaptatif : géométrie mesurée, Filtres sous l'en-tête réel",
   html.includes(
     "transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))") &&
   html.includes(".masque-haut{position:fixed") &&
-  html.includes("height:var(--bas-entete)") &&
+  html.includes("height:calc(var(--bas-entete) + 8px)") &&
   html.includes("body.barres-masquees .masque-haut{opacity:0}") &&
   html.includes("basEntete") && html.includes("zoneSureHaut") &&
   html.includes("chrono-entete-reelle") &&
@@ -488,6 +488,45 @@ verifier("v0.2.5 : en-tête de fiche dynamique, bandeau opaque",
 verifier("v0.2.5 : Époques clippé sous l'en-tête, rien hors frise",
   html.includes(".chrono-scene{clip-path:inset(74px 0 0 0)}") &&
   geoCaptures.basEntete + 74 === 194);
+
+/* v0.2.6, captures du 22 déc. 2026 à minuit : boutons de
+   l'en-tête coupés par le masque, haut compact demandé, fiche
+   défilable de gauche à droite. Géométrie : bas d'en-tête 120,
+   boutons ronds jusqu'à environ 124, masque à 128. Compact :
+   barre à y 23, contrôles de 34 px centrés dans la rangée de
+   44, donc y 36 à 70, sous l'îlot dynamique qui finit vers
+   34, à droite de l'heure, compteur fini avant les icônes.
+   Fiche : bandeau de 20 px de chaque côté, exactement la
+   marge, en-tête sans marge négative, débordement nul. */
+verifier("v0.2.6 : masque baissé de 8 px sous le bas de l'en-tête",
+  html.includes("height:calc(var(--bas-entete) + 8px)") &&
+  geoCaptures.basEntete + 8 === 128);
+verifier("v0.2.6 : haut compact, boutons rapetissés dans la bande de statut",
+  html.includes("body.barres-masquees .barre-outils{\n" +
+    "    transform:translateY(calc(19px - var(--bas-entete)))}") &&
+  html.includes("padding-left:104px;padding-right:64px") &&
+  html.includes("body.barres-masquees .bouton-filtres{min-height:34px") &&
+  html.includes("body.barres-masquees .bouton-reinitialiser{width:34px;height:34px}") &&
+  html.includes(".barre-permanente{height:44px") &&
+  geoCaptures.basEntete + 4 + (19 - geoCaptures.basEntete) === 23);
+verifier("v0.2.6 : compteur compact chiffre plus livres, exact",
+  html.includes('class="compte-suffixe"') &&
+  html.includes("body.barres-masquees .compte-suffixe{max-width:0;opacity:0}") &&
+  html.includes('"<b>" + liste.length + "</b> "'));
+verifier("v0.2.6 : flou progressif de contenu, heure native intacte",
+  html.includes(".flou-haut{position:fixed") &&
+  html.includes("backdrop-filter:blur(14px)") &&
+  html.includes("body.barres-masquees .flou-haut{opacity:1}") &&
+  html.includes("body.vue-epoques .flou-haut{opacity:0}") &&
+  html.includes('flouHaut.className = "flou-haut"') &&
+  !mainJs.includes("hideNavigation"));
+verifier("v0.2.6 : fiche sans défilement horizontal, X au bord du contenu",
+  html.includes("overflow-y:auto;overflow-x:hidden;max-width:100%") &&
+  html.includes("gap:10px;margin:0 0 8px;padding:10px 0") &&
+  html.includes(".bouton-rond.bouton-fermer{margin-left:auto;flex:0 0 auto;width:44px;height:44px}") &&
+  html.includes(".entete-detail::before{content:\"\";position:absolute;left:-20px;right:-20px;") &&
+  !html.includes("margin:0 -6px 8px") &&
+  html.includes(".collection-couvertures{display:flex;gap:8px;height:108px;margin:12px 0 10px;overflow-x:auto;"));
 verifier("haut transparent : aucun panneau gris, contrôles en verre",
   html.includes("background:transparent}") &&
   !html.includes(".barre-outils{position:sticky;top:10px;z-index:40;" +
@@ -554,8 +593,11 @@ verifier("barres : accumulation cassée par un changement de sens",
 verifier("barres : retour en haut réaffiche toujours",
   maj(400, 60, 2000) === true && etat.masquees === true &&
   maj(40, -360, 2100) === true && etat.masquees === false);
-verifier("aucun dégradé dans les styles du plugin",
-  !/gradient/.test(stylesCss) && !/gradient/.test(html.split(".pont{")[1] || ""));
+verifier("aucun dégradé de couleur, seul le masque du flou progressif",
+  !/gradient/.test(stylesCss) &&
+  (html.match(/gradient/g) || []).length === 2 &&
+  html.includes("mask-image:linear-gradient(to bottom,#000 45%,transparent 100%)") &&
+  !/background:[^;}]*gradient/.test(html));
 verifier("aucun config.json lu ni mentionné",
   !mainJs.includes("config.json") &&
   !fs.readFileSync(path.join(RACINE, "README.md"), "utf-8")
