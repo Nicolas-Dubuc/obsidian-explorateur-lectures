@@ -402,6 +402,14 @@ verifier("v0.3.3 : barre d'ajout segmentée, champ intégré",
   html.includes(".barre-envoyer{flex:0 0 auto;width:34px;height:34px") &&
   html.includes("envoiEnCours") &&
   html.includes("visualViewport"));
+verifier("v0.3.4 : pastille segmentée qui glisse, placeholder au focus",
+  html.includes("barre-segment-pastille") &&
+  html.includes("transition:transform .25s ease") &&
+  html.includes('data-destination="Citations"]') &&
+  html.includes("function majPlaceholder()") &&
+  html.includes('champ.addEventListener("focus", function(){\n' +
+    "      majPlaceholder();") &&
+  !html.includes("majDestination();\n        champ.focus();"));
 verifier("v0.3.2 : sections touchables, toucher franc seulement",
   html.includes("section-touchable") &&
   html.includes("dx > 10 || dy > 10 || duree > 600") &&
@@ -1041,6 +1049,39 @@ async function testsAjout() {
   verifier("source en échec : l'autre répond, erreur rapportée",
     sourceTombee.candidats.length === 1 &&
     Boolean(sourceTombee.erreursSources.bnf));
+
+  /* Sources en parallèle : BnF lente ne bloque pas Open
+     Library, le total reste sous la somme des deux délais. */
+  const lent = (motif, reponse, ms) => [motif, reponse, ms];
+  const httpLent = (routes) => async (url) => {
+    for (const [motif, reponse, ms] of routes) {
+      if (url.includes(motif)) {
+        await new Promise((r) => setTimeout(r, ms || 0));
+        return { statut: reponse.statut || 200,
+          texte: reponse.texte || "",
+          json: reponse.json !== undefined ? reponse.json : null,
+          arrayBuffer: null, entetes: {} };
+      }
+    }
+    return { statut: 404, texte: "", json: null, arrayBuffer: null };
+  };
+  const debutPar = Date.now();
+  const parallele = await internes.chercherLivre(
+    { isbn: "9781234567897" },
+    httpLent([
+      lent("catalogue.bnf.fr", { texte: xmlBnf([NOTICE_FUSION]) }, 300),
+      lent("/authors/OL1A.json", { json: { name: "Jeanne Exemple" } }, 10),
+      lent("openlibrary.org/isbn/", { json: EDITION_OL_FUSION }, 300),
+    ]));
+  verifier("v0.3.4 : BnF et Open Library en parallèle",
+    parallele.candidats.length === 1 &&
+    Date.now() - debutPar < 550,
+    String(Date.now() - debutPar));
+  verifier("v0.3.4 : fetch webview d'abord, requestUrl en repli",
+    mainJs.includes('transport: "fetch"') &&
+    mainJs.includes('transport: "requestUrl"') &&
+    mainJs.includes("TIMEOUT_RECHERCHE = 20000") &&
+    mainJs.includes("sans réponse après"));
 
   /* Édition audio détectée par format et narrateur. */
   const audio = await internes.chercherLivre(

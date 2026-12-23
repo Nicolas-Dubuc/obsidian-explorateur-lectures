@@ -442,6 +442,8 @@
       'aria-live="polite"></p>' +
       '<div class="barre-segment" role="group" ' +
       'aria-label="Destination de l’ajout">' +
+      '<span class="barre-segment-pastille" ' +
+      'aria-hidden="true"></span>' +
       '<button type="button" class="barre-segment-choix" ' +
       'data-destination="Impressions" aria-pressed="true">' +
       'Impressions</button>' +
@@ -460,11 +462,18 @@
     var envoyerBouton = document.getElementById("barre-envoyer");
     var envoiEnCours = false;
     function majDestination(){
+      /* Seul l'indicateur bouge au basculement, pastille qui
+         glisse. Le placeholder ne change qu'à la prise de
+         focus du champ, demande de Nicolas le 22 déc. 2026. */
       choixDestination.forEach(function(b){
         var actif = b.dataset.destination === edition.destination;
         b.classList.toggle("active", actif);
         b.setAttribute("aria-pressed", actif ? "true" : "false");
       });
+      barre.querySelector(".barre-segment")
+        .dataset.destination = edition.destination;
+    }
+    function majPlaceholder(){
       champ.placeholder = edition.destination === "Citations"
         ? "Écris ta citation…" : "Écris ton impression…";
       champ.setAttribute("aria-label", champ.placeholder);
@@ -478,7 +487,6 @@
       b.addEventListener("click", function(){
         edition.destination = b.dataset.destination;
         majDestination();
-        champ.focus();
       });
     });
     champ.addEventListener("input", majChamp);
@@ -498,6 +506,7 @@
       window.visualViewport.addEventListener("scroll", placerBarre);
     }
     champ.addEventListener("focus", function(){
+      majPlaceholder();
       window.setTimeout(placerBarre, 60);
     });
     champ.addEventListener("blur", function(){
@@ -543,6 +552,7 @@
       });
     });
     majDestination();
+    majPlaceholder();
     majChamp();
     placerBarre();
   }

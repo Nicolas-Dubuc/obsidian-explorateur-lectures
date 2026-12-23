@@ -819,14 +819,20 @@ function construireHtml(donnees, ecriture, fichierOuvert) {
  * Sources gratuites sans clé : BnF SRU Dublin Core pour les
  * éditions françaises, Open Library pour l'anglais et les
  * couvertures. Pas de Google Books par défaut, quota sans clé
- * épuisé aux tests du prototype. Les requêtes partent du plugin
- * par requestUrl, jamais de l'iframe, pour éviter les blocages
- * CORS du webview iOS. Une source en échec n'empêche jamais
- * l'autre, et chaque champ garde sa provenance.
+ * épuisé aux tests du prototype. Les requêtes partent du plugin,
+ * jamais de l'iframe. Transport : fetch du webview d'abord,
+ * CORS permissif vérifié sur BnF et Open Library le 22 déc.
+ * 2026, environ 1 s par requête depuis un centre de données,
+ * requestUrl natif en repli seulement, car sur iOS il traîne
+ * hors du réseau du webview, même constat que les couvertures
+ * en v0.3.3, BnF déclarée sans réponse alors que le service
+ * répond vite. Les deux sources partent en parallèle, une
+ * source lente ne bloque jamais l'autre, et chaque champ
+ * garde sa provenance.
  */
 const UA_RECHERCHE =
   "explorateur-lectures/0.2 (notes de lecture Obsidian; usage personnel)";
-const TIMEOUT_RECHERCHE = 10000;
+const TIMEOUT_RECHERCHE = 20000;
 /* Couvertures, v0.3.3 : aucun timeout impose par nous. Sur iOS,
    requestUrl passe par le pont natif Capacitor, hors du cache
    et du reseau du webview qui affiche pourtant l'image dans la
@@ -980,10 +986,24 @@ function poserChamp(c, champ, valeur, source) {
  * prend pas de timeout, la requête peut continuer en arrière-plan,
  * mais l'interface n'attend jamais plus de 10 secondes par requête.
  */
-function creerClientRecherche(httpGet, surEtat) {
+function creerClientRecherche(httpGet, surEtat, natifSeulement) {
   const journal = [];
   const cacheAuteurs = new Map();
   const brut = httpGet || (async (url) => {
+    if (!natifSeulement && typeof fetch === "function") {
+      try {
+        const rep = await fetch(url, {
+          method: "GET",
+          headers: { "Accept": "application/json, text/xml, */*" },
+        });
+        if (rep.status >= 500) throw new Error("http " + rep.status);
+        const texte = await rep.text();
+        let json = null;
+        try { json = JSON.parse(texte); } catch (e) { /* XML */ }
+        return { statut: rep.status, texte, json,
+          arrayBuffer: null, entetes: {}, transport: "fetch" };
+      } catch (e) { /* repli natif ci-dessous */ }
+    }
     const rep = await requestUrl({
       url, method: "GET", headers: { "User-Agent": UA_RECHERCHE },
       throw: false,
@@ -991,7 +1011,7 @@ function creerClientRecherche(httpGet, surEtat) {
     return {
       statut: rep.status, texte: rep.text,
       json: rep.json, arrayBuffer: rep.arrayBuffer,
-      entetes: rep.headers || {},
+      entetes: rep.headers || {}, transport: "requestUrl",
     };
   });
   async function get(source, url, timeoutMs) {
@@ -1375,25 +1395,28 @@ async function chercherLivre(requete, httpGet, surEtat) {
     isbn13 = formes.isbn13;
     resume.isbn10 = formes.isbn10;
     resume.isbn13 = formes.isbn13;
-    candidats = candidats.concat(
-      await bnfParIsbn(client, formes.isbn10, formes.isbn13));
-    candidats = candidats.concat(
-      await olParIsbn(client, formes.isbn10, formes.isbn13));
+    const [parBnf, parOl] = await Promise.all([
+      bnfParIsbn(client, formes.isbn10, formes.isbn13),
+      olParIsbn(client, formes.isbn10, formes.isbn13),
+    ]);
+    candidats = candidats.concat(parBnf, parOl);
     if (titreClassement &&
         !candidats.some((c) => c.isbn13 === isbn13)) {
       resume.secours_titre = { titre: titreClassement, auteur };
-      candidats = candidats.concat(
-        await bnfParTitre(client, titreClassement, auteur));
-      candidats = candidats.concat(
-        await olParTitre(client, titreClassement, auteur));
+      const [secBnf, secOl] = await Promise.all([
+        bnfParTitre(client, titreClassement, auteur),
+        olParTitre(client, titreClassement, auteur),
+      ]);
+      candidats = candidats.concat(secBnf, secOl);
     }
   } else if (titreClassement) {
     resume.titre = titreClassement;
     resume.auteur = auteur;
-    candidats = candidats.concat(
-      await bnfParTitre(client, titreClassement, auteur));
-    candidats = candidats.concat(
-      await olParTitre(client, titreClassement, auteur));
+    const [parBnf, parOl] = await Promise.all([
+      bnfParTitre(client, titreClassement, auteur),
+      olParTitre(client, titreClassement, auteur),
+    ]);
+    candidats = candidats.concat(parBnf, parOl);
   } else {
     throw new Error("Donner un ISBN ou un titre.");
   }
@@ -1410,7 +1433,9 @@ async function chercherLivre(requete, httpGet, surEtat) {
   for (const entree of client.journal) {
     if (entree.statut !== 200) {
       erreurs[entree.source] = entree.statut === 0
-        ? "injoignable ou trop lente"
+        ? (entree.erreur === "timeout"
+          ? "sans réponse après " + entree.secondes + " s"
+          : "injoignable, " + (entree.erreur || "erreur réseau"))
         : "réponse " + entree.statut;
     }
   }
@@ -1722,7 +1747,7 @@ function transportImageCouverture(url, options) {
    l'annulation abandonne l'attente sans pouvoir couper la
    requete native, dont le resultat est ignore. */
 async function transportRequestUrlCouverture(url, options) {
-  const client = creerClientRecherche(null, null);
+  const client = creerClientRecherche(null, null, true);
   const attente = client.get("couverture", url, null);
   if (!options.controle) return attente;
   return Promise.race([

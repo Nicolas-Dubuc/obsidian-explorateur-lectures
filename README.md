@@ -104,7 +104,9 @@ le cellulaire et le geste le plus fréquent, ajouter.
 
 Ajout au pouce : une barre fixe en bas de fiche, contrôle
 segmenté Impressions et Citations, les deux choix toujours
-visibles, champ intégré sans boîte séparée. Taper, envoyer, le paragraphe s'ajoute en fin de la
+visibles, pastille de sélection qui glisse, champ intégré sans
+boîte séparée, texte d'aide du champ mis à jour à la prise de
+focus seulement. Taper, envoyer, le paragraphe s'ajoute en fin de la
 section visée, avant le titre suivant, sans jamais réécrire le
 texte existant. Le fichier est relu au moment d'écrire, une
 citation reçoit le préfixe de bloc Markdown à chaque ligne, une
@@ -191,8 +193,11 @@ Un champ accepte un ISBN, avec ou sans tirets, ou un titre, avec
 auteur optionnel et langue cherchée. Deux sources gratuites sans
 clé sont interrogées depuis le plugin : le catalogue de la BnF,
 excellent sur les éditions françaises imprimées, et Open Library,
-fort en anglais et pour les couvertures. Une source lente ou
-muette n'empêche jamais l'autre de répondre.
+fort en anglais et pour les couvertures. Les deux sources sont
+interrogées en parallèle par le réseau du webview, le transport
+natif d'Obsidian en repli seulement. Une source lente ou muette
+n'empêche jamais l'autre de répondre, et le message nomme la
+source sans réponse avec le temps écoulé.
 
 Les candidats fusionnés des deux sources montrent couverture,
 éditeur, date, pages, langue et ISBN, avec badge « ISBN exact »
