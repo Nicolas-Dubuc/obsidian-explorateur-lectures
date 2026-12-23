@@ -440,23 +440,33 @@
     barre.innerHTML =
       '<p class="barre-ajout-statut" id="barre-ajout-statut" ' +
       'aria-live="polite"></p>' +
+      '<div class="barre-segment" role="group" ' +
+      'aria-label="Destination de l’ajout">' +
+      '<button type="button" class="barre-segment-choix" ' +
+      'data-destination="Impressions" aria-pressed="true">' +
+      'Impressions</button>' +
+      '<button type="button" class="barre-segment-choix" ' +
+      'data-destination="Citations" aria-pressed="false">' +
+      'Citations</button></div>' +
       '<div class="barre-ajout-ligne">' +
-      '<button type="button" class="barre-destination" ' +
-      'id="barre-destination" aria-label="Destination de l’ajout">' +
-      "</button>" +
       '<textarea id="barre-ajout-champ" rows="1"></textarea>' +
       '<button type="button" class="barre-envoyer" ' +
       'id="barre-envoyer" aria-label="Envoyer" disabled>↑</button>' +
       "</div>";
     document.body.appendChild(barre);
-    var destination = document.getElementById("barre-destination");
+    var choixDestination =
+      barre.querySelectorAll(".barre-segment-choix");
     var champ = document.getElementById("barre-ajout-champ");
     var envoyerBouton = document.getElementById("barre-envoyer");
     var envoiEnCours = false;
     function majDestination(){
-      destination.textContent = edition.destination;
+      choixDestination.forEach(function(b){
+        var actif = b.dataset.destination === edition.destination;
+        b.classList.toggle("active", actif);
+        b.setAttribute("aria-pressed", actif ? "true" : "false");
+      });
       champ.placeholder = edition.destination === "Citations"
-        ? "Ajouter une citation…" : "Ajouter une impression…";
+        ? "Écris ta citation…" : "Écris ton impression…";
       champ.setAttribute("aria-label", champ.placeholder);
     }
     function majChamp(){
@@ -464,11 +474,12 @@
       champ.style.height = "auto";
       champ.style.height = Math.min(champ.scrollHeight, 120) + "px";
     }
-    destination.addEventListener("click", function(){
-      edition.destination = edition.destination === "Impressions"
-        ? "Citations" : "Impressions";
-      majDestination();
-      champ.focus();
+    choixDestination.forEach(function(b){
+      b.addEventListener("click", function(){
+        edition.destination = b.dataset.destination;
+        majDestination();
+        champ.focus();
+      });
     });
     champ.addEventListener("input", majChamp);
     /* Barre au-dessus du clavier : visualViewport donne la hauteur
@@ -619,6 +630,7 @@
     mode: "ajout",
     livreCible: null,
     couvertureChangee: false,
+    telechargement: null,
   };
 
   function categoriesExistantes(){
@@ -718,6 +730,78 @@
     lancerRecherche(ajout.saisie, null);
   }
 
+  /* Progression d'un telechargement de couverture, v0.3.3 :
+     aucun timeout impose, donc etape, transport, octets et
+     temps ecoule visibles, bouton Annuler toujours present.
+     Le plugin rapporte les etapes, le pont tient l'horloge. */
+  function demarrerProgresTelechargement(id, statutId, libelle){
+    terminerProgresTelechargement();
+    ajout.telechargement = {
+      id: id, statutId: statutId, libelle: libelle,
+      debut: Date.now(), dernier: null, annulationDemandee: false,
+      minuteur: null,
+    };
+    afficherProgresTelechargement();
+    ajout.telechargement.minuteur = window.setInterval(
+      afficherProgresTelechargement, 250);
+  }
+
+  function afficherProgresTelechargement(){
+    var t = ajout.telechargement;
+    if(!t) return;
+    var statut = document.getElementById(t.statutId);
+    if(!statut) return;
+    var secondes = Math.floor((Date.now() - t.debut) / 1000);
+    var d = t.dernier || {};
+    var etape = t.annulationDemandee ? "Annulation…"
+      : d.etape === "verification" ? "Vérification de l’image"
+      : d.etape === "octets" ? "Réception de l’image"
+      : d.etape === "repli" ? "Autre chemin essayé"
+      : "Connexion à la source";
+    var details = [];
+    if(d.libelle) details.push(d.libelle);
+    if(d.variante && d.variantes > 1){
+      details.push("variante " + d.variante + " sur " + d.variantes);
+    }
+    if(d.octets){
+      details.push(Math.max(1, Math.round(d.octets / 1024)) +
+        " Ko reçus");
+    }
+    details.push(secondes + " s");
+    var pourcent = d.total && d.octets
+      ? Math.min(100, Math.round(d.octets * 100 / d.total)) : null;
+    statut.className = "pont-statut telechargement";
+    statut.innerHTML =
+      '<span class="telechargement-texte">' +
+      echapper(t.libelle + " · " + etape +
+        (details.length ? " · " + details.join(" · ") : "")) +
+      '</span>' +
+      '<span class="telechargement-piste" aria-hidden="true">' +
+      '<span class="telechargement-remplissage' +
+      (pourcent === null ? " indetermine" : "") + '"' +
+      (pourcent === null ? "" :
+        ' style="width:' + pourcent + '%"') +
+      '></span></span>' +
+      '<button type="button" class="telechargement-annuler"' +
+      (t.annulationDemandee ? " disabled" : "") +
+      '>Annuler</button>';
+    var bouton = statut.querySelector(".telechargement-annuler");
+    if(bouton){
+      bouton.addEventListener("click", function(){
+        t.annulationDemandee = true;
+        envoyer({type: "explorateur:annuler-telechargement",
+                 id: t.id});
+        afficherProgresTelechargement();
+      });
+    }
+  }
+
+  function terminerProgresTelechargement(){
+    var t = ajout.telechargement;
+    if(t && t.minuteur) window.clearInterval(t.minuteur);
+    ajout.telechargement = null;
+  }
+
   function choisirCouverture(c){
     var statut = document.getElementById("ajout-statut-candidats");
     var refuser = function(message){
@@ -738,10 +822,8 @@
       return;
     }
     ajout.idRequete++;
-    if(statut){
-      statut.textContent = "Téléchargement de la couverture…";
-      statut.className = "pont-statut";
-    }
+    demarrerProgresTelechargement(ajout.idRequete,
+      "ajout-statut-candidats", "Couverture");
     envoyer({type: "explorateur:changer-couverture",
              id: ajout.idRequete,
              fichier: ajout.livreCible.fichier,
@@ -781,6 +863,11 @@
   }
 
   function fermerAjout(){
+    if(ajout.telechargement){
+      envoyer({type: "explorateur:annuler-telechargement",
+               id: ajout.telechargement.id});
+      terminerProgresTelechargement();
+    }
     var voile = document.getElementById("ajout-livre");
     if(voile) voile.remove();
     envoyer({type: "explorateur:ajout-ferme",
@@ -1242,8 +1329,13 @@
       tome: tome ? Number(tome) : null,
     };
     ajout.idRequete++;
-    statut.textContent = "Création…";
-    statut.className = "pont-statut";
+    if(ajout.candidat && ajout.candidat.couverture_url){
+      demarrerProgresTelechargement(ajout.idRequete,
+        "ajout-statut-creation", "Couverture");
+    } else {
+      statut.textContent = "Création…";
+      statut.className = "pont-statut";
+    }
     envoyer({
       type: "explorateur:creer-note",
       id: ajout.idRequete,
@@ -1330,7 +1422,15 @@
       ajout.erreurs = data.resultat.erreursSources || {};
       ajout.etape = "candidats";
       rendreAjout();
+    } else if(data.type ===
+        "explorateur:telechargement-progres"){
+      if(ajout.telechargement &&
+         ajout.telechargement.id === data.id){
+        ajout.telechargement.dernier = data;
+        afficherProgresTelechargement();
+      }
     } else if(data.type === "explorateur:couverture-resultat"){
+      terminerProgresTelechargement();
       var statutCouv = document.getElementById(
         "ajout-statut-candidats");
       if(data.ok){
@@ -1343,6 +1443,7 @@
         statutCouv.className = "pont-statut erreur";
       }
     } else if(data.type === "explorateur:creation-resultat"){
+      terminerProgresTelechargement();
       if(data.ok){
         ajout.fichierCree = data.fichier;
         ajout.messageSucces = data.message;
@@ -1509,6 +1610,7 @@
     }
     if(e.data.type === "explorateur:recherche-etat" ||
        e.data.type === "explorateur:recherche-resultat" ||
+       e.data.type === "explorateur:telechargement-progres" ||
        e.data.type === "explorateur:couverture-resultat" ||
        e.data.type === "explorateur:creation-resultat"){
       surMessageAjout(e.data);

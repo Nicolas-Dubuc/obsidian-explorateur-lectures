@@ -388,11 +388,18 @@ verifier("actions en icônes discrètes, sans encadré",
   html.includes('class="pont-icone"') &&
   !/\.pont\{[^}]*border/.test(html) &&
   !html.includes(">Modifier</button>"));
-verifier("v0.3.2 : barre d'ajout, destination visible, envoi verrouillé",
+verifier("v0.3.3 : barre d'ajout segmentée, champ intégré",
   html.includes('barre.id = "barre-ajout"') &&
-  html.includes("barre-destination") &&
-  html.includes("Ajouter une impression") &&
-  html.includes("Ajouter une citation") &&
+  html.includes("barre-segment") &&
+  html.includes('data-destination="Impressions"') &&
+  html.includes('data-destination="Citations"') &&
+  html.includes("aria-pressed") &&
+  !html.includes("barre-destination") &&
+  html.includes("Écris ton impression") &&
+  html.includes("Écris ta citation") &&
+  html.includes("#barre-ajout-champ{flex:1;min-width:0;border:0;" +
+    "background:transparent") &&
+  html.includes(".barre-envoyer{flex:0 0 auto;width:34px;height:34px") &&
   html.includes("envoiEnCours") &&
   html.includes("visualViewport"));
 verifier("v0.3.2 : sections touchables, toucher franc seulement",
@@ -805,7 +812,9 @@ verifier("v0.3.1 : couverture entiere cliquable, crayon sans cercle",
   html.includes(".couverture-crayon svg{width:14px;height:14px") &&
   !html.includes("backdrop-filter:blur(10px)") &&
   html.includes("isbn13: c.isbn13 || null") &&
-  mainJs.includes("TIMEOUT_COUVERTURE = 30000") &&
+  mainJs.includes("telechargerCouverture") &&
+  html.includes("explorateur:telechargement-progres") &&
+  html.includes("explorateur:annuler-telechargement") &&
   mainJs.includes("telechargerCouverture"));
 verifier("v0.2.9 : Époques clippé au début de la frise, sans reste",
   html.includes(
@@ -1233,7 +1242,7 @@ async function testsAjout() {
     repli.image.largeur === 180);
   const codes = {};
   for (const [nom, reponse] of [
-    ["injoignable", { statut: 0, arrayBuffer: null }],
+    ["reseau", { statut: 0, arrayBuffer: null }],
     ["introuvable", { statut: 404, arrayBuffer: null }],
     ["illisible", { statut: 200,
       arrayBuffer: new TextEncoder().encode("<html>").buffer }],
@@ -1247,11 +1256,64 @@ async function testsAjout() {
     codes[nom] = r.code;
   }
   verifier("couverture : echecs distingues par code",
-    codes.injoignable === "injoignable" &&
+    codes.reseau === "reseau" &&
     codes.introuvable === "introuvable" &&
     codes.illisible === "illisible" &&
     codes.trop_petite === "trop_petite",
     JSON.stringify(codes));
+
+  /* v0.3.3 : transports en repli, progression, annulation,
+     aucun timeout impose, codes reseau et source lente. */
+  const evenements = [];
+  const transportsSimules = [
+    { nom: "fetch", libelle: "Direct",
+      get: async () => { throw new TypeError("Failed to fetch"); } },
+    { nom: "image", libelle: "Image",
+      get: async (url, options) => {
+        options.surOctets(4096, 8192);
+        return { statut: 200, arrayBuffer: jpegDims(200, 300) };
+      } },
+  ];
+  const parImage = await internes.telechargerCouverture(
+    "https://covers.openlibrary.org/b/id/777-L.jpg", null,
+    { transports: transportsSimules,
+      surProgres: (e) => evenements.push(e) });
+  verifier("v0.3.3 couverture : fetch échoue, repli image réussit",
+    parImage.ok && parImage.transport === "image" &&
+    evenements.some((e) => e.etape === "octets" &&
+      e.octets === 4096 && e.total === 8192) &&
+    evenements.some((e) => e.etape === "verification"),
+    JSON.stringify(evenements.map((e) => e.etape)));
+  const controle = internes.creerControleTelechargement();
+  const attente = internes.telechargerCouverture(
+    "https://covers.openlibrary.org/b/id/777-L.jpg", null,
+    { controle, transports: [
+      { nom: "fetch", libelle: "Direct",
+        get: (url, options) =>
+          options.controle.promesseAnnulation() },
+    ] });
+  controle.annuler();
+  const annule = await attente;
+  verifier("v0.3.3 couverture : annulation propre, code annule",
+    !annule.ok && annule.code === "annule" &&
+    annule.message.includes("annulé"));
+  const lente = await internes.telechargerCouverture(
+    "https://covers.openlibrary.org/b/id/777-L.jpg", null,
+    { transports: [
+      { nom: "requestUrl", libelle: "Natif",
+        get: async () => {
+          throw new Error("Request failed. The request timed out.");
+        } },
+    ] });
+  verifier("v0.3.3 couverture : timeout natif distingue source lente",
+    !lente.ok && lente.code === "source_lente");
+  verifier("v0.3.3 couverture : aucun timeout impose par nous",
+    !mainJs.includes("TIMEOUT_COUVERTURE") &&
+    mainJs.includes("transportFetchCouverture") &&
+    mainJs.includes("transportImageCouverture") &&
+    mainJs.includes("transportRequestUrlCouverture") &&
+    html.includes("telechargement-annuler") &&
+    html.includes("Annuler</button>"));
 
   verifier("interface ajout : bouton, écrans, messages du pont",
     html.includes("ajout-ouvrir") &&

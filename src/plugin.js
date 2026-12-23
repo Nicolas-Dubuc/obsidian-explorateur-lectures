@@ -827,14 +827,18 @@ function construireHtml(donnees, ecriture, fichierOuvert) {
 const UA_RECHERCHE =
   "explorateur-lectures/0.2 (notes de lecture Obsidian; usage personnel)";
 const TIMEOUT_RECHERCHE = 10000;
-/* Les couvertures Open Library redirigent vers archive.org, lent
-   et variable : mesuré de 1,2 a 5,2 s depuis un centre de
-   donnees le 22 dec. 2026, donc facilement plus de 10 s sur
-   telephone quand le reseau peine. Le telechargement d'une
-   couverture choisie attend plus longtemps que la recherche,
-   avec replis sur des variantes plus legeres. */
-const TIMEOUT_COUVERTURE = 30000;
-const TIMEOUT_COUVERTURE_REPLI = 20000;
+/* Couvertures, v0.3.3 : aucun timeout impose par nous. Sur iOS,
+   requestUrl passe par le pont natif Capacitor, hors du cache
+   et du reseau du webview qui affiche pourtant l'image dans la
+   liste des candidats, et il ne peut ni rapporter de progression
+   ni etre annule. Le telechargement essaie donc d'abord fetch
+   dans le contexte du plugin, meme reseau que l'image affichee,
+   CORS permissif verifie sur les deux sauts de redirection le
+   22 dec. 2026, avec octets recus et annulation reelle, puis
+   image plus canvas, qui profite du cache de l'image affichee,
+   puis requestUrl en dernier recours, sans course contre la
+   montre de notre part. Progression visible et bouton Annuler
+   dans le panneau pendant toute l'attente. */
 const CHAMPS_CANDIDAT = ["titre", "sous_titre", "auteurs", "editeur",
   "date_parution", "pages", "langue", "isbn10", "isbn13",
   "couverture_url", "format"];
@@ -994,12 +998,13 @@ function creerClientRecherche(httpGet, surEtat) {
     if (surEtat) surEtat(source, "en_cours");
     const debut = Date.now();
     try {
-      const rep = await Promise.race([
-        brut(url),
-        new Promise((_, rejeter) => setTimeout(
-          () => rejeter(new Error("timeout")),
-          timeoutMs || TIMEOUT_RECHERCHE)),
-      ]);
+      const rep = timeoutMs === null ? await brut(url)
+        : await Promise.race([
+          brut(url),
+          new Promise((_, rejeter) => setTimeout(
+            () => rejeter(new Error("timeout")),
+            timeoutMs || TIMEOUT_RECHERCHE)),
+        ]);
       journal.push({ source, url, statut: rep.statut,
         secondes: Math.round((Date.now() - debut) / 10) / 100 });
       if (surEtat) surEtat(source, rep.statut === 200 ? "ok" : "echec");
@@ -1580,64 +1585,318 @@ function urlsCouverture(couvertureUrl, isbn13) {
 }
 
 /*
- * Telecharge une couverture choisie, avec replis. Retourne
- * { ok, b64, image, url } ou { ok:false, code, message } ou
- * le code distingue injoignable (timeout ou reseau, source
- * lente), introuvable (404), illisible (signature absente)
- * et trop_petite (placeholder ou vignette minuscule).
+ * Controle d'annulation d'un telechargement. annuler() coupe
+ * fetch pour vrai via AbortController, fait echouer l'attente
+ * des transports qui ne savent pas s'annuler, image et
+ * requestUrl natif, dont le resultat tardif est alors ignore.
+ * Rien n'est ecrit avant verification complete de l'image,
+ * donc annuler ne change jamais rien.
  */
-async function telechargerCouverture(couvertureUrl, isbn13, httpGet) {
+function creerControleTelechargement() {
+  const controle = { annule: false, _ecouteurs: [] };
+  controle.annuler = () => {
+    if (controle.annule) return;
+    controle.annule = true;
+    for (const fn of controle._ecouteurs.splice(0)) {
+      try { fn(); } catch (e) { /* annulation best effort */ }
+    }
+  };
+  controle.surAnnulation = (fn) => {
+    if (controle.annule) fn();
+    else controle._ecouteurs.push(fn);
+  };
+  controle.promesseAnnulation = () => new Promise((_, rejeter) => {
+    controle.surAnnulation(() => {
+      const e = new Error("annule");
+      e.code = "annule";
+      rejeter(e);
+    });
+  });
+  return controle;
+}
+
+function erreurAnnulee(e, controle) {
+  return Boolean((controle && controle.annule) ||
+    (e && (e.code === "annule" || e.name === "AbortError")));
+}
+
+/* Transport 1 : fetch du contexte plugin, meme reseau WKWebView
+   que l'image affichee dans les candidats, cache compris.
+   Octets recus rapportes en continu, annulation reelle. */
+async function transportFetchCouverture(url, options) {
+  const controle = options.controle;
+  let signal = null;
+  let avorteur = null;
+  if (typeof AbortController !== "undefined") {
+    avorteur = new AbortController();
+    signal = avorteur.signal;
+    if (controle) controle.surAnnulation(() => avorteur.abort());
+  }
+  const rep = await fetch(url, {
+    method: "GET", credentials: "omit", redirect: "follow",
+    cache: "default", signal,
+  });
+  if (rep.status !== 200) {
+    return { statut: rep.status, arrayBuffer: null, entetes: {} };
+  }
+  const total = Number(rep.headers &&
+    rep.headers.get && rep.headers.get("content-length")) || null;
+  if (rep.body && rep.body.getReader) {
+    const lecteur = rep.body.getReader();
+    const morceaux = [];
+    let recus = 0;
+    for (;;) {
+      const { done, value } = await lecteur.read();
+      if (done) break;
+      morceaux.push(value);
+      recus += value.byteLength;
+      if (options.surOctets) options.surOctets(recus, total);
+    }
+    const octets = new Uint8Array(recus);
+    let position = 0;
+    for (const morceau of morceaux) {
+      octets.set(morceau, position);
+      position += morceau.byteLength;
+    }
+    return { statut: 200, arrayBuffer: octets.buffer, entetes: {} };
+  }
+  const tampon = await rep.arrayBuffer();
+  if (options.surOctets) options.surOctets(tampon.byteLength, total);
+  return { statut: 200, arrayBuffer: tampon, entetes: {} };
+}
+
+/* Transport 2 : image plus canvas. L'image des candidats est
+   deja affichee, donc souvent deja en cache du webview, et
+   CORS permissif permet de relire ses pixels. Reencodage JPEG
+   qualite 0,92, dimensions preservees. Annulation logique,
+   le resultat tardif est ignore. */
+function transportImageCouverture(url, options) {
+  return new Promise((resoudre, rejeter) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    let fini = false;
+    const terminer = (fn, valeur) => {
+      if (fini) return;
+      fini = true;
+      fn(valeur);
+    };
+    if (options.controle) {
+      options.controle.surAnnulation(() => {
+        img.src = "";
+        const e = new Error("annule");
+        e.code = "annule";
+        terminer(rejeter, e);
+      });
+    }
+    img.onload = () => {
+      try {
+        const toile = document.createElement("canvas");
+        toile.width = img.naturalWidth;
+        toile.height = img.naturalHeight;
+        toile.getContext("2d").drawImage(img, 0, 0);
+        toile.toBlob((blob) => {
+          if (!blob) {
+            terminer(resoudre, { statut: 0, arrayBuffer: null });
+            return;
+          }
+          blob.arrayBuffer().then((tampon) => {
+            if (options.surOctets) {
+              options.surOctets(tampon.byteLength, null);
+            }
+            terminer(resoudre,
+              { statut: 200, arrayBuffer: tampon, entetes: {} });
+          }, (e) => terminer(rejeter, e));
+        }, "image/jpeg", 0.92);
+      } catch (e) {
+        terminer(rejeter, e);
+      }
+    };
+    img.onerror = () => terminer(resoudre,
+      { statut: 0, arrayBuffer: null, entetes: {} });
+    img.src = url;
+  });
+}
+
+/* Transport 3 : requestUrl natif, dernier recours. Aucun
+   timeout de notre part, aucune progression possible, et
+   l'annulation abandonne l'attente sans pouvoir couper la
+   requete native, dont le resultat est ignore. */
+async function transportRequestUrlCouverture(url, options) {
+  const client = creerClientRecherche(null, null);
+  const attente = client.get("couverture", url, null);
+  if (!options.controle) return attente;
+  return Promise.race([
+    attente, options.controle.promesseAnnulation(),
+  ]);
+}
+
+function transportsCouvertureDefaut() {
+  const transports = [];
+  if (typeof window !== "undefined" &&
+      typeof fetch !== "undefined") {
+    transports.push({ nom: "fetch",
+      libelle: "Téléchargement direct",
+      get: transportFetchCouverture });
+  }
+  if (typeof window !== "undefined" &&
+      typeof Image !== "undefined" &&
+      typeof document !== "undefined") {
+    transports.push({ nom: "image",
+      libelle: "Image déjà affichée",
+      get: transportImageCouverture });
+  }
+  transports.push({ nom: "requestUrl",
+    libelle: "Transport natif Obsidian",
+    get: transportRequestUrlCouverture });
+  return transports;
+}
+
+/*
+ * Telecharge une couverture choisie. Pour chaque variante,
+ * dans l'ordre affiche, taille moyenne, ISBN grande, ISBN
+ * moyenne, essaie chaque transport avant de passer a la
+ * variante suivante. Aucun timeout impose : l'attente dure
+ * jusqu'au succes, a l'echec de tous les chemins, ou a
+ * l'annulation par l'utilisateur. surProgres recoit etape,
+ * transport, variante et octets. Retourne { ok, b64, image,
+ * url, transport } ou { ok:false, code, message }, codes :
+ * annule, reseau (echec immediat partout), source_lente
+ * (longue attente ou timeout natif), introuvable, illisible,
+ * trop_petite, sans_couverture.
+ * Troisieme argument historique : une fonction httpGet des
+ * tests devient l'unique transport. Sinon un objet d'options
+ * { transports, controle, surProgres }.
+ */
+async function telechargerCouverture(couvertureUrl, isbn13, options) {
   const urls = urlsCouverture(couvertureUrl, isbn13);
   if (!urls.length) {
     return { ok: false, code: "sans_couverture",
       message: "Ce candidat n'a pas de couverture téléchargeable" };
   }
-  const client = creerClientRecherche(httpGet || null, null);
+  let transports;
+  let controle = null;
+  let surProgres = null;
+  if (typeof options === "function") {
+    const httpGet = options;
+    transports = [{ nom: "injecte", libelle: "Transport injecté",
+      get: async (url) => {
+        const rep = await httpGet(url);
+        return rep || { statut: 0, arrayBuffer: null };
+      } }];
+  } else {
+    const opts = options || {};
+    transports = opts.transports || transportsCouvertureDefaut();
+    controle = opts.controle || null;
+    surProgres = opts.surProgres || null;
+  }
+  const debut = Date.now();
   const echecs = [];
+  let attenteLongue = false;
+  const progres = (etape, transport, variante, octets, total) => {
+    if (!surProgres) return;
+    try {
+      surProgres({ etape, transport: transport.nom,
+        libelle: transport.libelle, variante,
+        variantes: urls.length, octets: octets || 0,
+        total: total || null,
+        secondes: Math.round((Date.now() - debut) / 100) / 10 });
+    } catch (e) { /* la progression ne bloque jamais */ }
+  };
   for (let i = 0; i < urls.length; i++) {
-    const rep = await client.get("couverture", urls[i],
-      i === 0 ? TIMEOUT_COUVERTURE : TIMEOUT_COUVERTURE_REPLI);
-    if (rep.statut === 0) {
-      echecs.push("injoignable");
-      continue;
+    for (const transport of transports) {
+      if (controle && controle.annule) {
+        return { ok: false, code: "annule",
+          message: "Téléchargement annulé" };
+      }
+      progres(i === 0 && transport === transports[0]
+        ? "debut" : "repli", transport, i + 1, 0, null);
+      const debutEssai = Date.now();
+      let rep;
+      try {
+        rep = await transport.get(urls[i], {
+          controle,
+          surOctets: (octets, total) =>
+            progres("octets", transport, i + 1, octets, total),
+        });
+      } catch (e) {
+        if (erreurAnnulee(e, controle)) {
+          return { ok: false, code: "annule",
+            message: "Téléchargement annulé" };
+        }
+        const texte = String(e && e.message ? e.message : e);
+        if (/timed out|timeout/i.test(texte) ||
+            Date.now() - debutEssai > 20000) {
+          attenteLongue = true;
+          echecs.push("source_lente");
+        } else {
+          echecs.push("reseau");
+        }
+        continue;
+      }
+      if (controle && controle.annule) {
+        return { ok: false, code: "annule",
+          message: "Téléchargement annulé" };
+      }
+      if (!rep || rep.statut === 0) {
+        if (Date.now() - debutEssai > 20000) {
+          attenteLongue = true;
+          echecs.push("source_lente");
+        } else {
+          echecs.push("reseau");
+        }
+        continue;
+      }
+      if (rep.statut === 404) {
+        echecs.push("introuvable");
+        continue;
+      }
+      if (rep.statut !== 200) {
+        echecs.push("reseau");
+        continue;
+      }
+      progres("verification", transport, i + 1,
+        rep.arrayBuffer ? rep.arrayBuffer.byteLength : 0, null);
+      const image = verifierImageCouverture(rep.arrayBuffer);
+      if (!image) {
+        echecs.push("illisible");
+        continue;
+      }
+      if (image.largeur && image.hauteur &&
+          (image.largeur < 50 || image.hauteur < 50)) {
+        echecs.push("trop_petite");
+        continue;
+      }
+      return { ok: true, b64: base64DeArrayBuffer(rep.arrayBuffer),
+        image, url: urls[i], transport: transport.nom,
+        secondes: Math.round((Date.now() - debut) / 100) / 10 };
     }
-    if (rep.statut === 404) {
-      echecs.push("introuvable");
-      continue;
-    }
-    if (rep.statut !== 200) {
-      echecs.push("reponse_" + rep.statut);
-      continue;
-    }
-    const image = verifierImageCouverture(rep.arrayBuffer);
-    if (!image) {
-      echecs.push("illisible");
-      continue;
-    }
-    if (image.largeur && image.hauteur &&
-        (image.largeur < 50 || image.hauteur < 50)) {
-      echecs.push("trop_petite");
-      continue;
-    }
-    return { ok: true, b64: base64DeArrayBuffer(rep.arrayBuffer),
-      image, url: urls[i] };
   }
-  if (echecs.includes("injoignable")) {
-    return { ok: false, code: "injoignable",
-      message: "Couverture injoignable pour le moment, la " +
-        "source est lente" };
-  }
-  if (echecs.includes("trop_petite")) {
-    return { ok: false, code: "trop_petite",
+  const secondes = Math.round((Date.now() - debut) / 100) / 10;
+  if (echecs.includes("trop_petite") &&
+      !echecs.includes("reseau") &&
+      !echecs.includes("source_lente")) {
+    return { ok: false, code: "trop_petite", secondes,
       message: "Couverture trop petite ou placeholder, " +
         "choisis une autre édition" };
   }
-  if (echecs.includes("illisible")) {
-    return { ok: false, code: "illisible",
+  if (echecs.includes("illisible") &&
+      !echecs.includes("reseau") &&
+      !echecs.includes("source_lente")) {
+    return { ok: false, code: "illisible", secondes,
       message: "Couverture illisible, choisis une autre édition" };
   }
-  return { ok: false, code: "introuvable",
-    message: "Couverture introuvable, choisis une autre édition" };
+  if (attenteLongue || secondes >= 20) {
+    return { ok: false, code: "source_lente", secondes,
+      message: "La source des couvertures répond trop " +
+        "lentement après " + Math.round(secondes) + " s" };
+  }
+  if (echecs.length &&
+      echecs.every((c) => c === "introuvable")) {
+    return { ok: false, code: "introuvable", secondes,
+      message: "Couverture introuvable, choisis une autre édition" };
+  }
+  return { ok: false, code: "reseau", secondes,
+    message: "Échec réseau immédiat sur tous les transports" };
 }
 
 function base64DeArrayBuffer(arrayBuffer) {
@@ -1662,6 +1921,7 @@ class ExplorateurView extends ItemView {
     this.geometrieHaut = calculerGeometrieHaut(null);
     this.dernierHtml = null;
     this.suspendreRafraichissement = false;
+    this.telechargements = new Map();
   }
 
   getViewType() { return VIEW_TYPE; }
@@ -1752,6 +2012,21 @@ class ExplorateurView extends ItemView {
     if (this.iframe && this.iframe.contentWindow) {
       this.iframe.contentWindow.postMessage(message, "*");
     }
+  }
+
+  /* Progression et annulation d'un telechargement de
+     couverture, par id de requete du pont. */
+  optionsTelechargement(id) {
+    const controle = creerControleTelechargement();
+    this.telechargements.set(id, controle);
+    return {
+      controle,
+      surProgres: (progres) => this.repondre({
+        type: "explorateur:telechargement-progres",
+        id, ...progres,
+      }),
+      terminer: () => this.telechargements.delete(id),
+    };
   }
 
   async surMessage(e) {
@@ -1851,11 +2126,21 @@ class ExplorateurView extends ItemView {
           message: String(err && err.message ? err.message : err),
         });
       }
+    } else if (data.type ===
+        "explorateur:annuler-telechargement") {
+      const controle = this.telechargements.get(data.id);
+      if (controle) controle.annuler();
     } else if (data.type === "explorateur:creer-note") {
       try {
-        const resultat = await this.plugin.creerNote(
-          data.champs || {}, data.couvertureUrl || null,
-          Boolean(data.confirmerDoublon));
+        const options = this.optionsTelechargement(data.id);
+        let resultat;
+        try {
+          resultat = await this.plugin.creerNote(
+            data.champs || {}, data.couvertureUrl || null,
+            Boolean(data.confirmerDoublon), options);
+        } finally {
+          options.terminer();
+        }
         if (resultat.ok) this.suspendreRafraichissement = true;
         this.repondre({
           type: "explorateur:creation-resultat",
@@ -1876,9 +2161,15 @@ class ExplorateurView extends ItemView {
          de reference sans recharger. */
       this.suspendreRafraichissement = true;
       try {
-        const resultat = await this.plugin.changerCouverture(
-          data.fichier, data.couvertureUrl || null,
-          data.isbn13 || null);
+        const options = this.optionsTelechargement(data.id);
+        let resultat;
+        try {
+          resultat = await this.plugin.changerCouverture(
+            data.fichier, data.couvertureUrl || null,
+            data.isbn13 || null, options);
+        } finally {
+          options.terminer();
+        }
         if (!resultat.ok) this.suspendreRafraichissement = false;
         this.repondre({
           type: "explorateur:couverture-resultat",
@@ -2299,7 +2590,8 @@ class ExplorateurPlugin extends Plugin {
    * La couverture est téléchargée et vérifiée avant l'écriture,
    * mais son échec n'empêche jamais la note, tuile neutre.
    */
-  async creerNote(champs, couvertureUrl, confirmerDoublon) {
+  async creerNote(champs, couvertureUrl, confirmerDoublon,
+      optionsTelechargement) {
     if (!this.settings.ecriture) {
       return { ok: false, code: "ecriture_desactivee",
         message: "L'écriture est désactivée dans les réglages du " +
@@ -2333,7 +2625,7 @@ class ExplorateurPlugin extends Plugin {
     let couvertureB64 = null;
     if (couvertureUrl) {
       const telechargee = await telechargerCouverture(
-        couvertureUrl, champs.isbn13);
+        couvertureUrl, champs.isbn13, optionsTelechargement);
       if (telechargee.ok) {
         couvertureB64 = telechargee.b64;
         const image = telechargee.image;
@@ -2345,8 +2637,11 @@ class ExplorateurPlugin extends Plugin {
             "audiolivre, vérifie que c'est bien ton édition.");
         }
       } else {
-        avertissements.push(telechargee.message +
-          ", note créée sans couverture, tuile neutre.");
+        avertissements.push(telechargee.code === "annule"
+          ? "Téléchargement de la couverture annulé, note " +
+            "créée sans couverture, tuile neutre."
+          : telechargee.message +
+            ", note créée sans couverture, tuile neutre.");
       }
     }
     await this.app.vault.create(chemin, contenuNouvelleNote(champs));
@@ -2378,7 +2673,8 @@ class ExplorateurPlugin extends Plugin {
    * Telechargement et verification de l'image avant toute
    * ecriture, refus propre sans rien changer si ca echoue.
    */
-  async changerCouverture(nom, couvertureUrl, isbn13) {
+  async changerCouverture(nom, couvertureUrl, isbn13,
+      optionsTelechargement) {
     if (!this.settings.ecriture) {
       return { ok: false, code: "ecriture_desactivee",
         message: "L'écriture est désactivée dans les réglages du " +
@@ -2395,7 +2691,7 @@ class ExplorateurPlugin extends Plugin {
           "téléchargeable, rien n'a été changé." };
     }
     const telechargee = await telechargerCouverture(
-      couvertureUrl, isbn13);
+      couvertureUrl, isbn13, optionsTelechargement);
     if (!telechargee.ok) {
       return { ok: false, code: telechargee.code,
         message: telechargee.message +
@@ -2516,6 +2812,8 @@ module.exports._internes = {
   verifierImageCouverture,
   urlsCouverture,
   telechargerCouverture,
+  creerControleTelechargement,
+  transportsCouvertureDefaut,
   base64DeArrayBuffer,
   GABARIT,
 };

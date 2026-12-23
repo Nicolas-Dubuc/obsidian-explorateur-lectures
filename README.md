@@ -102,9 +102,9 @@ L'écriture est désactivée par défaut. En activant le réglage
 « Activer l'écriture », la fiche offre trois gestes, pensés pour
 le cellulaire et le geste le plus fréquent, ajouter.
 
-Ajout au pouce : une barre fixe en bas de fiche, destination
-Impressions ou Citations toujours visible et basculable en un
-toucher. Taper, envoyer, le paragraphe s'ajoute en fin de la
+Ajout au pouce : une barre fixe en bas de fiche, contrôle
+segmenté Impressions et Citations, les deux choix toujours
+visibles, champ intégré sans boîte séparée. Taper, envoyer, le paragraphe s'ajoute en fin de la
 section visée, avant le titre suivant, sans jamais réécrire le
 texte existant. Le fichier est relu au moment d'écrire, une
 citation reçoit le préfixe de bloc Markdown à chaque ligne, une
@@ -216,8 +216,11 @@ La note créée suit le format des notes actuelles, frontmatter
 dans le même ordre, sections Contexte, Impressions, Good quotes
 et Final note vides. La couverture est téléchargée, vérifiée
 comme image, et rangée en base64 texte dans
-`explorateur/couvertures/` sous le slug habituel. Son échec ne
-bloque pas la note, tuile neutre. Quand aucune source ne trouve
+`explorateur/couvertures/` sous le slug habituel. Le
+téléchargement n'a aucun timeout imposé : étape, transport,
+octets reçus et temps écoulé s'affichent dans le panneau, avec
+un bouton Annuler. Annuler ou échouer ne bloque pas la note,
+elle est créée sans couverture, tuile neutre. Quand aucune source ne trouve
 l'édition, la saisie manuelle crée la même note avec les mêmes
 champs. Tout le flux de création est couvert par le réglage
 « Activer l'écriture » : désactivé, recherche et candidats
@@ -234,9 +237,13 @@ recherche lancée tout de suite. Toucher un candidat remplace
 seulement la couverture : le fichier base64 dans
 `explorateur/couvertures/`, sous le même slug, est réécrit après
 téléchargement et vérification de l'image, la note n'est jamais
-touchée. Le téléchargement est patient, la source des
-couvertures est lente, et essaie des variantes plus légères et
-par ISBN avant d'abandonner. Un échec dit lequel : injoignable,
+touchée. Aucun timeout imposé : progression visible, étape,
+transport, octets et temps écoulé, bouton Annuler qui abandonne
+sans rien changer. Les transports sont essayés en repli,
+téléchargement direct dans le webview, image déjà affichée,
+puis transport natif Obsidian, sur la variante affichée, une
+variante plus légère et les variantes par ISBN. Un échec dit
+lequel : annulé, échec réseau immédiat, source trop lente,
 introuvable, illisible ou trop petite, sans rien changer.
 Fermer la recherche sans choisir ne change rien non plus.
 L'édition dont l'ISBN correspond à celui de la note porte le

@@ -286,40 +286,76 @@ body.barres-masquees .chrono-entete{
   color:var(--accent)}
 .ajout-choisi{display:flex;gap:14px;align-items:flex-start;margin:10px 0 4px}
 
-/* Édition v0.3.2 : ajout au pouce, correction gardée, sortie
-   native. Panneau Modifier retiré. La barre d'ajout est fixe en
-   bas de fiche, destination visible, champ qui grandit jusqu'à
-   cinq lignes, envoi rond. Son bottom est ajusté par bridge.js
-   via visualViewport pour siéger au-dessus du clavier iOS.
-   Sections touchables avec petit crayon discret en indice,
-   toucher franc seulement. Éditeur de section presque plein
-   écran, Enregistrer au-dessus du clavier par le flux du
-   panneau. Pastilles note et dates en micro-édition. */
-.feuille{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+/* Édition v0.3.2, barre refondue en v0.3.3 sur capture :
+   workflow adoré, boîte de texte laide et toggle de
+   destination clunky. Segmenté deux choix toujours visibles,
+   Impressions et Citations, sélection évidente, champ intégré
+   sans boîte séparée, fond verre dépoli de la famille des
+   autres contrôles, placeholder court sur une seule ligne,
+   envoi discret de 34 px comme les petits boutons subtils.
+   Avant, capture 1206 par 2622, échelle 3 : barre d'environ
+   68 px CSS, pastille Impressions d'environ 112 px, boîte
+   grise séparée, placeholder enroulé et coupé sur deux
+   lignes, flèche de 48 px. */
+.feuille{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .barre-ajout{position:fixed;left:10px;right:10px;z-index:75;
   bottom:calc(8px + env(safe-area-inset-bottom));
   background:var(--verre);border:1px solid var(--bord);
-  border-radius:22px;padding:8px 10px;
+  border-radius:18px;padding:6px;
   backdrop-filter:blur(26px) saturate(1.08);
   -webkit-backdrop-filter:blur(26px) saturate(1.08);
   box-shadow:0 18px 45px rgba(0,0,0,.52);box-sizing:border-box}
 .barre-ajout-statut{margin:0;font-size:13px;color:var(--turq-pale);
   display:flex;align-items:center;gap:10px;min-height:0}
-.barre-ajout-statut:not(:empty){margin-bottom:6px}
+.barre-ajout-statut:not(:empty){margin:2px 6px 6px}
 .barre-ajout-statut.erreur{color:var(--accent)}
-.barre-ajout-ligne{display:flex;align-items:flex-end;gap:8px}
-.barre-destination{flex:0 0 auto;min-height:44px;border:1px solid
-  rgba(69,214,208,.45);border-radius:999px;background:var(--turq-doux);
-  color:var(--turq-pale);padding:8px 12px;font:inherit;font-size:13.5px;
-  font-weight:750;cursor:pointer}
-#barre-ajout-champ{flex:1;min-width:0;border:1px solid var(--bord);
-  border-radius:16px;background:var(--carte);color:var(--texte);
-  padding:11px 12px;font:inherit;font-size:16px;line-height:1.35;
-  resize:none;max-height:120px;box-sizing:border-box}
-.barre-envoyer{flex:0 0 auto;width:48px;height:48px;border:0;
-  border-radius:999px;background:var(--turq);color:#10201f;
-  font-size:22px;font-weight:800;cursor:pointer}
+.barre-segment{display:flex;gap:2px;padding:2px;
+  border:1px solid var(--bord);border-radius:999px;
+  background:rgba(0,0,0,.22)}
+.barre-segment-choix{flex:1;min-height:34px;border:0;
+  border-radius:999px;background:transparent;color:var(--doux);
+  padding:6px 10px;font:inherit;font-size:13.5px;font-weight:700;
+  cursor:pointer;-webkit-tap-highlight-color:transparent}
+.barre-segment-choix.active{background:var(--turq-doux);
+  color:var(--turq-pale);
+  box-shadow:inset 0 0 0 1px rgba(69,214,208,.45)}
+.barre-ajout-ligne{display:flex;align-items:flex-end;gap:6px;
+  padding:2px 2px 0 8px}
+#barre-ajout-champ{flex:1;min-width:0;border:0;background:transparent;
+  color:var(--texte);padding:9px 2px;font:inherit;font-size:16px;
+  line-height:1.25;resize:none;max-height:104px;
+  box-sizing:border-box;outline:none}
+#barre-ajout-champ::placeholder{color:var(--doux);opacity:.85}
+.barre-envoyer{flex:0 0 auto;width:34px;height:34px;margin-bottom:2px;
+  border:1px solid rgba(69,214,208,.45);border-radius:999px;
+  background:var(--turq-doux);color:var(--turq-pale);
+  font-size:17px;font-weight:800;cursor:pointer;padding:0}
 .barre-envoyer[disabled]{opacity:.35;cursor:default}
+
+/* Progression de téléchargement de couverture, v0.3.3 :
+   étape, transport, octets, temps écoulé, piste et Annuler,
+   dans le panneau, jamais d'attente muette. */
+.pont-statut.telechargement{display:flex;flex-wrap:wrap;
+  align-items:center;gap:8px 10px;color:var(--turq-pale)}
+.telechargement-texte{flex:1 1 100%;font-size:13.5px;line-height:1.4}
+.telechargement-piste{flex:1;height:5px;border-radius:999px;
+  background:rgba(69,214,208,.16);overflow:hidden;display:block}
+.telechargement-remplissage{display:block;height:100%;
+  border-radius:999px;background:var(--turq);
+  transition:width .25s ease}
+.telechargement-remplissage.indetermine{width:38%;
+  animation:telechargement-va-et-vient 1.2s ease-in-out infinite}
+@keyframes telechargement-va-et-vient{
+  0%{transform:translateX(-60%)}
+  50%{transform:translateX(170%)}
+  100%{transform:translateX(-60%)}
+}
+.telechargement-annuler{flex:0 0 auto;min-height:36px;
+  border:1px solid rgba(229,138,168,.55);border-radius:999px;
+  background:var(--accent-doux);color:var(--accent);
+  padding:6px 14px;font:inherit;font-size:13.5px;font-weight:750;
+  cursor:pointer}
+.telechargement-annuler[disabled]{opacity:.45;cursor:default}
 .section-touchable{cursor:pointer;border-radius:14px;
   -webkit-tap-highlight-color:transparent}
 .section-touchable:active{background:rgba(69,214,208,.06)}
