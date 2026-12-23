@@ -1414,6 +1414,26 @@ async function chercherLivre(requete, httpGet, surEtat) {
   } else {
     throw new Error("Donner un ISBN ou un titre.");
   }
+  /* Repli édition sœur, cas du 23 décembre
+     2026 : l'ISBN exact n'existe pas chez Open Library, 404
+     vérifié, la couverture devinée par ISBN aussi, et le
+     titre français ne donne aucun document. Le titre
+     original de la note retrouve les éditions sœurs
+     avec couverture. Seulement si aucun candidat n'a une
+     couverture vérifiée d'une édition Open Library. */
+  const titreOriginal = chaine(requete.titreOriginal);
+  const couvertureVerifiee = candidats.some((c) =>
+    c.couverture_url &&
+    c.provenance && c.provenance.couverture_url === "openlibrary");
+  if (titreOriginal && !couvertureVerifiee &&
+      cleTitre(titreOriginal) !== cleTitre(titreClassement || "")) {
+    resume.secours_original = { titre: titreOriginal, auteur };
+    const [secBnf, secOl] = await Promise.all([
+      bnfParTitre(client, titreOriginal, auteur),
+      olParTitre(client, titreOriginal, auteur),
+    ]);
+    candidats = candidats.concat(secBnf, secOl);
+  }
   for (const c of candidats) {
     if (!c.couverture_url && c.isbn13) {
       poserChamp(c, "couverture_url",
@@ -1424,13 +1444,20 @@ async function chercherLivre(requete, httpGet, surEtat) {
   const fusionnes = classerCandidats(
     fusionnerCandidats(candidats), isbn13, langue, titreClassement);
   const erreurs = {};
+  const sourcesOk = new Set(client.journal
+    .filter((e) => e.statut === 200).map((e) => e.source));
   for (const entree of client.journal) {
-    if (entree.statut !== 200) {
+    /* Une source qui a répondu 200 par un autre chemin n'est
+       pas sans réponse, et un 404 ISBN est un résultat, pas
+       une panne. */
+    if (entree.statut !== 200 && !sourcesOk.has(entree.source)) {
       erreurs[entree.source] = entree.statut === 0
         ? (entree.erreur === "timeout"
           ? "sans réponse après " + entree.secondes + " s"
           : "injoignable, " + (entree.erreur || "erreur réseau"))
-        : "réponse " + entree.statut;
+        : entree.statut === 404
+          ? "aucun résultat (404)"
+          : "réponse " + entree.statut;
     }
   }
   return {
@@ -1600,6 +1627,14 @@ function urlsCouverture(couvertureUrl, isbn13) {
       "-L.jpg?default=false");
     ajouter("https://covers.openlibrary.org/b/isbn/" + isbn +
       "-M.jpg?default=false");
+    /* Autre forme, ISBN-10 dérivé, parfois la seule indexée. */
+    const formes = formesIsbn(isbn);
+    if (formes && formes.isbn10) {
+      ajouter("https://covers.openlibrary.org/b/isbn/" +
+        formes.isbn10 + "-L.jpg?default=false");
+      ajouter("https://covers.openlibrary.org/b/isbn/" +
+        formes.isbn10 + "-M.jpg?default=false");
+    }
   }
   return urls;
 }
@@ -1810,7 +1845,7 @@ async function telechargerCouverture(couvertureUrl, isbn13, options) {
     surProgres = opts.surProgres || null;
   }
   const debut = Date.now();
-  const echecs = [];
+  const echecsParUrl = urls.map(() => []);
   let attenteLongue = false;
   const progres = (etape, transport, variante, octets, total) => {
     if (!surProgres) return;
@@ -1847,9 +1882,9 @@ async function telechargerCouverture(couvertureUrl, isbn13, options) {
         if (/timed out|timeout/i.test(texte) ||
             Date.now() - debutEssai > 20000) {
           attenteLongue = true;
-          echecs.push("source_lente");
+          echecsParUrl[i].push("source_lente");
         } else {
-          echecs.push("reseau");
+          echecsParUrl[i].push("reseau");
         }
         continue;
       }
@@ -1860,30 +1895,30 @@ async function telechargerCouverture(couvertureUrl, isbn13, options) {
       if (!rep || rep.statut === 0) {
         if (Date.now() - debutEssai > 20000) {
           attenteLongue = true;
-          echecs.push("source_lente");
+          echecsParUrl[i].push("source_lente");
         } else {
-          echecs.push("reseau");
+          echecsParUrl[i].push("reseau");
         }
         continue;
       }
       if (rep.statut === 404) {
-        echecs.push("introuvable");
+        echecsParUrl[i].push("introuvable");
         continue;
       }
       if (rep.statut !== 200) {
-        echecs.push("reseau");
+        echecsParUrl[i].push("reseau");
         continue;
       }
       progres("verification", transport, i + 1,
         rep.arrayBuffer ? rep.arrayBuffer.byteLength : 0, null);
       const image = verifierImageCouverture(rep.arrayBuffer);
       if (!image) {
-        echecs.push("illisible");
+        echecsParUrl[i].push("illisible");
         continue;
       }
       if (image.largeur && image.hauteur &&
           (image.largeur < 50 || image.hauteur < 50)) {
-        echecs.push("trop_petite");
+        echecsParUrl[i].push("trop_petite");
         continue;
       }
       return { ok: true, b64: base64DeArrayBuffer(rep.arrayBuffer),
@@ -1892,6 +1927,13 @@ async function telechargerCouverture(couvertureUrl, isbn13, options) {
     }
   }
   const secondes = Math.round((Date.now() - debut) / 100) / 10;
+  /* Un 404 définitif sur une URL écrase les échecs réseau
+     des autres transports pour la même URL, le transport
+     image ne sait pas distinguer 404 et panne. Sans ça, le
+     cas du 23 décembre 2026, 404 partout, finissait en échec
+     réseau trompeur. */
+  const echecs = echecsParUrl.flatMap((liste) =>
+    liste.includes("introuvable") ? ["introuvable"] : liste);
   if (echecs.includes("trop_petite") &&
       !echecs.includes("reseau") &&
       !echecs.includes("source_lente")) {
@@ -1913,7 +1955,8 @@ async function telechargerCouverture(couvertureUrl, isbn13, options) {
   if (echecs.length &&
       echecs.every((c) => c === "introuvable")) {
     return { ok: false, code: "introuvable", secondes,
-      message: "Couverture introuvable, choisis une autre édition" };
+      message: "Aucune couverture chez Open Library pour " +
+        "cette édition (404), choisis une autre édition" };
   }
   return { ok: false, code: "reseau", secondes,
     message: "Échec réseau immédiat sur tous les transports" };

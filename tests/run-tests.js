@@ -1394,12 +1394,14 @@ async function testsAjout() {
   const urls = internes.urlsCouverture(
     "https://covers.openlibrary.org/b/id/777-L.jpg",
     "9781234567897");
-  verifier("couverture : variantes L, M, ISBN L, ISBN M",
-    urls.length === 4 &&
+  verifier("couverture : variantes L, M, ISBN13 et ISBN10",
+    urls.length === 6 &&
     urls[0].endsWith("/b/id/777-L.jpg") &&
     urls[1].endsWith("/b/id/777-M.jpg") &&
     urls[2].includes("/b/isbn/9781234567897-L.jpg") &&
-    urls[3].includes("/b/isbn/9781234567897-M.jpg"),
+    urls[3].includes("/b/isbn/9781234567897-M.jpg") &&
+    urls[4].includes("/b/isbn/123456789X-L.jpg") &&
+    urls[5].includes("/b/isbn/123456789X-M.jpg"),
     urls.join(" "));
   const repli = await internes.telechargerCouverture(
     "https://covers.openlibrary.org/b/id/777-L.jpg",
@@ -1479,6 +1481,30 @@ async function testsAjout() {
     ] });
   verifier("v0.3.3 couverture : timeout natif distingue source lente",
     !lente.ok && lente.code === "source_lente");
+  /* v0.4.6, cas du 23 décembre 2026 : 404 fetch et natif, statut 0
+     image, le verdict doit être introuvable, pas réseau. */
+  const quatreCentQuatre = await internes.telechargerCouverture(
+    "https://covers.openlibrary.org/b/isbn/9781234567897-L.jpg" +
+      "?default=false", "9781234567897",
+    { transports: [
+      { nom: "fetch", libelle: "Direct",
+        get: async () => ({ statut: 404, arrayBuffer: null }) },
+      { nom: "image", libelle: "Image",
+        get: async () => ({ statut: 0, arrayBuffer: null }) },
+      { nom: "requestUrl", libelle: "Natif",
+        get: async () => ({ statut: 404, arrayBuffer: null }) },
+    ] });
+  verifier("v0.4.6 couverture : 404 partout, introuvable honnête",
+    !quatreCentQuatre.ok &&
+    quatreCentQuatre.code === "introuvable" &&
+    quatreCentQuatre.message.includes("(404)"),
+    quatreCentQuatre.message);
+  verifier("v0.4.6 : repli édition sœur titre original, badge sans couverture",
+    mainJs.includes("secours_original") &&
+    mainJs.includes("aucun résultat (404)") &&
+    html.includes("titreOriginal = ajout.livreCible.titreOriginal") &&
+    html.includes("dataset.sansCouverture") &&
+    html.includes("Aucune couverture chez Open "));
   verifier("v0.3.3 couverture : aucun timeout impose par nous",
     !mainJs.includes("TIMEOUT_COUVERTURE") &&
     mainJs.includes("transportFetchCouverture") &&

@@ -1190,6 +1190,14 @@
     rendreAjout();
     var requete = {auteur: ajout.auteur || null,
                    langue: ajout.langue || null};
+    /* Repli édition sœur : en mode couverture, le titre
+       original de la note permet de retrouver les éditions
+       avec couverture quand l'édition cherchée n'en a pas
+       chez Open Library, cas du 23 décembre 2026. */
+    if(ajout.mode === "couverture" && ajout.livreCible &&
+       ajout.livreCible.titreOriginal){
+      requete.titreOriginal = ajout.livreCible.titreOriginal;
+    }
     if(isbnValideSaisie(saisie)){
       requete.isbn = saisie;
       if(titreSecours) requete.titre = titreSecours;
@@ -1303,7 +1311,14 @@
         (c.couverture_url
           ? '<img class="ajout-couverture" alt="" loading="lazy" src="' +
             echapper(c.couverture_url) + '" ' +
-            'onerror="this.classList.add(\'absente\');this.removeAttribute(\'src\')">'
+            'onerror="this.classList.add(\'absente\');' +
+            'this.removeAttribute(\'src\');' +
+            'var b=this.closest(\'[data-candidat]\');' +
+            'if(b&&!b.dataset.sansCouverture){' +
+            'b.dataset.sansCouverture=\'1\';' +
+            'var z=b.querySelector(\'.ajout-badges\');' +
+            'if(z)z.innerHTML+=\'<span class=&quot;ajout-badge autre&quot;>' +
+            'Sans couverture</span>\';}">'
           : '<span class="ajout-couverture absente"></span>') +
         '<span class="ajout-candidat-texte">' +
         '<span class="ajout-candidat-titre">' + echapper(c.titre) +
@@ -1333,6 +1348,17 @@
     panneau.querySelectorAll("[data-candidat]").forEach(function(b){
       b.addEventListener("click", function(){
         var candidat = ajout.candidats[Number(b.dataset.candidat)];
+        if(ajout.mode === "couverture" && b.dataset.sansCouverture){
+          var statut = document.getElementById(
+            "ajout-statut-candidats");
+          if(statut){
+            statut.textContent = "Aucune couverture chez Open " +
+              "Library pour cette édition, rien n\u2019a été " +
+              "changé. Choisis une autre édition ci-dessous.";
+            statut.className = "pont-statut erreur";
+          }
+          return;
+        }
         if(ajout.mode === "couverture") choisirCouverture(candidat);
         else ouvrirFormulaire(candidat, null);
       });
