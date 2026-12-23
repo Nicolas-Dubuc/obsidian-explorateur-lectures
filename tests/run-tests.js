@@ -586,12 +586,19 @@ verifier("v0.4.4 : barre clavier par retour de mesure, amorce seulement",
   html.includes("transformActuel()") &&
   html.includes("vv.height - 8") &&
   !html.includes("Math.max(ecart, hauteurAttendue())"));
-verifier("v0.4.4 : labels tier entiers deux lignes, page et export",
-  html.includes(".tier-reco{position:absolute;top:4px;left:4px") &&
-  html.includes("font-size:7.5px") &&
-  html.includes("line-height:1.2;text-align:center}") &&
-  html.includes('["Fans du", "genre"]') &&
-  html.includes('["Grand", "public"]'));
+verifier("v0.4.5 : labels tier une ligne comme S, page et export",
+  html.includes(".tier-reco{position:absolute;top:4px;left:3px;right:3px") &&
+  html.includes("font-size:min(8px,calc(var(--couv)*.118))") &&
+  html.includes("white-space:nowrap;overflow:hidden}") &&
+  html.includes('fans ? "Fans du genre" : "Grand public"') &&
+  !html.includes('["Fans du", "genre"]') &&
+  !html.includes('["Grand", "public"]'));
+verifier("v0.4.5 : correction clavier gelée puis fondue, aucun saut",
+  html.includes("correctionClavier") &&
+  html.includes("performance.now() - debutFocus < 380") &&
+  html.includes('barre.style.transitionDuration = ".4s"') &&
+  html.includes("dernierEcart - hauteur <= 10") &&
+  html.includes("suivreClavier(1100)"));
 verifier("v0.4.4 : édition champ rerendre les vues, tier list directe",
   html.includes('if(typeof rendre === "function") rendre();'));
 verifier("pipeline : lignes sobres avec couverture, zéro pastille",

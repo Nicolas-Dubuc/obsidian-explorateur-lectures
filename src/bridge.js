@@ -584,12 +584,23 @@
        juste au-dessus du bas du viewport visuel. Exact quel
        que soit le double compte, et la barre redescend à la
        vraie hauteur quand elle est plus petite que l'amorce.
-       Descente douce à la fermeture. */
+       Descente douce à la fermeture.
+       Diagnostic v0.4.5, retour de Nicolas : fluide et beau
+       juste avant, puis saut quand le clavier apparaît.
+       L'amorce au focus est bonne, c'est la correction par
+       mesure, appliquée frame par frame pendant l'animation
+       du clavier, qui saute. Fix : aucune correction pendant
+       les 380 premières ms, le temps que le clavier se
+       stabilise, puis une seule correction fondue en
+       transition de 0,4 s, ou aucune si l'écart est faible
+       et que l'amorce est déjà au-dessus du clavier. */
     var HAUTEUR_CLAVIER_TYPIQUE = 300;
     var suiviClavier = null;
     var champActif = false;
     var clavierVu = false;
     var dernierEcart = -1;
+    var debutFocus = 0;
+    var correctionClavier = false;
     function ecartClavier(){
       var vv = window.visualViewport;
       if(!vv) return 0;
@@ -614,6 +625,11 @@
         hauteur = 0;
       } else if(clavierVu || ecartClavier() > 80){
         clavierVu = true;
+        /* Gel de la correction pendant l'animation du
+           clavier : l'amorce reste, rien ne saute. Le suivi
+           rAF repasse après stabilisation. */
+        if(!correctionClavier &&
+           performance.now() - debutFocus < 380) return;
         /* Retour de mesure : bas visuel sans transform, cible
            8 px au-dessus du bas du viewport visuel. */
         var vv = window.visualViewport;
@@ -624,6 +640,20 @@
           Math.round(window.innerHeight * 0.55)));
         if(hauteur > 80)
           edition.hauteurClavier = Math.min(430, hauteur);
+        if(!correctionClavier){
+          correctionClavier = true;
+          /* Écart faible et amorce déjà au-dessus : pas de
+             correction du tout, la prochaine amorce sera
+             exacte grâce à hauteurClavier stockée. */
+          if(hauteur <= dernierEcart &&
+             dernierEcart - hauteur <= 10) return;
+          /* Correction unique fondue, plus lente que la
+             montée, aucun saut discontinu. */
+          barre.style.transitionDuration = ".4s";
+          window.setTimeout(function(){
+            barre.style.transitionDuration = "";
+          }, 450);
+        }
       } else {
         /* Amorce seulement, avant le premier écart réel. */
         hauteur = hauteurAttendue();
@@ -661,12 +691,17 @@
     champ.addEventListener("focus", function(){
       champActif = true;
       clavierVu = false;
+      correctionClavier = false;
+      debutFocus = performance.now();
+      barre.style.transitionDuration = "";
       placerBarre();
-      suivreClavier(900);
+      suivreClavier(1100);
     });
     champ.addEventListener("blur", function(){
       champActif = false;
       clavierVu = false;
+      correctionClavier = false;
+      barre.style.transitionDuration = "";
       /* Descente douce en une transition, dès la fermeture. */
       placerBarre();
     });
