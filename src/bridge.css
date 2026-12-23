@@ -84,14 +84,17 @@ body.vue-epoques .flou-haut{opacity:0}
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
   top:calc(var(--bas-entete) + 102px);height:74px;padding-top:14px;
   transition:transform .25s ease}
-/* Regards : segmenté toujours visible et touchable, collant
-   sous les pastilles en Thèmes et Tiers, fixe en haut en
-   Époques, pastilles puis odomètre en dessous, aucun contrôle
-   derrière un autre, capture Tiers du 23 déc. 2026. */
-.segment-regards{top:calc(var(--bas-entete) + 58px)}
-body.vue-epoques .segment-regards{top:calc(var(--bas-entete) + 4px)}
-body.barres-masquees.vue-epoques .segment-regards{
+/* Regards : en-tete fixe identique dans les trois modes,
+   modele Epoques reproduit dans Themes et Tiers, demande de
+   Nicolas le 23 dec. 2026. Segmenté fixe juste sous l'en-tete
+   Obsidian, pastilles juste en dessous, contenu decale sous
+   l'en-tete, tout monte ensemble quand les barres
+   disparaissent, aucun controle derriere un autre. */
+.segment-regards{top:calc(var(--bas-entete) + 4px)}
+body.barres-masquees.vue-regards .segment-regards{
   transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
+body.vue-regards .app{padding-top:calc(var(--bas-entete) + 110px)}
+body.vue-epoques .app{padding-top:0}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 .chrono-entete-place{position:static;height:74px;
   visibility:hidden;pointer-events:none}
@@ -109,14 +112,14 @@ body.barres-masquees .chrono-entete{
    touches. Translation par bridge.js, synchronisee avec
    l'en-tete quand les barres disparaissent. Panneau ouvert
    en surimpression verre depoli, defilant si besoin. */
-body.vue-epoques .barre-outils{position:fixed;left:10px;
+body.vue-regards .barre-outils{position:fixed;left:10px;
   top:calc(var(--bas-entete) + 56px);z-index:45;margin:0;
   padding:0;width:min(382px,calc(100vw - 20px));
   pointer-events:none}
-body.vue-epoques .barre-outils .actions-filtres,
-body.vue-epoques .barre-outils .panneau-filtres.ouvert{
+body.vue-regards .barre-outils .actions-filtres,
+body.vue-regards .barre-outils .panneau-filtres.ouvert{
   pointer-events:auto}
-body.vue-epoques .panneau-contenu{
+body.vue-regards .panneau-contenu{
   max-height:calc(100dvh - var(--bas-entete) - 210px);
   overflow-y:auto}
 /* Fiche livre a position fixe : Nicolas aime la position
@@ -327,6 +330,10 @@ body.vue-epoques .panneau-contenu{
 .feuille{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .barre-ajout{position:fixed;left:10px;right:10px;z-index:75;
   will-change:transform;
+  /* Monte des le clic en transition douce synchronisee avec
+     l'animation du clavier iOS, environ 250 ms, courbe proche
+     du systeme, suggestion de Nicolas le 23 dec. 2026. */
+  transition:transform .25s cubic-bezier(.32,.72,0,1);
   bottom:calc(8px + env(safe-area-inset-bottom));
   background:var(--verre);border:1px solid var(--bord);
   border-radius:18px;padding:6px;

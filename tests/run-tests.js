@@ -438,7 +438,7 @@ verifier("v0.3.6 : placeholder suit le toggle, focus préservé",
 verifier("v0.3.6 : Époques filtrable, 3 pastilles sous l'en-tête",
   html.includes("chronologie(liste)") &&
   !html.includes("chronologie(LIVRES)") &&
-  html.includes("body.vue-epoques .barre-outils{position:fixed;left:10px;") &&
+  html.includes("body.vue-regards .barre-outils{position:fixed;left:10px;") &&
   html.includes("top:calc(var(--bas-entete) + 56px)") &&
   html.includes("function majCompteurVisibles()") &&
   html.includes('vueActive === "epoques"') &&
@@ -542,12 +542,22 @@ verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
   html.includes("data-relire=") && !html.includes("micro-toggle") &&
   html.includes('editerChampDirect(livre, "tier"') &&
   !html.includes("micro-etiquettes"));
-verifier("v0.4.1 : segmenté Regards jamais déplacé, toujours visible",
+verifier("v0.4.2 : en-tête Regards unifié modèle Époques, trois modes",
   !html.includes("entete.insertBefore(segment") &&
-  html.includes("body.vue-epoques .segment-regards{position:fixed") &&
-  html.includes(".segment-regards{display:none;position:sticky") &&
-  html.includes("top:calc(var(--bas-entete) + 58px)"));
-verifier("v0.4.1 : lag clavier, pré-position gardée, transform composite",
+  html.includes(".segment-regards{display:none;position:fixed") &&
+  html.includes("body.vue-regards .barre-outils{position:fixed") &&
+  html.includes("top:calc(var(--bas-entete) + 4px)") &&
+  html.includes("top:calc(var(--bas-entete) + 56px)") &&
+  html.includes("body.barres-masquees.vue-regards .segment-regards") &&
+  html.includes('classList.contains("vue-regards")') &&
+  !html.includes("position:sticky;top:64px"));
+verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
+  html.includes("body.vue-regards .citation-entete{display:none}") &&
+  html.includes('id="citation-ouverture"'));
+verifier("v0.4.2 : barre monte dès le clic, transition douce clavier",
+  html.includes("HAUTEUR_CLAVIER_TYPIQUE = 300") &&
+  html.includes("hauteurAttendue()") &&
+  html.includes("transition:transform .25s cubic-bezier(.32,.72,0,1)") &&
   html.includes("champActif") && html.includes("dernierEcart") &&
   html.includes('barre.style.transform = hauteur > 0') &&
   !html.includes("barre.style.bottom"));

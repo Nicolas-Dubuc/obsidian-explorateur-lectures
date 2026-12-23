@@ -141,7 +141,9 @@ proprement plutôt que risquée.
 ## Regards et tiers
 
 Thèmes, Époques et Tiers vivent sous l'onglet Regards, segmenté
-interne trois choix à pastille glissante. La page Tiers n'est pas
+interne trois choix à pastille glissante, en-tête fixe identique
+dans les trois modes, segmenté puis pastilles de filtre, sans
+citation d'ouverture dans Regards. La page Tiers n'est pas
 une grille à colonne d'étiquette : chaque tier est une strate
 pleine largeur, lettre fantôme géante en fond, mur de couvertures
 qui rapetissent en descendant de S à F, turquoise en haut,

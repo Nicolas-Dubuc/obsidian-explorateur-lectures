@@ -560,19 +560,22 @@
       });
     });
     champ.addEventListener("input", majChamp);
-    /* Barre au-dessus du clavier, sans délai perceptible.
-       Cause du retard vu par Nicolas le 23 déc. 2026 : le focus
-       attendait un setTimeout de 60 ms avant même de replacer la
-       barre, et ensuite seul l'événement resize de visualViewport
-       la bougeait, or dans le webview iOS cet événement peut
-       n'arriver qu'en fin d'animation du clavier. La barre
-       restait donc derrière le clavier ouvert, puis sautait.
-       Correctif : replacer immédiatement au pointerdown et au
-       focus, puis suivre visualViewport image par image en
-       requestAnimationFrame pendant l'animation, resize et
-       scroll en filet. La hauteur de clavier déjà vue dans la
-       session pré-positionne la barre dès le toucher, avant
-       l'ouverture, le suivi corrige ensuite sans saut. */
+    /* Barre au-dessus du clavier, déplacée dès le clic.
+       Lag encore présent après la v0.4.1, suggestion de Nicolas
+       le 23 déc. 2026 : déplacer déjà la barre dès le clic avec
+       une transition smooth. Au pointerdown, avant tout focus
+       et tout resize, la barre monte en transition transform
+       de 250 ms, courbe proche du système, vers la hauteur de
+       clavier attendue, dernière hauteur vue dans la session
+       ou hauteur iOS typique au premier toucher. Elle est donc
+       déjà en mouvement pendant que le clavier monte, jamais
+       derrière lui à attendre un événement tardif du webview.
+       Le suivi visualViewport ajuste ensuite finement, cible
+       jamais sous la hauteur attendue tant que le champ est
+       actif, correction douce par la même transition, aucun
+       saut ni retour derrière. À la fermeture, descente douce
+       vers 0 en une transition. */
+    var HAUTEUR_CLAVIER_TYPIQUE = 300;
     var suiviClavier = null;
     var champActif = false;
     var dernierEcart = -1;
@@ -582,18 +585,14 @@
       return Math.max(0,
         window.innerHeight - vv.height - vv.offsetTop);
     }
+    function hauteurAttendue(){
+      return edition.hauteurClavier || HAUTEUR_CLAVIER_TYPIQUE;
+    }
     function placerBarre(){
       var ecart = ecartClavier();
       if(ecart > 80) edition.hauteurClavier = ecart;
-      /* Cause du lag restant, 23 déc. 2026 : la pré-position au
-         pointerdown était effacée dès la première frame du suivi,
-         ecart encore 0 avant l'ouverture, la barre retombait
-         derrière le clavier puis remontait au resize tardif.
-         Maintenant la hauteur déjà vue est gardée tant que le
-         champ est actif, et le déplacement est un transform
-         composite, aucun layout, écrit seulement s'il change. */
-      var hauteur = Math.max(ecart,
-        champActif ? (edition.hauteurClavier || 0) : 0);
+      var hauteur = champActif
+        ? Math.max(ecart, hauteurAttendue()) : 0;
       if(hauteur === dernierEcart) return;
       dernierEcart = hauteur;
       barre.style.transform = hauteur > 0
@@ -635,7 +634,8 @@
     });
     champ.addEventListener("blur", function(){
       champActif = false;
-      suivreClavier(500);
+      /* Descente douce en une transition, dès la fermeture. */
+      placerBarre();
     });
     envoyerBouton.addEventListener("click", function(){
       var texte = champ.value.trim();
@@ -1681,10 +1681,10 @@
       barreOutils.classList.remove("cap-citation");
       return;
     }
-    if(document.body.classList.contains("vue-epoques")){
-      /* Pastilles Epoques sous l'en-tete chrono : elles montent
-         avec lui quand les barres disparaissent, meme
-         translation zone sure moins bas d'en-tete. */
+    if(document.body.classList.contains("vue-regards")){
+      /* Pastilles Regards, trois modes, sous le segmenté fixe :
+         elles montent avec lui quand les barres disparaissent,
+         meme translation zone sure moins bas d'en-tete. */
       var racineE = getComputedStyle(document.documentElement);
       var basE = parseFloat(racineE.getPropertyValue("--bas-entete")) || 106;
       var zoneE = parseFloat(racineE.getPropertyValue("--zone-sure")) || 54;
