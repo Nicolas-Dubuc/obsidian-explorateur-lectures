@@ -5,6 +5,7 @@
   "use strict";
   var ECRITURE = __PONT_ECRITURE__;
   var OUVRIR = __PONT_OUVRIR__;
+  var HAUTEUR_CLAVIER_PERSISTEE = __PONT_HAUTEUR_CLAVIER__;
   var SECTIONS = ["Impressions", "Good quotes", "Final note"];
 
   function envoyer(message){
@@ -567,40 +568,38 @@
     });
     champ.addEventListener("input", majChamp);
     /* Barre au-dessus du clavier, montée au focus.
-       Diagnostic v0.4.3 : ne jamais bouger pendant le geste,
-       le pointerdown déplaçait la cible sous le doigt et
-       cassait le premier toucher. Au focus, amorce en
-       transition douce vers la hauteur attendue.
-       Diagnostic v0.4.4, capture de Nicolas : barre collée en
-       haut de la fiche, énorme vide avant le clavier. Cause :
-       cible jamais sous la hauteur attendue, plancher
-       permanent, plus un écart visualViewport gonflé, double
-       compte quand le webview déplace aussi les éléments
-       fixes ou décale le viewport visuel. Fix : la hauteur
-       attendue n'est qu'une amorce de transition. Dès que le
-       clavier réel est vu, la position fait foi par retour de
-       mesure : le bas visuel de la barre, rect moins le
-       transform en cours lu dans le style calculé, est ramené
-       juste au-dessus du bas du viewport visuel. Exact quel
-       que soit le double compte, et la barre redescend à la
-       vraie hauteur quand elle est plus petite que l'amorce.
-       Descente douce à la fermeture.
-       Diagnostic v0.4.5, retour de Nicolas : fluide et beau
-       juste avant, puis saut quand le clavier apparaît.
-       L'amorce au focus est bonne, c'est la correction par
-       mesure, appliquée frame par frame pendant l'animation
-       du clavier, qui saute. Fix : aucune correction pendant
-       les 380 premières ms, le temps que le clavier se
-       stabilise, puis une seule correction fondue en
-       transition de 0,4 s, ou aucune si l'écart est faible
-       et que l'amorce est déjà au-dessus du clavier. */
+       Historique : bouger pendant le geste cassait le
+       premier toucher, v0.4.3. Correction par mesure frame
+       par frame, saut visible, v0.4.4. Correction gelée
+       puis fondue, saut encore rapporté, v0.4.5.
+       v0.4.7, durcissement : plus aucune correction par
+       mesure après l'amorce. Une seule transition smooth
+       au focus, vers la hauteur de clavier apprise et
+       persistée entre sessions par le plugin, donc exacte
+       dès le premier toucher après le premier apprentissage.
+       La mesure ne sert plus qu'à apprendre en silence à
+       700 ms, sans bouger la barre, sauf écart majeur de
+       plus de 60 px fondu lentement en 0,6 s. Diagnostic
+       horodaté discret envoyé au plugin, visible dans les
+       réglages, pour mesurer sur l'appareil si le saut
+       persiste malgré tout. */
     var HAUTEUR_CLAVIER_TYPIQUE = 300;
-    var suiviClavier = null;
     var champActif = false;
-    var clavierVu = false;
     var dernierEcart = -1;
     var debutFocus = 0;
-    var correctionClavier = false;
+    var hauteurAmorce = 0;
+    var minuteurApprentissage = null;
+    var diagnosticClavier = [];
+    if(!edition.hauteurClavier &&
+       typeof HAUTEUR_CLAVIER_PERSISTEE !== "undefined" &&
+       HAUTEUR_CLAVIER_PERSISTEE > 80){
+      edition.hauteurClavier = HAUTEUR_CLAVIER_PERSISTEE;
+    }
+    function diagClavier(quoi){
+      diagnosticClavier.push(
+        Math.round(performance.now() - debutFocus) + " ms " + quoi);
+      if(diagnosticClavier.length > 40) diagnosticClavier.shift();
+    }
     function ecartClavier(){
       var vv = window.visualViewport;
       if(!vv) return 0;
@@ -619,90 +618,100 @@
       var parts = m[1].split(",");
       return parseFloat(parts[5]) || 0;
     }
+    function mesurerHauteurClavier(){
+      var vv = window.visualViewport;
+      if(!vv || ecartClavier() <= 80) return null;
+      var basSansTransform =
+        barre.getBoundingClientRect().bottom - transformActuel();
+      var hauteur = basSansTransform - (vv.height - 8);
+      hauteur = Math.round(Math.max(0, Math.min(hauteur,
+        Math.round(window.innerHeight * 0.55))));
+      return hauteur > 80 ? hauteur : null;
+    }
     function placerBarre(){
-      var hauteur;
-      if(!champActif){
-        hauteur = 0;
-      } else if(clavierVu || ecartClavier() > 80){
-        clavierVu = true;
-        /* Gel de la correction pendant l'animation du
-           clavier : l'amorce reste, rien ne saute. Le suivi
-           rAF repasse après stabilisation. */
-        if(!correctionClavier &&
-           performance.now() - debutFocus < 380) return;
-        /* Retour de mesure : bas visuel sans transform, cible
-           8 px au-dessus du bas du viewport visuel. */
-        var vv = window.visualViewport;
-        var basSansTransform =
-          barre.getBoundingClientRect().bottom - transformActuel();
-        hauteur = basSansTransform - (vv.height - 8);
-        hauteur = Math.max(0, Math.min(hauteur,
-          Math.round(window.innerHeight * 0.55)));
-        if(hauteur > 80)
-          edition.hauteurClavier = Math.min(430, hauteur);
-        if(!correctionClavier){
-          correctionClavier = true;
-          /* Écart faible et amorce déjà au-dessus : pas de
-             correction du tout, la prochaine amorce sera
-             exacte grâce à hauteurClavier stockée. */
-          if(hauteur <= dernierEcart &&
-             dernierEcart - hauteur <= 10) return;
-          /* Correction unique fondue, plus lente que la
-             montée, aucun saut discontinu. */
-          barre.style.transitionDuration = ".4s";
-          window.setTimeout(function(){
-            barre.style.transitionDuration = "";
-          }, 450);
-        }
-      } else {
-        /* Amorce seulement, avant le premier écart réel. */
-        hauteur = hauteurAttendue();
-      }
-      hauteur = Math.round(hauteur);
+      /* Transition unique : amorce figée au focus, ou
+         descente à la fermeture. Rien d'autre ne bouge. */
+      var hauteur = champActif ? hauteurAmorce : 0;
       if(Math.abs(hauteur - dernierEcart) <= 1) return;
       dernierEcart = hauteur;
       barre.style.transform = hauteur > 0
         ? "translateY(" + (-hauteur) + "px)" : "";
+      diagClavier("barre vers " + hauteur);
     }
-    function suivreClavier(duree){
-      if(suiviClavier) window.cancelAnimationFrame(suiviClavier);
-      var debut = performance.now();
-      function pas(maintenant){
-        placerBarre();
-        suiviClavier = maintenant - debut < duree
-          ? window.requestAnimationFrame(pas) : null;
+    function apprendreClavier(){
+      minuteurApprentissage = null;
+      if(!champActif) return;
+      var mesure = mesurerHauteurClavier();
+      diagClavier("mesure " + mesure + ", amorce " + hauteurAmorce);
+      if(mesure){
+        edition.hauteurClavier = Math.min(430, mesure);
+        if(Math.abs(mesure - hauteurAmorce) > 60){
+          /* Écart majeur seulement, fondu lentement. */
+          diagClavier("correction majeure fondue");
+          barre.style.transitionDuration = ".6s";
+          dernierEcart = mesure;
+          barre.style.transform = "translateY(" + (-mesure) + "px)";
+          window.setTimeout(function(){
+            barre.style.transitionDuration = "";
+          }, 650);
+        } else {
+          diagClavier("aucune correction, écart " +
+            (mesure - hauteurAmorce));
+        }
       }
-      suiviClavier = window.requestAnimationFrame(pas);
+      envoyer({type: "explorateur:hauteur-clavier",
+        hauteur: edition.hauteurClavier || null,
+        diagnostic: diagnosticClavier.join("\n")});
+    }
+    var dernierEcartVu = -1;
+    function surViewportClavier(){
+      var ecart = Math.round(ecartClavier());
+      if(Math.abs(ecart - dernierEcartVu) >= 20){
+        dernierEcartVu = ecart;
+        diagClavier("viewport écart " + ecart);
+      }
     }
     if(window.visualViewport){
-      window.visualViewport.addEventListener("resize", placerBarre);
-      window.visualViewport.addEventListener("scroll", placerBarre);
+      window.visualViewport.addEventListener(
+        "resize", surViewportClavier);
+      window.visualViewport.addEventListener(
+        "scroll", surViewportClavier);
     }
-    window.addEventListener("resize", placerBarre);
     barre._nettoyerClavier = function(){
-      if(suiviClavier) window.cancelAnimationFrame(suiviClavier);
-      suiviClavier = null;
-      if(window.visualViewport){
-        window.visualViewport.removeEventListener("resize", placerBarre);
-        window.visualViewport.removeEventListener("scroll", placerBarre);
+      if(minuteurApprentissage){
+        window.clearTimeout(minuteurApprentissage);
       }
-      window.removeEventListener("resize", placerBarre);
+      if(window.visualViewport){
+        window.visualViewport.removeEventListener(
+          "resize", surViewportClavier);
+        window.visualViewport.removeEventListener(
+          "scroll", surViewportClavier);
+      }
     };
     champ.addEventListener("focus", function(){
       champActif = true;
-      clavierVu = false;
-      correctionClavier = false;
       debutFocus = performance.now();
+      diagnosticClavier = [];
+      dernierEcartVu = -1;
+      hauteurAmorce = hauteurAttendue();
       barre.style.transitionDuration = "";
+      diagClavier("focus, amorce " + hauteurAmorce +
+        (edition.hauteurClavier ? " apprise" : " typique"));
       placerBarre();
-      suivreClavier(1100);
+      if(minuteurApprentissage){
+        window.clearTimeout(minuteurApprentissage);
+      }
+      minuteurApprentissage =
+        window.setTimeout(apprendreClavier, 700);
     });
     champ.addEventListener("blur", function(){
       champActif = false;
-      clavierVu = false;
-      correctionClavier = false;
+      if(minuteurApprentissage){
+        window.clearTimeout(minuteurApprentissage);
+        minuteurApprentissage = null;
+      }
       barre.style.transitionDuration = "";
-      /* Descente douce en une transition, dès la fermeture. */
+      diagClavier("blur");
       placerBarre();
     });
     envoyerBouton.addEventListener("click", function(){

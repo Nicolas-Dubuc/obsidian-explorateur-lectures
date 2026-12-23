@@ -20,7 +20,8 @@ const { Plugin, ItemView, PluginSettingTab, Setting, Notice, Modal,
 
 const GABARIT = __GABARIT_JSON__;
 const VIEW_TYPE = "explorateur-lectures-vue";
-const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true };
+const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true,
+  hauteurClavier: 0, diagnosticClavier: "" };
 const CLASSE_BARRES_MASQUEES = "explorateur-barres-masquees";
 const CLASSE_PANNEAU_OUVERT = "explorateur-panneau-ouvert";
 const SECTIONS_EDITABLES = ["Impressions", "Good quotes", "Final note"];
@@ -796,13 +797,15 @@ function normaliserPipeline(brut) {
   return { updated: texte(brut.updated), reservations };
 }
 
-function construireHtml(donnees, ecriture, fichierOuvert) {
+function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier) {
   return GABARIT
     .replace("__DONNEES__", jsonPourScript(donnees.livres))
     .replace("__CITATIONS__", jsonPourScript(donnees.citations))
     .replace("__PIPELINE__", jsonPourScript(donnees.pipeline || null))
     .replace("__PONT_ECRITURE__", ecriture ? "true" : "false")
-    .replace("__PONT_OUVRIR__", jsonPourScript(fichierOuvert || null));
+    .replace("__PONT_OUVRIR__", jsonPourScript(fichierOuvert || null))
+    .replace("__PONT_HAUTEUR_CLAVIER__",
+      String(Math.round(hauteurClavier) || 0));
 }
 
 /* ---------- Recherche de livre par ISBN ou titre ---------- */
@@ -2129,7 +2132,8 @@ class ExplorateurView extends ItemView {
     if (!this.iframe) return;
     const donnees = await this.plugin.lireDonnees();
     const html = construireHtml(
-      donnees, this.plugin.settings.ecriture, this.detailOuvert);
+      donnees, this.plugin.settings.ecriture, this.detailOuvert,
+      this.plugin.settings.hauteurClavier);
     if (!force && html === this.dernierHtml) return;
     this.dernierHtml = html;
     this.plugin.reinitialiserBarres();
@@ -2208,6 +2212,20 @@ class ExplorateurView extends ItemView {
         this.iframe.classList.toggle("explorateur-retro-plein",
           Boolean(data.ouverte));
       }
+    } else if (data.type === "explorateur:hauteur-clavier") {
+      /* Hauteur apprise persistée entre sessions, amorce
+         exacte dès le focus, et diagnostic horodaté discret
+         visible dans les réglages. saveData direct, aucun
+         rechargement de la vue. */
+      if (data.hauteur > 80) {
+        this.plugin.settings.hauteurClavier =
+          Math.min(430, Math.round(data.hauteur));
+      }
+      if (data.diagnostic) {
+        this.plugin.settings.diagnosticClavier =
+          String(data.diagnostic).slice(0, 2000);
+      }
+      await this.plugin.saveData(this.plugin.settings);
     } else if (data.type === "explorateur:defilement") {
       this.plugin.surDefilement(data.haut, data.delta);
     } else if (data.type === "explorateur:defilement-reset") {
@@ -2262,7 +2280,8 @@ class ExplorateurView extends ItemView {
         window.setTimeout(async () => {
           const donnees = await this.plugin.lireDonnees();
           this.dernierHtml = construireHtml(
-            donnees, this.plugin.settings.ecriture, this.detailOuvert);
+            donnees, this.plugin.settings.ecriture, this.detailOuvert,
+      this.plugin.settings.hauteurClavier);
           this.suspendreRafraichissement = false;
         }, 900);
       } catch (err) {
@@ -2371,7 +2390,8 @@ class ExplorateurView extends ItemView {
           const donnees = await this.plugin.lireDonnees();
           this.dernierHtml = construireHtml(
             donnees, this.plugin.settings.ecriture,
-            this.detailOuvert);
+            this.detailOuvert,
+            this.plugin.settings.hauteurClavier);
         } else {
           this.maj(true);
         }
@@ -2965,6 +2985,16 @@ class ReglagesTab extends PluginSettingTab {
           this.plugin.settings.pleinEcran = valeur;
           await this.plugin.sauverReglages();
         }));
+    new Setting(containerEl)
+      .setName("Diagnostic clavier")
+      .setDesc("Hauteur de clavier apprise : " +
+        (this.plugin.settings.hauteurClavier
+          ? this.plugin.settings.hauteurClavier + " px"
+          : "pas encore apprise") +
+        ". Dernière séquence mesurée sur cet appareil : " +
+        (this.plugin.settings.diagnosticClavier ||
+          "aucune pour le moment, touche le champ d'ajout " +
+          "d'une fiche puis reviens ici."));
     new Setting(containerEl)
       .setName("Dossier des notes")
       .setDesc("Dossier du vault qui contient les notes de lecture. " +

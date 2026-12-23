@@ -573,19 +573,17 @@ verifier("v0.4.0 : export PNG strates et markdown, partage côté plugin",
   html.includes("explorateur:export-tierlist") &&
   html.includes("exporter-tiers-png") &&
   html.includes("exporter-tiers-md"));
-verifier("v0.4.0 : barre au-dessus du clavier sans délai, suivi rAF",
-  html.includes("function suivreClavier(duree)") &&
+verifier("v0.4.7 : barre au-dessus du clavier, transition unique",
   !html.includes('champ.addEventListener("pointerdown"') &&
   html.includes('champ.addEventListener("focus"') &&
-  html.includes("edition.hauteurClavier") &&
-  html.includes("requestAnimationFrame(pas)") &&
+  html.includes("hauteurAmorce = hauteurAttendue()") &&
+  !html.includes("suivreClavier") &&
   !html.includes("setTimeout(placerBarre"));
-verifier("v0.4.4 : barre clavier par retour de mesure, amorce seulement",
-  html.includes("clavierVu") &&
-  html.includes("basSansTransform") &&
-  html.includes("transformActuel()") &&
-  html.includes("vv.height - 8") &&
-  !html.includes("Math.max(ecart, hauteurAttendue())"));
+verifier("v0.4.7 : mesure en silence, aucune correction sauf majeure",
+  html.includes("mesurerHauteurClavier()") &&
+  html.includes("Math.abs(mesure - hauteurAmorce) > 60") &&
+  html.includes('barre.style.transitionDuration = ".6s"') &&
+  html.includes("aucune correction, écart"));
 verifier("v0.4.5 : labels tier une ligne comme S, page et export",
   html.includes(".tier-reco{position:absolute;top:4px;left:3px;right:3px") &&
   html.includes("font-size:min(8px,calc(var(--couv)*.118))") &&
@@ -593,12 +591,11 @@ verifier("v0.4.5 : labels tier une ligne comme S, page et export",
   html.includes('fans ? "Fans du genre" : "Grand public"') &&
   !html.includes('["Fans du", "genre"]') &&
   !html.includes('["Grand", "public"]'));
-verifier("v0.4.5 : correction clavier gelée puis fondue, aucun saut",
-  html.includes("correctionClavier") &&
-  html.includes("performance.now() - debutFocus < 380") &&
-  html.includes('barre.style.transitionDuration = ".4s"') &&
-  html.includes("dernierEcart - hauteur <= 10") &&
-  html.includes("suivreClavier(1100)"));
+verifier("v0.4.7 : hauteur apprise persistée, diagnostic horodaté",
+  html.includes("HAUTEUR_CLAVIER_PERSISTEE") &&
+  html.includes("explorateur:hauteur-clavier") &&
+  html.includes("diagnosticClavier") &&
+  !html.includes("__PONT_HAUTEUR_CLAVIER__"));
 verifier("v0.4.4 : édition champ rerendre les vues, tier list directe",
   html.includes('if(typeof rendre === "function") rendre();'));
 verifier("pipeline : lignes sobres avec couverture, zéro pastille",
