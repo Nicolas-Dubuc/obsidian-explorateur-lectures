@@ -580,6 +580,20 @@ verifier("v0.4.0 : barre au-dessus du clavier sans délai, suivi rAF",
   html.includes("edition.hauteurClavier") &&
   html.includes("requestAnimationFrame(pas)") &&
   !html.includes("setTimeout(placerBarre"));
+verifier("v0.4.4 : barre clavier par retour de mesure, amorce seulement",
+  html.includes("clavierVu") &&
+  html.includes("basSansTransform") &&
+  html.includes("transformActuel()") &&
+  html.includes("vv.height - 8") &&
+  !html.includes("Math.max(ecart, hauteurAttendue())"));
+verifier("v0.4.4 : labels tier entiers deux lignes, page et export",
+  html.includes(".tier-reco{position:absolute;top:4px;left:4px") &&
+  html.includes("font-size:7.5px") &&
+  html.includes("line-height:1.2;text-align:center}") &&
+  html.includes('["Fans du", "genre"]') &&
+  html.includes('["Grand", "public"]'));
+verifier("v0.4.4 : édition champ rerendre les vues, tier list directe",
+  html.includes('if(typeof rendre === "function") rendre();'));
 verifier("pipeline : lignes sobres avec couverture, zéro pastille",
   html.includes("pipeline-couverture") &&
   html.includes("note.couverture") &&

@@ -292,6 +292,7 @@
           if(cle === "finished") livre.fin = nouvelle;
           fermerVoileEdition();
           installerMicro(livre);
+          if(typeof rendre === "function") rendre();
         } else {
           var statut = document.getElementById("edition-statut");
           statut.textContent = resultat.message || "Échec.";
@@ -309,6 +310,11 @@
       if(resultat.ok){
         if(apres) apres();
         installerMicro(livre);
+        /* Données en mémoire déjà à jour : rerendre les vues
+           tout de suite, tier list comprise, livre déplacé de
+           strate et label changé sans rechargement. rendre()
+           préserve le défilement de la page. */
+        if(typeof rendre === "function") rendre();
       } else {
         statutBarre(resultat.message || "Échec.", true);
       }
@@ -561,26 +567,28 @@
     });
     champ.addEventListener("input", majChamp);
     /* Barre au-dessus du clavier, montée au focus.
-       Diagnostic v0.4.3, double clic de Nicolas après v0.4.2 :
-       déplacer la barre au pointerdown déplace le textarea de
-       300 px pendant le geste, avant le touchend qui déclenche
-       focus et clavier sur iOS. La cible bouge sous le doigt,
-       le premier toucher ne prend pas le focus, la barre reste
-       montée et le deuxième toucher, cible stable, fonctionne.
-       En v0.4.1 la pré-position était effacée à la première
-       frame, donc un clic marchait, avec lag. Fix : ne jamais
-       bouger pendant le geste. Au focus, qui coïncide avec le
-       début d'animation du clavier, la barre monte en
-       transition transform de 250 ms, courbe proche du système,
-       vers la hauteur attendue, dernière hauteur vue dans la
-       session ou hauteur iOS typique. Le suivi visualViewport
-       ajuste ensuite finement, cible jamais sous la hauteur
-       attendue tant que le champ est actif, aucun saut ni
-       retour derrière le clavier. Descente douce à la
-       fermeture. */
+       Diagnostic v0.4.3 : ne jamais bouger pendant le geste,
+       le pointerdown déplaçait la cible sous le doigt et
+       cassait le premier toucher. Au focus, amorce en
+       transition douce vers la hauteur attendue.
+       Diagnostic v0.4.4, capture de Nicolas : barre collée en
+       haut de la fiche, énorme vide avant le clavier. Cause :
+       cible jamais sous la hauteur attendue, plancher
+       permanent, plus un écart visualViewport gonflé, double
+       compte quand le webview déplace aussi les éléments
+       fixes ou décale le viewport visuel. Fix : la hauteur
+       attendue n'est qu'une amorce de transition. Dès que le
+       clavier réel est vu, la position fait foi par retour de
+       mesure : le bas visuel de la barre, rect moins le
+       transform en cours lu dans le style calculé, est ramené
+       juste au-dessus du bas du viewport visuel. Exact quel
+       que soit le double compte, et la barre redescend à la
+       vraie hauteur quand elle est plus petite que l'amorce.
+       Descente douce à la fermeture. */
     var HAUTEUR_CLAVIER_TYPIQUE = 300;
     var suiviClavier = null;
     var champActif = false;
+    var clavierVu = false;
     var dernierEcart = -1;
     function ecartClavier(){
       var vv = window.visualViewport;
@@ -589,14 +597,39 @@
         window.innerHeight - vv.height - vv.offsetTop);
     }
     function hauteurAttendue(){
-      return edition.hauteurClavier || HAUTEUR_CLAVIER_TYPIQUE;
+      return Math.min(430,
+        edition.hauteurClavier || HAUTEUR_CLAVIER_TYPIQUE);
+    }
+    function transformActuel(){
+      var t = window.getComputedStyle(barre).transform;
+      if(!t || t === "none") return 0;
+      var m = t.match(/matrix\(([^)]+)\)/);
+      if(!m) return 0;
+      var parts = m[1].split(",");
+      return parseFloat(parts[5]) || 0;
     }
     function placerBarre(){
-      var ecart = ecartClavier();
-      if(ecart > 80) edition.hauteurClavier = ecart;
-      var hauteur = champActif
-        ? Math.max(ecart, hauteurAttendue()) : 0;
-      if(hauteur === dernierEcart) return;
+      var hauteur;
+      if(!champActif){
+        hauteur = 0;
+      } else if(clavierVu || ecartClavier() > 80){
+        clavierVu = true;
+        /* Retour de mesure : bas visuel sans transform, cible
+           8 px au-dessus du bas du viewport visuel. */
+        var vv = window.visualViewport;
+        var basSansTransform =
+          barre.getBoundingClientRect().bottom - transformActuel();
+        hauteur = basSansTransform - (vv.height - 8);
+        hauteur = Math.max(0, Math.min(hauteur,
+          Math.round(window.innerHeight * 0.55)));
+        if(hauteur > 80)
+          edition.hauteurClavier = Math.min(430, hauteur);
+      } else {
+        /* Amorce seulement, avant le premier écart réel. */
+        hauteur = hauteurAttendue();
+      }
+      hauteur = Math.round(hauteur);
+      if(Math.abs(hauteur - dernierEcart) <= 1) return;
       dernierEcart = hauteur;
       barre.style.transform = hauteur > 0
         ? "translateY(" + (-hauteur) + "px)" : "";
@@ -627,11 +660,13 @@
     };
     champ.addEventListener("focus", function(){
       champActif = true;
+      clavierVu = false;
       placerBarre();
-      suivreClavier(700);
+      suivreClavier(900);
     });
     champ.addEventListener("blur", function(){
       champActif = false;
+      clavierVu = false;
       /* Descente douce en une transition, dès la fermeture. */
       placerBarre();
     });
