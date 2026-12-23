@@ -106,7 +106,8 @@ Ajout au pouce : une barre fixe en bas de fiche, contrôle
 segmenté Impressions et Citations, les deux choix toujours
 visibles, pastille de sélection qui glisse, champ intégré sans
 boîte séparée, texte d'aide du champ mis à jour à la prise de
-focus seulement. Taper, envoyer, le paragraphe s'ajoute en fin de la
+focus seulement, basculement de destination sans ouvrir ni
+fermer le clavier. Taper, envoyer, le paragraphe s'ajoute en fin de la
 section visée, avant le titre suivant, sans jamais réécrire le
 texte existant. Le fichier est relu au moment d'écrire, une
 citation reçoit le préfixe de bloc Markdown à chaque ligne, une

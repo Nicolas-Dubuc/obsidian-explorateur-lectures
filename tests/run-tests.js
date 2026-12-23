@@ -410,6 +410,12 @@ verifier("v0.3.4 : pastille segmentée qui glisse, placeholder au focus",
   html.includes('champ.addEventListener("focus", function(){\n' +
     "      majPlaceholder();") &&
   !html.includes("majDestination();\n        champ.focus();"));
+verifier("v0.3.5 : toggle sans vol de focus, clavier préservé",
+  html.includes('["pointerdown", "mousedown"]') &&
+  html.includes("e.preventDefault(); });") &&
+  html.includes("edition.destination = b.dataset.destination;\n" +
+    "        majDestination();\n      });") &&
+  !html.includes("majDestination();\n        champ.blur();"));
 verifier("v0.3.2 : sections touchables, toucher franc seulement",
   html.includes("section-touchable") &&
   html.includes("dx > 10 || dy > 10 || duree > 600") &&

@@ -484,6 +484,15 @@
       champ.style.height = Math.min(champ.scrollHeight, 120) + "px";
     }
     choixDestination.forEach(function(b){
+      /* Le basculement ne doit ni ouvrir ni fermer le clavier :
+         empêcher le bouton de voler le focus au champ, sans
+         jamais appeler focus ni blur ici. preventDefault sur
+         pointerdown et mousedown bloque le changement de focus
+         tout en laissant le click se produire, demande de
+         Nicolas le 22 déc. 2026. */
+      ["pointerdown", "mousedown"].forEach(function(type){
+        b.addEventListener(type, function(e){ e.preventDefault(); });
+      });
       b.addEventListener("click", function(){
         edition.destination = b.dataset.destination;
         majDestination();
