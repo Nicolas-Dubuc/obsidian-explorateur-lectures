@@ -82,16 +82,24 @@ body.vue-epoques .flou-haut{opacity:0}
 /* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
    elle monte juste sous la zone sure comme la barre Filtres. */
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
-  top:var(--bas-entete);height:74px;padding-top:14px;
+  top:calc(var(--bas-entete) + 102px);height:74px;padding-top:14px;
   transition:transform .25s ease}
+/* Regards : segmenté toujours visible et touchable, collant
+   sous les pastilles en Thèmes et Tiers, fixe en haut en
+   Époques, pastilles puis odomètre en dessous, aucun contrôle
+   derrière un autre, capture Tiers du 23 déc. 2026. */
+.segment-regards{top:calc(var(--bas-entete) + 58px)}
+body.vue-epoques .segment-regards{top:calc(var(--bas-entete) + 4px)}
+body.barres-masquees.vue-epoques .segment-regards{
+  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 .chrono-entete-place{position:static;height:74px;
   visibility:hidden;pointer-events:none}
 body.barres-masquees .chrono-entete{
   transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
 .chrono-scene{scroll-padding-top:74px}
-#vue-epoques.active{margin-top:var(--bas-entete);
-  height:calc(100dvh - var(--bas-entete) - 90px)}
+#vue-epoques.active{margin-top:calc(var(--bas-entete) + 102px);
+  height:calc(100dvh - var(--bas-entete) - 192px)}
 /* Pastilles de filtre Epoques : rangee classique filtre,
    livres, reset, posee juste sous l'en-tete chrono fixe,
    hauteur 74, donc top bas d'en-tete plus 74, controles de
@@ -102,7 +110,7 @@ body.barres-masquees .chrono-entete{
    l'en-tete quand les barres disparaissent. Panneau ouvert
    en surimpression verre depoli, defilant si besoin. */
 body.vue-epoques .barre-outils{position:fixed;left:10px;
-  top:calc(var(--bas-entete) + 74px);z-index:45;margin:0;
+  top:calc(var(--bas-entete) + 56px);z-index:45;margin:0;
   padding:0;width:min(382px,calc(100vw - 20px));
   pointer-events:none}
 body.vue-epoques .barre-outils .actions-filtres,
@@ -318,6 +326,7 @@ body.vue-epoques .panneau-contenu{
    lignes, flèche de 48 px. */
 .feuille{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .barre-ajout{position:fixed;left:10px;right:10px;z-index:75;
+  will-change:transform;
   bottom:calc(8px + env(safe-area-inset-bottom));
   background:var(--verre);border:1px solid var(--bord);
   border-radius:18px;padding:6px;
@@ -438,8 +447,15 @@ body.vue-epoques .panneau-contenu{
   font-weight:900;cursor:pointer}
 .pastille-tier.active{background:var(--turq-doux);color:var(--turq-pale);
   border-color:rgba(69,214,208,.55)}
-.micro-toggle{min-height:38px;padding:6px 16px;border:1px solid var(--bord);
-  border-radius:999px;background:transparent;color:var(--doux);
-  font-weight:800;cursor:pointer}
-.micro-toggle.active{background:var(--accent);color:var(--sur-accent);
-  border-color:transparent}
+.micro-segment{position:relative;display:flex;gap:2px;padding:2px;flex:1;
+  max-width:340px;border:1px solid var(--bord);border-radius:999px;
+  background:rgba(0,0,0,.22)}
+.micro-segment button{position:relative;z-index:1;flex:1;min-height:34px;
+  border:0;border-radius:999px;background:transparent;color:var(--doux);
+  padding:5px 8px;font:inherit;font-size:13px;font-weight:700;
+  cursor:pointer;white-space:nowrap;transition:color .25s ease,background .25s ease}
+.micro-segment button.active{background:var(--turq-doux);color:var(--turq-pale);
+  box-shadow:inset 0 0 0 1px rgba(69,214,208,.45)}
+.micro-segment button.active.bordeaux{background:var(--accent-doux);
+  color:#f2bfd1;box-shadow:inset 0 0 0 1px rgba(229,138,168,.5)}
+.micro-libelle{flex-basis:92px;white-space:nowrap}

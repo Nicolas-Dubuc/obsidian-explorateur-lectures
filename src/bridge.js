@@ -345,13 +345,37 @@
         'Tier</span><div class="pastilles-tier">' + boutons +
         "</div></div>";
     }
-    function ligneToggle(cle, libelle, valeur){
-      var actif = valeur === "oui";
+    function ligneReco(){
+      /* Deux types, grand-public et fans, retoucher l'actif
+         efface. Même famille segmentée que le reste, fini le
+         Oui rose plein disproportionné, capture du 23 déc. */
+      var valeur = livre.recommandation === "oui"
+        ? "grand-public" : livre.recommandation;
+      function choix(code, libelle){
+        var actif = valeur === code;
+        return '<button type="button" class="' +
+          (actif ? "active" + (code === "grand-public" ? " bordeaux" : "") : "") +
+          '" data-reco="' + code + '" aria-pressed="' +
+          (actif ? "true" : "false") + '">' + libelle + "</button>";
+      }
       return '<div class="micro-ligne"><span class="micro-libelle">' +
-        libelle + '</span><button type="button" class="micro-toggle' +
-        (actif ? " active" : "") + '" data-toggle="' + cle +
-        '" aria-pressed="' + (actif ? "true" : "false") + '">' +
-        (actif ? "Oui" : "Non") + "</button></div>";
+        'Recommander</span><div class="micro-segment" role="group" ' +
+        'aria-label="Recommandation">' +
+        choix("grand-public", "Grand public") +
+        choix("fans", "Fans du genre") + "</div></div>";
+    }
+    function ligneRelire(){
+      var actif = livre.relire === "oui";
+      function choix(code, libelle){
+        var on = actif === (code === "oui");
+        return '<button type="button" class="' + (on ? "active" : "") +
+          '" data-relire="' + code + '" aria-pressed="' +
+          (on ? "true" : "false") + '">' + libelle + "</button>";
+      }
+      return '<div class="micro-ligne"><span class="micro-libelle">' +
+        'À relire</span><div class="micro-segment" role="group" ' +
+        'aria-label="À relire">' + choix("non", "Non") +
+        choix("oui", "Oui") + "</div></div>";
     }
     zone.innerHTML =
       '<div class="micro-ligne"><span class="micro-libelle">Note</span>' +
@@ -359,8 +383,7 @@
       ligneDate("started", "Commencé", livre.debut) +
       ligneDate("finished", "Terminé", livre.fin) +
       ligneTier() +
-      ligneToggle("recommandation", "Grand public", livre.recommandation) +
-      ligneToggle("relire", "À relire", livre.relire);
+      ligneReco() + ligneRelire();
     zone.querySelectorAll(".pastille-note").forEach(function(b){
       b.addEventListener("click", function(){
         var valeur = Number(b.dataset.note);
@@ -396,12 +419,22 @@
           function(){ livre.tier = valeur; });
       });
     });
-    zone.querySelectorAll("[data-toggle]").forEach(function(b){
+    zone.querySelectorAll("[data-reco]").forEach(function(b){
       b.addEventListener("click", function(){
-        var cle = b.dataset.toggle;
-        var valeur = livre[cle] === "oui" ? null : "oui";
-        editerChampDirect(livre, cle, valeur, livre[cle],
-          function(){ livre[cle] = valeur; });
+        var actuel = livre.recommandation === "oui"
+          ? "grand-public" : livre.recommandation;
+        var valeur = actuel === b.dataset.reco ? null : b.dataset.reco;
+        editerChampDirect(livre, "recommandation", valeur,
+          livre.recommandation,
+          function(){ livre.recommandation = valeur; });
+      });
+    });
+    zone.querySelectorAll("[data-relire]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var valeur = b.dataset.relire === "oui" ? "oui" : null;
+        if((livre.relire === "oui") === (valeur === "oui")) return;
+        editerChampDirect(livre, "relire", valeur, livre.relire,
+          function(){ livre.relire = valeur; });
       });
     });
   }
@@ -541,6 +574,8 @@
        session pré-positionne la barre dès le toucher, avant
        l'ouverture, le suivi corrige ensuite sans saut. */
     var suiviClavier = null;
+    var champActif = false;
+    var dernierEcart = -1;
     function ecartClavier(){
       var vv = window.visualViewport;
       if(!vv) return 0;
@@ -550,9 +585,19 @@
     function placerBarre(){
       var ecart = ecartClavier();
       if(ecart > 80) edition.hauteurClavier = ecart;
-      /* Clavier fermé, le CSS reprend la main avec la zone sûre.
-         Clavier ouvert, 8 px au-dessus de lui. */
-      barre.style.bottom = ecart > 0 ? (ecart + 8) + "px" : "";
+      /* Cause du lag restant, 23 déc. 2026 : la pré-position au
+         pointerdown était effacée dès la première frame du suivi,
+         ecart encore 0 avant l'ouverture, la barre retombait
+         derrière le clavier puis remontait au resize tardif.
+         Maintenant la hauteur déjà vue est gardée tant que le
+         champ est actif, et le déplacement est un transform
+         composite, aucun layout, écrit seulement s'il change. */
+      var hauteur = Math.max(ecart,
+        champActif ? (edition.hauteurClavier || 0) : 0);
+      if(hauteur === dernierEcart) return;
+      dernierEcart = hauteur;
+      barre.style.transform = hauteur > 0
+        ? "translateY(" + (-hauteur) + "px)" : "";
     }
     function suivreClavier(duree){
       if(suiviClavier) window.cancelAnimationFrame(suiviClavier);
@@ -579,17 +624,17 @@
       window.removeEventListener("resize", placerBarre);
     };
     champ.addEventListener("pointerdown", function(){
-      if(edition.hauteurClavier && ecartClavier() <= 80){
-        barre.style.bottom = (edition.hauteurClavier + 8) + "px";
-      }
+      champActif = true;
+      placerBarre();
       suivreClavier(700);
-    });
+    }, {passive: true});
     champ.addEventListener("focus", function(){
-      majPlaceholder();
+      champActif = true;
       placerBarre();
       suivreClavier(700);
     });
     champ.addEventListener("blur", function(){
+      champActif = false;
       suivreClavier(500);
     });
     envoyerBouton.addEventListener("click", function(){

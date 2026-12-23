@@ -180,7 +180,7 @@ for (const [nom, attendu] of echantillons) {
    frontmatter chirurgical plus édition des sections. La cible est
    une note terminée avec tier et recommandation ou relire. */
 const cible = reference.livres.find((l) =>
-  l.tier && (l.recommandation === "oui" || l.relire === "oui") &&
+  l.tier && (l.recommandation === "grand-public" || l.relire === "oui") &&
   l.texte.includes("## Contexte") && l.texte.includes("## Impressions") &&
   l.texte.includes("## Good quotes") && l.texte.includes("## Final note")) ||
   reference.livres.find((l) => l.tier);
@@ -222,7 +222,7 @@ verifier("écriture : tier et toggles inchangés, lignes intactes",
     segment(original, "tier:", "recommended_by:"));
 const tierModifie = internes.appliquerEditionFrontmatter(original, {
   tier: cible.tier === "S" ? "A" : "S",
-  recommandation: cible.recommandation === "oui" ? null : "oui",
+  recommandation: cible.recommandation ? null : "fans",
   relire: cible.relire === "oui" ? null : "oui",
 });
 verifier("écriture : tier et toggles modifiés en scalaires, rating_txt absent",
@@ -361,9 +361,14 @@ const champTier = internes.editerChampGarde(
 verifier("micro-édition : tier seul, toggles intacts",
   champTier.includes("tier: S\nrecommandation:\nrelire: oui\n"));
 const champToggle = internes.editerChampGarde(
-  noteInventee, "recommandation", "oui", null);
-verifier("micro-édition : recommandation oui, relire intact",
-  champToggle.includes("tier: B\nrecommandation: oui\nrelire: oui\n"));
+  noteInventee, "recommandation", "grand-public", null);
+verifier("micro-édition : recommandation grand-public, relire intact",
+  champToggle.includes(
+    "tier: B\nrecommandation: grand-public\nrelire: oui\n"));
+const champFans = internes.editerChampGarde(
+  champToggle, "recommandation", "fans", "grand-public");
+verifier("v0.4.1 : recommandation fans, deux types",
+  champFans.includes("recommandation: fans\n"));
 const champEfface = internes.editerChampGarde(
   noteInventee, "relire", null, "oui");
 verifier("micro-édition : relire effacé proprement",
@@ -418,13 +423,11 @@ verifier("v0.3.3 : barre d'ajout segmentée, champ intégré",
   html.includes(".barre-envoyer{flex:0 0 auto;width:34px;height:34px") &&
   html.includes("envoiEnCours") &&
   html.includes("visualViewport"));
-verifier("v0.3.4 : pastille segmentée qui glisse, placeholder au focus",
+verifier("v0.3.4 : pastille segmentée qui glisse, placeholder au toggle",
   html.includes("barre-segment-pastille") &&
   html.includes("transition:transform .25s ease") &&
   html.includes('data-destination="Citations"]') &&
   html.includes("function majPlaceholder()") &&
-  html.includes('champ.addEventListener("focus", function(){\n' +
-    "      majPlaceholder();") &&
   !html.includes("majDestination();\n        champ.focus();"));
 verifier("v0.3.6 : placeholder suit le toggle, focus préservé",
   html.includes(".dataset.destination = edition.destination;\n" +
@@ -436,7 +439,7 @@ verifier("v0.3.6 : Époques filtrable, 3 pastilles sous l'en-tête",
   html.includes("chronologie(liste)") &&
   !html.includes("chronologie(LIVRES)") &&
   html.includes("body.vue-epoques .barre-outils{position:fixed;left:10px;") &&
-  html.includes("top:calc(var(--bas-entete) + 74px)") &&
+  html.includes("top:calc(var(--bas-entete) + 56px)") &&
   html.includes("function majCompteurVisibles()") &&
   html.includes('vueActive === "epoques"') &&
   !html.includes("body.vue-epoques .citation-entete,body.vue-epoques .barre-outils,"));
@@ -520,7 +523,10 @@ verifier("v0.4.0 : strates, lettre fantôme, couvertures qui rapetissent",
   html.includes("function rendreTiers(liste)") &&
   html.includes("function livresTiers(liste)") &&
   html.includes("Grand public") &&
-  !html.includes("Fans du genre"));
+  html.includes("Fans du genre") &&
+  !html.includes("tier-badge") && !html.includes("tier-titre") &&
+  !html.includes('id="titre-tiers"') &&
+  !html.includes("De S à F, selon les filtres actifs"));
 verifier("v0.4.0 : filtres tier, recommandation, relire partout",
   html.includes('id="f-tier"') && html.includes('id="f-recommandation"') &&
   html.includes('id="f-relire"') &&
@@ -530,11 +536,21 @@ verifier("v0.4.0 : filtres tier, recommandation, relire partout",
   html.includes("etat.tier") && html.includes("etat.recommandation") &&
   html.includes("etat.relire") &&
   !html.includes("etat.etiquette"));
-verifier("v0.4.0 : fiche pastilles tier et toggles, micro-édition gardée",
+verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
   html.includes("pastille-tier") && html.includes("data-tier=") &&
-  html.includes("micro-toggle") && html.includes("data-toggle=") &&
+  html.includes("micro-segment") && html.includes("data-reco=") &&
+  html.includes("data-relire=") && !html.includes("micro-toggle") &&
   html.includes('editerChampDirect(livre, "tier"') &&
   !html.includes("micro-etiquettes"));
+verifier("v0.4.1 : segmenté Regards jamais déplacé, toujours visible",
+  !html.includes("entete.insertBefore(segment") &&
+  html.includes("body.vue-epoques .segment-regards{position:fixed") &&
+  html.includes(".segment-regards{display:none;position:sticky") &&
+  html.includes("top:calc(var(--bas-entete) + 58px)"));
+verifier("v0.4.1 : lag clavier, pré-position gardée, transform composite",
+  html.includes("champActif") && html.includes("dernierEcart") &&
+  html.includes('barre.style.transform = hauteur > 0') &&
+  !html.includes("barre.style.bottom"));
 verifier("v0.4.0 : export PNG strates et markdown, partage côté plugin",
   html.includes("function genererPngTiers(liste)") &&
   html.includes("function markdownTiers(liste)") &&

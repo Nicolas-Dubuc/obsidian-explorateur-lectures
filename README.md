@@ -65,7 +65,7 @@ language:
   - français
 rating_num: 9
 tier: A
-recommandation: oui
+recommandation: grand-public
 relire:
 recommended_by:
 ---
@@ -147,12 +147,14 @@ pleine largeur, lettre fantôme géante en fond, mur de couvertures
 qui rapetissent en descendant de S à F, turquoise en haut,
 bordeaux en bas, zéro dégradé. Elle se filtre comme les autres
 vues, tier, recommandation et à relire compris, et ces filtres
-vivent aussi dans l'Aperçu. Recommandation vaut oui seulement
-pour les livres recommandés à tout le monde, affichés
-« Grand public », vide sinon. À relire est un toggle séparé.
+vivent aussi dans l'Aperçu. Recommandation a deux types,
+`grand-public` pour les livres recommandés à tout le monde et
+`fans` pour les fans du genre, vide sinon, un point discret sur
+la couverture dans Tiers. À relire est un choix séparé.
 
-Exporter en image génère un PNG des strates filtrées, couvertures
-et labels, lisible sur Reddit. Dans Obsidian, l'image est préparée
+Exporter en image génère un PNG épuré des strates filtrées,
+couvertures, lettre et label de tier seulement, lisible sur
+Reddit. Dans Obsidian, l'image est préparée
 puis une modale propose Partager, vers Photos, Fichiers ou
 Messages, Copier l'image, Copier le texte, ou sauvegarder dans
 `explorateur/exports/` du vault. Le partage se fait depuis le

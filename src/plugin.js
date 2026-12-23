@@ -391,8 +391,8 @@ function lignesChamp(cle, valeur) {
 
 /*
  * champs : { rating_num, tier, recommandation, relire, started,
- * finished }, tier dans S A B C D F, recommandation et relire
- * valent oui ou rien.
+ * finished }, tier dans S A B C D F, recommandation vaut
+ * grand-public, fans ou rien, relire vaut oui ou rien.
  * Seuls les champs modifiés par rapport au fichier sont réécrits.
  * Sans aucun changement, le contenu retourné est identique.
  */
@@ -2664,7 +2664,12 @@ class ExplorateurPlugin extends Plugin {
         valeur !== "" && !["S","A","B","C","D","F"].includes(valeur)) {
       throw new Error("tier invalide.");
     }
-    if ((cle === "recommandation" || cle === "relire") &&
+    if (cle === "recommandation" &&
+        valeur !== null && valeur !== undefined && valeur !== "" &&
+        valeur !== "grand-public" && valeur !== "fans") {
+      throw new Error("recommandation invalide.");
+    }
+    if (cle === "relire" &&
         valeur !== null && valeur !== undefined && valeur !== "" &&
         valeur !== "oui") {
       throw new Error("valeur invalide, oui ou rien.");
