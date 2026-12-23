@@ -21,7 +21,7 @@ const { Plugin, ItemView, PluginSettingTab, Setting, Notice, Modal,
 const GABARIT = __GABARIT_JSON__;
 const VIEW_TYPE = "explorateur-lectures-vue";
 const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true,
-  hauteurClavier: 0, diagnosticClavier: "" };
+  hauteurClavier: 0, clavierAppris: false, diagnosticClavier: "" };
 const CLASSE_BARRES_MASQUEES = "explorateur-barres-masquees";
 const CLASSE_PANNEAU_OUVERT = "explorateur-panneau-ouvert";
 const SECTIONS_EDITABLES = ["Impressions", "Good quotes", "Final note"];
@@ -797,15 +797,58 @@ function normaliserPipeline(brut) {
   return { updated: texte(brut.updated), reservations };
 }
 
-function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier) {
+function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier,
+    clavierAppris) {
   return GABARIT
     .replace("__DONNEES__", jsonPourScript(donnees.livres))
     .replace("__CITATIONS__", jsonPourScript(donnees.citations))
     .replace("__PIPELINE__", jsonPourScript(donnees.pipeline || null))
     .replace("__PONT_ECRITURE__", ecriture ? "true" : "false")
     .replace("__PONT_OUVRIR__", jsonPourScript(fichierOuvert || null))
+    /* Levée apprise, zéro compris quand le webview rétrécit
+       avec le clavier et que la barre n'a rien à monter.
+       Moins un : jamais apprise, aucune amorce devinée. */
     .replace("__PONT_HAUTEUR_CLAVIER__",
-      String(Math.round(hauteurClavier) || 0));
+      clavierAppris
+        ? String(Math.max(0, Math.round(hauteurClavier) || 0))
+        : "-1");
+}
+
+/* Géométrie clavier mesurée côté document principal, v0.4.8.
+   Diagnostic réel du 23 décembre 2026 : dans l'iframe
+   sandboxée, visualViewport ne bouge pas quand le clavier
+   iOS ouvre, écart toujours zéro, mesure null, apprentissage
+   jamais fait, amorce devinée fausse. Le parent, lui, voit
+   le webview rétrécir ou son visualViewport changer. On
+   transmet les valeurs brutes, le pont calcule la levée de
+   sa barre depuis son propre rectangle. */
+function calculerGeometrieClavier(entree) {
+  const e = entree || {};
+  const nombre = (v) => {
+    const n = Number(v);
+    return isFinite(n) ? n : null;
+  };
+  const innerH = nombre(e.innerHeight);
+  const vvH = nombre(e.vvHeight);
+  const vvOffsetTop = nombre(e.vvOffsetTop) || 0;
+  const iframeTop = nombre(e.iframeTop);
+  const iframeBottom = nombre(e.iframeBottom);
+  const basVisible = vvH !== null && vvH > 0
+    ? vvOffsetTop + vvH
+    : innerH;
+  return {
+    innerH, innerW: nombre(e.innerWidth),
+    vvH, vvOffsetTop, vvScale: nombre(e.vvScale),
+    iframeTop, iframeBottom,
+    iframeH: iframeTop !== null && iframeBottom !== null
+      ? iframeBottom - iframeTop : null,
+    basVisible,
+    /* Levée du bas de l'iframe au-dessus du bas visible :
+       zéro quand le webview rétrécit avec le clavier, la
+       hauteur du clavier quand il se superpose. */
+    leveeIframe: iframeBottom !== null && basVisible !== null
+      ? Math.max(0, Math.round(iframeBottom - basVisible)) : null,
+  };
 }
 
 /* ---------- Recherche de livre par ISBN ou titre ---------- */
@@ -1355,7 +1398,19 @@ function fusionnerCandidats(candidats) {
   return fusionnes;
 }
 
-function classerCandidats(candidats, isbn13, langue, titre) {
+function classerCandidats(candidats, isbn13, langue, titre,
+    prioriteCouverture) {
+  /* Mode couverture, v0.4.8 : les éditions sœurs à couverture
+     vérifiée existaient mais arrivaient après les éditions
+     sans couverture, enterrées sous le pli. Couverture
+     vérifiée d'abord, devinée ensuite, aucune en dernier,
+     le score habituel départage dans chaque groupe. */
+  const groupeCouverture = (c) => {
+    if (!c.couverture_url) return 2;
+    return c.provenance &&
+      c.provenance.couverture_url === "openlibrary" &&
+      c.couverture_url.includes("/b/id/") ? 0 : 1;
+  };
   const score = (c) => {
     let s = 0;
     if (isbn13 && c.isbn13 === isbn13) s += 100;
@@ -1368,7 +1423,10 @@ function classerCandidats(candidats, isbn13, langue, titre) {
     if (c.couverture_url) s += 4;
     return -s;
   };
-  return candidats.slice().sort((a, b) => score(a) - score(b));
+  return candidats.slice().sort((a, b) =>
+    (prioriteCouverture
+      ? groupeCouverture(a) - groupeCouverture(b) : 0) ||
+    score(a) - score(b));
 }
 
 /*
@@ -1427,7 +1485,8 @@ async function chercherLivre(requete, httpGet, surEtat) {
   const titreOriginal = chaine(requete.titreOriginal);
   const couvertureVerifiee = candidats.some((c) =>
     c.couverture_url &&
-    c.provenance && c.provenance.couverture_url === "openlibrary");
+    c.provenance && c.provenance.couverture_url === "openlibrary" &&
+    c.couverture_url.includes("/b/id/"));
   if (titreOriginal && !couvertureVerifiee &&
       cleTitre(titreOriginal) !== cleTitre(titreClassement || "")) {
     resume.secours_original = { titre: titreOriginal, auteur };
@@ -1445,7 +1504,8 @@ async function chercherLivre(requete, httpGet, surEtat) {
     }
   }
   const fusionnes = classerCandidats(
-    fusionnerCandidats(candidats), isbn13, langue, titreClassement);
+    fusionnerCandidats(candidats), isbn13, langue, titreClassement,
+    Boolean(requete.modeCouverture || titreOriginal));
   const erreurs = {};
   const sourcesOk = new Set(client.journal
     .filter((e) => e.statut === 200).map((e) => e.source));
@@ -2108,7 +2168,17 @@ class ExplorateurView extends ItemView {
     this.registerDomEvent(window, "resize", () => {
       this.appliquerGeometrieHaut();
       this.envoyerBarres(this.plugin.barresMasquees);
+      this.envoyerGeometrieClavier("resize-parent");
     });
+    /* Le parent voit le clavier, l'iframe non, v0.4.8. */
+    if (window.visualViewport) {
+      const surViewportParent = () =>
+        this.envoyerGeometrieClavier("viewport-parent");
+      this.registerDomEvent(window.visualViewport, "resize",
+        surViewportParent);
+      this.registerDomEvent(window.visualViewport, "scroll",
+        surViewportParent);
+    }
     const feuille = conteneur.closest(".workspace-leaf");
     if (feuille) feuille.classList.add("explorateur-feuille");
     this.appliquerGeometrieHaut();
@@ -2133,7 +2203,8 @@ class ExplorateurView extends ItemView {
     const donnees = await this.plugin.lireDonnees();
     const html = construireHtml(
       donnees, this.plugin.settings.ecriture, this.detailOuvert,
-      this.plugin.settings.hauteurClavier);
+      this.plugin.settings.hauteurClavier,
+      this.plugin.settings.clavierAppris);
     if (!force && html === this.dernierHtml) return;
     this.dernierHtml = html;
     this.plugin.reinitialiserBarres();
@@ -2177,6 +2248,52 @@ class ExplorateurView extends ItemView {
       zoneSureHaut: this.geometrieHaut.zoneSure });
   }
 
+  /* Géométrie clavier du document principal transmise à
+     l'iframe, valeurs brutes pour le diagnostic. Le pont
+     calcule la levée de sa barre, le parent ne devine rien. */
+  geometrieClavierParent() {
+    const rect = this.iframe
+      ? this.iframe.getBoundingClientRect() : null;
+    const vv = window.visualViewport;
+    return calculerGeometrieClavier({
+      innerHeight: window.innerHeight,
+      innerWidth: window.innerWidth,
+      vvHeight: vv ? vv.height : null,
+      vvOffsetTop: vv ? vv.offsetTop : null,
+      vvScale: vv ? vv.scale : null,
+      iframeTop: rect ? rect.top : null,
+      iframeBottom: rect ? rect.bottom : null,
+    });
+  }
+
+  envoyerGeometrieClavier(raison) {
+    const geometrie = this.geometrieClavierParent();
+    const signature = [geometrie.innerH, geometrie.vvH,
+      geometrie.vvOffsetTop, geometrie.iframeTop,
+      geometrie.iframeBottom].join("/");
+    if (signature === this.derniereGeometrieClavier) return;
+    this.derniereGeometrieClavier = signature;
+    this.repondre({ type: "explorateur:geometrie-clavier",
+      raison, geometrie });
+  }
+
+  /* Pendant l'animation du clavier, sonder la géométrie du
+     parent image par image, environ une seconde. Les envois
+     identiques sont filtrés par signature. */
+  sonderGeometrieClavier() {
+    if (this.sondageClavier) return;
+    const debut = performance.now();
+    const pas = () => {
+      this.envoyerGeometrieClavier("sondage");
+      if (performance.now() - debut < 1000) {
+        this.sondageClavier = window.requestAnimationFrame(pas);
+      } else {
+        this.sondageClavier = null;
+      }
+    };
+    this.sondageClavier = window.requestAnimationFrame(pas);
+  }
+
   repondre(message) {
     if (this.iframe && this.iframe.contentWindow) {
       this.iframe.contentWindow.postMessage(message, "*");
@@ -2204,6 +2321,13 @@ class ExplorateurView extends ItemView {
     if (data.type === "explorateur:pret") {
       this.appliquerGeometrieHaut();
       this.envoyerBarres(this.plugin.barresMasquees);
+      this.derniereGeometrieClavier = null;
+      this.envoyerGeometrieClavier("pret");
+    } else if (data.type === "explorateur:clavier-focus") {
+      this.envoyerGeometrieClavier("focus");
+      this.sonderGeometrieClavier();
+    } else if (data.type === "explorateur:clavier-blur") {
+      this.sonderGeometrieClavier();
     } else if (data.type === "explorateur:retrospective") {
       /* Recap ouvert : l'iframe passe en plein ecran par-dessus
          l'en-tete et la barre du bas, le recap remplit tout
@@ -2213,13 +2337,16 @@ class ExplorateurView extends ItemView {
           Boolean(data.ouverte));
       }
     } else if (data.type === "explorateur:hauteur-clavier") {
-      /* Hauteur apprise persistée entre sessions, amorce
-         exacte dès le focus, et diagnostic horodaté discret
+      /* Levée apprise persistée entre sessions, zéro compris
+         quand le webview rétrécit avec le clavier, amorce
+         exacte dès le focus, diagnostic horodaté discret
          visible dans les réglages. saveData direct, aucun
          rechargement de la vue. */
-      if (data.hauteur > 80) {
+      if (data.appris && data.hauteur !== null &&
+          data.hauteur !== undefined && data.hauteur >= 0) {
         this.plugin.settings.hauteurClavier =
           Math.min(430, Math.round(data.hauteur));
+        this.plugin.settings.clavierAppris = true;
       }
       if (data.diagnostic) {
         this.plugin.settings.diagnosticClavier =
@@ -2281,7 +2408,8 @@ class ExplorateurView extends ItemView {
           const donnees = await this.plugin.lireDonnees();
           this.dernierHtml = construireHtml(
             donnees, this.plugin.settings.ecriture, this.detailOuvert,
-      this.plugin.settings.hauteurClavier);
+      this.plugin.settings.hauteurClavier,
+      this.plugin.settings.clavierAppris);
           this.suspendreRafraichissement = false;
         }, 900);
       } catch (err) {
@@ -2391,7 +2519,8 @@ class ExplorateurView extends ItemView {
           this.dernierHtml = construireHtml(
             donnees, this.plugin.settings.ecriture,
             this.detailOuvert,
-            this.plugin.settings.hauteurClavier);
+            this.plugin.settings.hauteurClavier,
+      this.plugin.settings.clavierAppris);
         } else {
           this.maj(true);
         }
@@ -2987,8 +3116,8 @@ class ReglagesTab extends PluginSettingTab {
         }));
     new Setting(containerEl)
       .setName("Diagnostic clavier")
-      .setDesc("Hauteur de clavier apprise : " +
-        (this.plugin.settings.hauteurClavier
+      .setDesc("Levée de barre apprise : " +
+        (this.plugin.settings.clavierAppris
           ? this.plugin.settings.hauteurClavier + " px"
           : "pas encore apprise") +
         ". Dernière séquence mesurée sur cet appareil : " +
@@ -3030,6 +3159,7 @@ module.exports._internes = {
   creerEtatBarres,
   majEtatBarres,
   calculerGeometrieHaut,
+  calculerGeometrieClavier,
   formesIsbn,
   normaliserDate,
   normaliserLangue,

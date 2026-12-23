@@ -555,8 +555,8 @@ verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
   html.includes("body.vue-regards .citation-entete{display:none}") &&
   html.includes('id="citation-ouverture"'));
 verifier("v0.4.3 : barre monte au focus, jamais pendant le geste",
-  html.includes("HAUTEUR_CLAVIER_TYPIQUE = 300") &&
-  html.includes("hauteurAttendue()") &&
+  !html.includes('champ.addEventListener("pointerdown"') &&
+  html.includes('champ.addEventListener("focus"') &&
   html.includes("transition:transform .25s cubic-bezier(.32,.72,0,1)") &&
   html.includes("champActif") && html.includes("dernierEcart") &&
   html.includes('barre.style.transform = hauteur > 0') &&
@@ -573,17 +573,31 @@ verifier("v0.4.0 : export PNG strates et markdown, partage côté plugin",
   html.includes("explorateur:export-tierlist") &&
   html.includes("exporter-tiers-png") &&
   html.includes("exporter-tiers-md"));
-verifier("v0.4.7 : barre au-dessus du clavier, transition unique",
+verifier("v0.4.8 : barre au-dessus du clavier, montée au focus",
   !html.includes('champ.addEventListener("pointerdown"') &&
   html.includes('champ.addEventListener("focus"') &&
-  html.includes("hauteurAmorce = hauteurAttendue()") &&
-  !html.includes("suivreClavier") &&
-  !html.includes("setTimeout(placerBarre"));
-verifier("v0.4.7 : mesure en silence, aucune correction sauf majeure",
-  html.includes("mesurerHauteurClavier()") &&
-  html.includes("Math.abs(mesure - hauteurAmorce) > 60") &&
-  html.includes('barre.style.transitionDuration = ".6s"') &&
-  html.includes("aucune correction, écart"));
+  html.includes("explorateur:clavier-focus") &&
+  !html.includes("HAUTEUR_CLAVIER_TYPIQUE") &&
+  !html.includes("mesurerHauteurClavier"));
+verifier("v0.4.8 : géométrie clavier mesurée côté parent",
+  html.includes("explorateur:geometrie-clavier") &&
+  html.includes("edition.surGeometrieClavier") &&
+  html.includes("calculerLevee") &&
+  html.includes("brutParent") && html.includes("brutIframe"));
+{
+  /* Webview qui rétrécit : bas visible égal bas iframe, levée 0.
+     Clavier superposé : visualViewport réduit, levée clavier. */
+  const retreci = internes.calculerGeometrieClavier({
+    innerHeight: 544, innerWidth: 402, vvHeight: 544,
+    vvOffsetTop: 0, iframeTop: -106, iframeBottom: 544 });
+  const superpose = internes.calculerGeometrieClavier({
+    innerHeight: 874, innerWidth: 402, vvHeight: 544,
+    vvOffsetTop: 0, iframeTop: -106, iframeBottom: 874 });
+  verifier("v0.4.8 : levée iframe zéro si rétréci, clavier si superposé",
+    retreci.leveeIframe === 0 && retreci.basVisible === 544 &&
+    superpose.leveeIframe === 330 && superpose.basVisible === 544,
+    JSON.stringify({ retreci, superpose }));
+}
 verifier("v0.4.5 : labels tier une ligne comme S, page et export",
   html.includes(".tier-reco{position:absolute;top:4px;left:3px;right:3px") &&
   html.includes("font-size:min(8px,calc(var(--couv)*.118))") &&
@@ -591,8 +605,8 @@ verifier("v0.4.5 : labels tier une ligne comme S, page et export",
   html.includes('fans ? "Fans du genre" : "Grand public"') &&
   !html.includes('["Fans du", "genre"]') &&
   !html.includes('["Grand", "public"]'));
-verifier("v0.4.7 : hauteur apprise persistée, diagnostic horodaté",
-  html.includes("HAUTEUR_CLAVIER_PERSISTEE") &&
+verifier("v0.4.8 : levée apprise persistée, zéro compris, diagnostic brut",
+  html.includes("HAUTEUR_CLAVIER_PERSISTEE >= 0") &&
   html.includes("explorateur:hauteur-clavier") &&
   html.includes("diagnosticClavier") &&
   !html.includes("__PONT_HAUTEUR_CLAVIER__"));
@@ -1502,6 +1516,27 @@ async function testsAjout() {
     html.includes("titreOriginal = ajout.livreCible.titreOriginal") &&
     html.includes("dataset.sansCouverture") &&
     html.includes("Aucune couverture chez Open "));
+  {
+    /* v0.4.8 : en mode couverture, vérifiée avant devinée
+       avant aucune, les sœurs ne sont plus enterrées. */
+    const mk = (titre, url, prov) => ({ titre, auteurs: ["Auteure"],
+      editeur: "Éditeur", date_parution: "2020", pages: 300,
+      langue: "français", isbn13: null, couverture_url: url,
+      provenance: url ? { couverture_url: prov } : {},
+      sources: ["bnf"] });
+    const classes = internes.classerCandidats([
+      mk("Titre Traduit", "https://x/devinee.jpg",
+        "openlibrary (à vérifier)"),
+      mk("Titre Traduit", null, null),
+      mk("Titre Original", "https://covers.openlibrary.org/b/id/123-L.jpg", "openlibrary"),
+    ], null, null, "Titre Traduit", true);
+    verifier("v0.4.8 : couverture vérifiée classée première",
+      classes[0].titre === "Titre Original" &&
+      classes[1].couverture_url.includes("devinee") &&
+      classes[2].couverture_url === null &&
+      mainJs.includes("modeCouverture") &&
+      html.includes("requete.modeCouverture = true"));
+  }
   verifier("v0.3.3 couverture : aucun timeout impose par nous",
     !mainJs.includes("TIMEOUT_COUVERTURE") &&
     mainJs.includes("transportFetchCouverture") &&

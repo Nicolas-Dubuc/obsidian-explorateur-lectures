@@ -567,48 +567,59 @@
       });
     });
     champ.addEventListener("input", majChamp);
-    /* Barre au-dessus du clavier, montée au focus.
-       Historique : bouger pendant le geste cassait le
-       premier toucher, v0.4.3. Correction par mesure frame
-       par frame, saut visible, v0.4.4. Correction gelée
-       puis fondue, saut encore rapporté, v0.4.5.
-       v0.4.7, durcissement : plus aucune correction par
-       mesure après l'amorce. Une seule transition smooth
-       au focus, vers la hauteur de clavier apprise et
-       persistée entre sessions par le plugin, donc exacte
-       dès le premier toucher après le premier apprentissage.
-       La mesure ne sert plus qu'à apprendre en silence à
-       700 ms, sans bouger la barre, sauf écart majeur de
-       plus de 60 px fondu lentement en 0,6 s. Diagnostic
-       horodaté discret envoyé au plugin, visible dans les
-       réglages, pour mesurer sur l'appareil si le saut
-       persiste malgré tout. */
-    var HAUTEUR_CLAVIER_TYPIQUE = 300;
+    /* Barre au-dessus du clavier, architecture v0.4.8.
+       Révision complète après diagnostic réel sur iPhone le
+       23 décembre 2026 : dans l'iframe sandboxée, l'écart
+       visualViewport reste zéro quand le clavier ouvre,
+       aucun événement viewport, mesure null, apprentissage
+       jamais fait, amorce devinée de 300 fausse, barre trop
+       haut puis saut. Le webview Obsidian rétrécit avec le
+       clavier ou déplace son visualViewport, mais seulement
+       le document principal le voit. Le plugin mesure donc
+       sa géométrie et la transmet ici, valeurs brutes. Le
+       pont calcule la levée exacte de sa barre : zéro quand
+       le webview rétrécit, la barre ride le bas de l'iframe
+       sans transform, hauteur du clavier quand il se
+       superpose. Aucune amorce devinée : levée apprise et
+       persistée, zéro compris, ou zéro en attendant la
+       géométrie du parent qui arrive pendant l'animation.
+       Jamais bouger pendant le geste tactile, montée au
+       focus seulement, un clic préservé. */
     var champActif = false;
     var dernierEcart = -1;
     var debutFocus = 0;
     var hauteurAmorce = 0;
     var minuteurApprentissage = null;
     var diagnosticClavier = [];
-    if(!edition.hauteurClavier &&
-       typeof HAUTEUR_CLAVIER_PERSISTEE !== "undefined" &&
-       HAUTEUR_CLAVIER_PERSISTEE > 80){
-      edition.hauteurClavier = HAUTEUR_CLAVIER_PERSISTEE;
+    var geometrieParent = edition.geometrieClavier || null;
+    var geometrieParentA = 0;
+    if(edition.hauteurClavier === undefined ||
+       edition.hauteurClavier === null){
+      edition.hauteurClavier =
+        typeof HAUTEUR_CLAVIER_PERSISTEE !== "undefined" &&
+        HAUTEUR_CLAVIER_PERSISTEE >= 0
+          ? HAUTEUR_CLAVIER_PERSISTEE : null;
     }
     function diagClavier(quoi){
       diagnosticClavier.push(
         Math.round(performance.now() - debutFocus) + " ms " + quoi);
       if(diagnosticClavier.length > 40) diagnosticClavier.shift();
     }
-    function ecartClavier(){
+    function brutIframe(){
       var vv = window.visualViewport;
-      if(!vv) return 0;
-      return Math.max(0,
-        window.innerHeight - vv.height - vv.offsetTop);
+      return "iframe innerH " + window.innerHeight +
+        " vv " + (vv ? Math.round(vv.height) + "/" +
+          Math.round(vv.offsetTop) : "absent");
     }
-    function hauteurAttendue(){
-      return Math.min(430,
-        edition.hauteurClavier || HAUTEUR_CLAVIER_TYPIQUE);
+    function brutParent(){
+      var g = geometrieParent;
+      if(!g) return "parent absent";
+      return "parent innerH " + g.innerH + " vv " +
+        (g.vvH === null ? "absent"
+          : Math.round(g.vvH) + "/" + Math.round(g.vvOffsetTop)) +
+        " iframe " + Math.round(g.iframeTop) + ".." +
+        Math.round(g.iframeBottom) + " basVisible " +
+        Math.round(g.basVisible) + " leveeIframe " + g.leveeIframe;
     }
     function transformActuel(){
       var t = window.getComputedStyle(barre).transform;
@@ -618,22 +629,25 @@
       var parts = m[1].split(",");
       return parseFloat(parts[5]) || 0;
     }
-    function mesurerHauteurClavier(){
-      var vv = window.visualViewport;
-      if(!vv || ecartClavier() <= 80) return null;
+    /* Levée exacte depuis la géométrie du parent : bas de la
+       barre sans transform, en coordonnées parent, ramené
+       8 px au-dessus du bas visible. Zéro ou négatif borné
+       à zéro quand le webview a déjà rétréci. */
+    function calculerLevee(){
+      var g = geometrieParent;
+      if(!g || g.iframeTop === null || g.basVisible === null){
+        return null;
+      }
       var basSansTransform =
         barre.getBoundingClientRect().bottom - transformActuel();
-      var hauteur = basSansTransform - (vv.height - 8);
-      hauteur = Math.round(Math.max(0, Math.min(hauteur,
-        Math.round(window.innerHeight * 0.55))));
-      return hauteur > 80 ? hauteur : null;
+      var levee = basSansTransform + g.iframeTop -
+        (g.basVisible - 8);
+      return Math.round(Math.max(0, Math.min(430, levee)));
     }
-    function placerBarre(){
-      /* Transition unique : amorce figée au focus, ou
-         descente à la fermeture. Rien d'autre ne bouge. */
-      var hauteur = champActif ? hauteurAmorce : 0;
+    function placerBarre(hauteur, duree){
       if(Math.abs(hauteur - dernierEcart) <= 1) return;
       dernierEcart = hauteur;
+      barre.style.transitionDuration = duree || "";
       barre.style.transform = hauteur > 0
         ? "translateY(" + (-hauteur) + "px)" : "";
       diagClavier("barre vers " + hauteur);
@@ -641,63 +655,51 @@
     function apprendreClavier(){
       minuteurApprentissage = null;
       if(!champActif) return;
-      var mesure = mesurerHauteurClavier();
-      diagClavier("mesure " + mesure + ", amorce " + hauteurAmorce);
-      if(mesure){
-        edition.hauteurClavier = Math.min(430, mesure);
-        if(Math.abs(mesure - hauteurAmorce) > 60){
-          /* Écart majeur seulement, fondu lentement. */
-          diagClavier("correction majeure fondue");
-          barre.style.transitionDuration = ".6s";
-          dernierEcart = mesure;
-          barre.style.transform = "translateY(" + (-mesure) + "px)";
-          window.setTimeout(function(){
-            barre.style.transitionDuration = "";
-          }, 650);
-        } else {
-          diagClavier("aucune correction, écart " +
-            (mesure - hauteurAmorce));
-        }
+      var levee = calculerLevee();
+      diagClavier("mesure levee " + levee + ", amorce " +
+        hauteurAmorce + ", " + brutIframe() + ", " +
+        brutParent());
+      if(levee !== null){
+        edition.hauteurClavier = levee;
       }
       envoyer({type: "explorateur:hauteur-clavier",
-        hauteur: edition.hauteurClavier || null,
+        appris: edition.hauteurClavier !== null,
+        hauteur: edition.hauteurClavier,
         diagnostic: diagnosticClavier.join("\n")});
     }
-    var dernierEcartVu = -1;
-    function surViewportClavier(){
-      var ecart = Math.round(ecartClavier());
-      if(Math.abs(ecart - dernierEcartVu) >= 20){
-        dernierEcartVu = ecart;
-        diagClavier("viewport écart " + ecart);
-      }
-    }
-    if(window.visualViewport){
-      window.visualViewport.addEventListener(
-        "resize", surViewportClavier);
-      window.visualViewport.addEventListener(
-        "scroll", surViewportClavier);
-    }
+    /* Géométrie du parent reçue par le gestionnaire de
+       messages global, voir plus bas. Pendant le focus, la
+       barre suit la levée calculée en transition courte
+       reciblée, synchrone avec l'animation du clavier. */
+    edition.surGeometrieClavier = function(geometrie, raison){
+      geometrieParent = geometrie;
+      geometrieParentA = performance.now();
+      if(!champActif) return;
+      var levee = calculerLevee();
+      diagClavier("geometrie " + raison + " levee " + levee +
+        ", " + brutParent());
+      if(levee !== null) placerBarre(levee, ".18s");
+    };
     barre._nettoyerClavier = function(){
       if(minuteurApprentissage){
         window.clearTimeout(minuteurApprentissage);
       }
-      if(window.visualViewport){
-        window.visualViewport.removeEventListener(
-          "resize", surViewportClavier);
-        window.visualViewport.removeEventListener(
-          "scroll", surViewportClavier);
+      if(edition.surGeometrieClavier){
+        edition.surGeometrieClavier = null;
       }
     };
     champ.addEventListener("focus", function(){
       champActif = true;
       debutFocus = performance.now();
       diagnosticClavier = [];
-      dernierEcartVu = -1;
-      hauteurAmorce = hauteurAttendue();
-      barre.style.transitionDuration = "";
+      hauteurAmorce = edition.hauteurClavier !== null
+        ? edition.hauteurClavier : 0;
       diagClavier("focus, amorce " + hauteurAmorce +
-        (edition.hauteurClavier ? " apprise" : " typique"));
-      placerBarre();
+        (edition.hauteurClavier !== null
+          ? " apprise" : " aucune, attente parent") +
+        ", " + brutIframe() + ", " + brutParent());
+      placerBarre(hauteurAmorce, "");
+      envoyer({type: "explorateur:clavier-focus"});
       if(minuteurApprentissage){
         window.clearTimeout(minuteurApprentissage);
       }
@@ -710,9 +712,9 @@
         window.clearTimeout(minuteurApprentissage);
         minuteurApprentissage = null;
       }
-      barre.style.transitionDuration = "";
       diagClavier("blur");
-      placerBarre();
+      placerBarre(0, "");
+      envoyer({type: "explorateur:clavier-blur"});
     });
     envoyerBouton.addEventListener("click", function(){
       var texte = champ.value.trim();
@@ -756,7 +758,7 @@
     majDestination();
     majPlaceholder();
     majChamp();
-    placerBarre();
+    placerBarre(0, "");
   }
 
   function installerPont(livre){
@@ -1203,6 +1205,9 @@
        original de la note permet de retrouver les éditions
        avec couverture quand l'édition cherchée n'en a pas
        chez Open Library, cas du 23 décembre 2026. */
+    if(ajout.mode === "couverture"){
+      requete.modeCouverture = true;
+    }
     if(ajout.mode === "couverture" && ajout.livreCible &&
        ajout.livreCible.titreOriginal){
       requete.titreOriginal = ajout.livreCible.titreOriginal;
@@ -1868,6 +1873,14 @@
     }
     if(e.data.type === "explorateur:edition-resultat"){
       surEditionResultat(e.data);
+    }
+    if(e.data.type === "explorateur:geometrie-clavier"){
+      if(edition.surGeometrieClavier){
+        edition.surGeometrieClavier(e.data.geometrie,
+          e.data.raison);
+      } else {
+        edition.geometrieClavier = e.data.geometrie;
+      }
     }
   });
 

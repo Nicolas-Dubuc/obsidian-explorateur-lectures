@@ -108,7 +108,9 @@ segmenté Impressions et Citations, les deux choix toujours
 visibles, pastille de sélection qui glisse, champ intégré sans
 boîte séparée, texte d'aide du champ mis à jour à la prise de
 focus seulement, basculement de destination sans ouvrir ni
-fermer le clavier. Taper, envoyer, le paragraphe s'ajoute en fin de la
+fermer le clavier. La barre se place au-dessus du clavier selon la
+géométrie mesurée par le plugin dans le document principal, car
+l'iframe ne voit pas le clavier iOS. Taper, envoyer, le paragraphe s'ajoute en fin de la
 section visée, avant le titre suivant, sans jamais réécrire le
 texte existant. Le fichier est relu au moment d'écrire, une
 citation reçoit le préfixe de bloc Markdown à chaque ligne, une
@@ -284,7 +286,9 @@ lequel : annulé, échec réseau immédiat, source trop lente,
 introuvable, illisible ou trop petite, sans rien changer.
 Fermer la recherche sans choisir ne change rien non plus.
 L'édition dont l'ISBN correspond à celui de la note porte le
-badge « Édition de ta note ». Même réglage « Activer l'écriture » :
+badge « Édition de ta note ». Les éditions à couverture vérifiée
+passent en premier, et si aucune n'en a, le titre original de la
+note sert à retrouver les éditions sœurs avec couverture. Même réglage « Activer l'écriture » :
 désactivé, recherche et candidats restent consultables, le
 changement est bloqué avec explication. La fiche et les autres
 vues montrent la nouvelle couverture tout de suite, sans
