@@ -560,21 +560,24 @@
       });
     });
     champ.addEventListener("input", majChamp);
-    /* Barre au-dessus du clavier, déplacée dès le clic.
-       Lag encore présent après la v0.4.1, suggestion de Nicolas
-       le 23 déc. 2026 : déplacer déjà la barre dès le clic avec
-       une transition smooth. Au pointerdown, avant tout focus
-       et tout resize, la barre monte en transition transform
-       de 250 ms, courbe proche du système, vers la hauteur de
-       clavier attendue, dernière hauteur vue dans la session
-       ou hauteur iOS typique au premier toucher. Elle est donc
-       déjà en mouvement pendant que le clavier monte, jamais
-       derrière lui à attendre un événement tardif du webview.
-       Le suivi visualViewport ajuste ensuite finement, cible
-       jamais sous la hauteur attendue tant que le champ est
-       actif, correction douce par la même transition, aucun
-       saut ni retour derrière. À la fermeture, descente douce
-       vers 0 en une transition. */
+    /* Barre au-dessus du clavier, montée au focus.
+       Diagnostic v0.4.3, double clic de Nicolas après v0.4.2 :
+       déplacer la barre au pointerdown déplace le textarea de
+       300 px pendant le geste, avant le touchend qui déclenche
+       focus et clavier sur iOS. La cible bouge sous le doigt,
+       le premier toucher ne prend pas le focus, la barre reste
+       montée et le deuxième toucher, cible stable, fonctionne.
+       En v0.4.1 la pré-position était effacée à la première
+       frame, donc un clic marchait, avec lag. Fix : ne jamais
+       bouger pendant le geste. Au focus, qui coïncide avec le
+       début d'animation du clavier, la barre monte en
+       transition transform de 250 ms, courbe proche du système,
+       vers la hauteur attendue, dernière hauteur vue dans la
+       session ou hauteur iOS typique. Le suivi visualViewport
+       ajuste ensuite finement, cible jamais sous la hauteur
+       attendue tant que le champ est actif, aucun saut ni
+       retour derrière le clavier. Descente douce à la
+       fermeture. */
     var HAUTEUR_CLAVIER_TYPIQUE = 300;
     var suiviClavier = null;
     var champActif = false;
@@ -622,11 +625,6 @@
       }
       window.removeEventListener("resize", placerBarre);
     };
-    champ.addEventListener("pointerdown", function(){
-      champActif = true;
-      placerBarre();
-      suivreClavier(700);
-    }, {passive: true});
     champ.addEventListener("focus", function(){
       champActif = true;
       placerBarre();

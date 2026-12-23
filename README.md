@@ -151,8 +151,10 @@ bordeaux en bas, zéro dégradé. Elle se filtre comme les autres
 vues, tier, recommandation et à relire compris, et ces filtres
 vivent aussi dans l'Aperçu. Recommandation a deux types,
 `grand-public` pour les livres recommandés à tout le monde et
-`fans` pour les fans du genre, vide sinon, un point discret sur
-la couverture dans Tiers. À relire est un choix séparé.
+`fans` pour les fans du genre, vide sinon, label discret sur
+la couverture dans Tiers et dans l'export. Dans un même tier,
+les livres sont classés par auteur, collection en ordre de
+tome, puis titre. À relire est un choix séparé.
 
 Exporter en image génère un PNG épuré des strates filtrées,
 couvertures, lettre et label de tier seulement, lisible sur

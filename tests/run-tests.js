@@ -554,13 +554,19 @@ verifier("v0.4.2 : en-tête Regards unifié modèle Époques, trois modes",
 verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
   html.includes("body.vue-regards .citation-entete{display:none}") &&
   html.includes('id="citation-ouverture"'));
-verifier("v0.4.2 : barre monte dès le clic, transition douce clavier",
+verifier("v0.4.3 : barre monte au focus, jamais pendant le geste",
   html.includes("HAUTEUR_CLAVIER_TYPIQUE = 300") &&
   html.includes("hauteurAttendue()") &&
   html.includes("transition:transform .25s cubic-bezier(.32,.72,0,1)") &&
   html.includes("champActif") && html.includes("dernierEcart") &&
   html.includes('barre.style.transform = hauteur > 0') &&
   !html.includes("barre.style.bottom"));
+verifier("v0.4.3 : label recommandation et tri auteur collection tome titre",
+  html.includes("tier-reco") && !html.includes("tier-point") &&
+  html.includes("LIBELLE_RECO[recoDe(l)]") &&
+  html.includes("(a.auteurs[0] || \"\").localeCompare") &&
+  html.includes("a.collection.numero") &&
+  html.includes("a.titre.localeCompare(b.titre"));
 verifier("v0.4.0 : export PNG strates et markdown, partage côté plugin",
   html.includes("function genererPngTiers(liste)") &&
   html.includes("function markdownTiers(liste)") &&
@@ -569,7 +575,8 @@ verifier("v0.4.0 : export PNG strates et markdown, partage côté plugin",
   html.includes("exporter-tiers-md"));
 verifier("v0.4.0 : barre au-dessus du clavier sans délai, suivi rAF",
   html.includes("function suivreClavier(duree)") &&
-  html.includes('champ.addEventListener("pointerdown"') &&
+  !html.includes('champ.addEventListener("pointerdown"') &&
+  html.includes('champ.addEventListener("focus"') &&
   html.includes("edition.hauteurClavier") &&
   html.includes("requestAnimationFrame(pas)") &&
   !html.includes("setTimeout(placerBarre"));
