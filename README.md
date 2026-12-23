@@ -28,7 +28,7 @@ interface en format téléphone.
 Six vues : Aperçu avec statistiques et rétrospective de l'année
 en plein écran, Livres avec recherche et filtres, Thèmes en
 constellation, Collections tome par tome, Époques en rouleau
-chronologique, et En cours, la vue d'ouverture, avec lectures
+chronologique filtrable comme les autres vues, et En cours, la vue d'ouverture, avec lectures
 commencées, réservations suivies et livres à venir. La fiche de
 chaque livre s'ouvre dans l'explorateur, avec ajout d'impressions
 et de citations au pouce quand l'écriture est activée, et

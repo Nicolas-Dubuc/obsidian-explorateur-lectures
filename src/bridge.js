@@ -462,9 +462,9 @@
     var envoyerBouton = document.getElementById("barre-envoyer");
     var envoiEnCours = false;
     function majDestination(){
-      /* Seul l'indicateur bouge au basculement, pastille qui
-         glisse. Le placeholder ne change qu'à la prise de
-         focus du champ, demande de Nicolas le 22 déc. 2026. */
+      /* Pastille qui glisse et placeholder qui suit la
+         destination immediatement au basculement, clarification
+         de Nicolas le 23 dec. 2026, sans toucher au focus. */
       choixDestination.forEach(function(b){
         var actif = b.dataset.destination === edition.destination;
         b.classList.toggle("active", actif);
@@ -472,6 +472,7 @@
       });
       barre.querySelector(".barre-segment")
         .dataset.destination = edition.destination;
+      majPlaceholder();
     }
     function majPlaceholder(){
       champ.placeholder = edition.destination === "Citations"
@@ -1560,9 +1561,21 @@
   function majCapCitation(){
     capFrame = false;
     if(!barreOutils || !citationEntete) return;
-    if(document.body.classList.contains("vue-epoques") ||
-       document.body.classList.contains("vue-encours")){
+    if(document.body.classList.contains("vue-encours")){
       barreOutils.style.transform = "translateY(0px)";
+      barreOutils.classList.remove("cap-citation");
+      return;
+    }
+    if(document.body.classList.contains("vue-epoques")){
+      /* Pastilles Epoques sous l'en-tete chrono : elles montent
+         avec lui quand les barres disparaissent, meme
+         translation zone sure moins bas d'en-tete. */
+      var racineE = getComputedStyle(document.documentElement);
+      var basE = parseFloat(racineE.getPropertyValue("--bas-entete")) || 106;
+      var zoneE = parseFloat(racineE.getPropertyValue("--zone-sure")) || 54;
+      var tyE = document.body.classList.contains("barres-masquees")
+        ? zoneE - basE : 0;
+      barreOutils.style.transform = "translateY(" + tyE + "px)";
       barreOutils.classList.remove("cap-citation");
       return;
     }

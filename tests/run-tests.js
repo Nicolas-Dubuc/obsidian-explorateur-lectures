@@ -410,6 +410,20 @@ verifier("v0.3.4 : pastille segmentée qui glisse, placeholder au focus",
   html.includes('champ.addEventListener("focus", function(){\n' +
     "      majPlaceholder();") &&
   !html.includes("majDestination();\n        champ.focus();"));
+verifier("v0.3.6 : placeholder suit le toggle, focus préservé",
+  html.includes(".dataset.destination = edition.destination;\n" +
+    "      majPlaceholder();") &&
+  html.includes('["pointerdown", "mousedown"]') &&
+  !html.includes("majDestination();\n        champ.focus();") &&
+  !html.includes("majDestination();\n        champ.blur();"));
+verifier("v0.3.6 : Époques filtrable, 3 pastilles sous l'en-tête",
+  html.includes("chronologie(liste)") &&
+  !html.includes("chronologie(LIVRES)") &&
+  html.includes("body.vue-epoques .barre-outils{position:fixed;left:10px;") &&
+  html.includes("top:calc(var(--bas-entete) + 74px)") &&
+  html.includes("function majCompteurVisibles()") &&
+  html.includes('vueActive === "epoques"') &&
+  !html.includes("body.vue-epoques .citation-entete,body.vue-epoques .barre-outils,"));
 verifier("v0.3.5 : toggle sans vol de focus, clavier préservé",
   html.includes('["pointerdown", "mousedown"]') &&
   html.includes("e.preventDefault(); });") &&

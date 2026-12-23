@@ -92,6 +92,25 @@ body.barres-masquees .chrono-entete{
 .chrono-scene{scroll-padding-top:74px}
 #vue-epoques.active{margin-top:var(--bas-entete);
   height:calc(100dvh - var(--bas-entete) - 90px)}
+/* Pastilles de filtre Epoques : rangee classique filtre,
+   livres, reset, posee juste sous l'en-tete chrono fixe,
+   hauteur 74, donc top bas d'en-tete plus 74, controles de
+   34 dans une rangee de 38 qui finit exactement au clip du
+   rouleau a 112 sous le haut de la scene. Ni le mot Epoques
+   ni l'odometre, au-dessus, ni la frise, en dessous, ne sont
+   touches. Translation par bridge.js, synchronisee avec
+   l'en-tete quand les barres disparaissent. Panneau ouvert
+   en surimpression verre depoli, defilant si besoin. */
+body.vue-epoques .barre-outils{position:fixed;left:10px;
+  top:calc(var(--bas-entete) + 74px);z-index:45;margin:0;
+  padding:0;width:min(382px,calc(100vw - 20px));
+  pointer-events:none}
+body.vue-epoques .barre-outils .actions-filtres,
+body.vue-epoques .barre-outils .panneau-filtres.ouvert{
+  pointer-events:auto}
+body.vue-epoques .panneau-contenu{
+  max-height:calc(100dvh - var(--bas-entete) - 210px);
+  overflow-y:auto}
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
    basculent faisait tout sauter. La feuille et sa rangee
