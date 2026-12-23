@@ -31,9 +31,11 @@ class FauxItemView {}
 class FauxOnglet {}
 class FauxSetting {}
 class FauxNotice {}
+class FauxModal { constructor(app){ this.app = app; } }
 const fauxObsidian = {
   Plugin: FauxPlugin, ItemView: FauxItemView,
   PluginSettingTab: FauxOnglet, Setting: FauxSetting, Notice: FauxNotice,
+  Modal: FauxModal,
   requestUrl: async () => ({
     status: 200, text: "", json: null, headers: {},
     arrayBuffer: new Uint8Array([
@@ -176,13 +178,12 @@ for (const [nom, attendu] of echantillons) {
 
 /* Écriture sur copie temporaire, par le chemin réel du plugin :
    frontmatter chirurgical plus édition des sections. La cible est
-   une note dont rating_txt est une liste de deux étiquettes ou
-   plus, le cas qui a abîmé les métadonnées avant la v0.1.4. */
+   une note terminée avec tier et recommandation ou relire. */
 const cible = reference.livres.find((l) =>
-  l.etiquettes.length >= 2 &&
+  l.tier && (l.recommandation === "oui" || l.relire === "oui") &&
   l.texte.includes("## Contexte") && l.texte.includes("## Impressions") &&
   l.texte.includes("## Good quotes") && l.texte.includes("## Final note")) ||
-  reference.livres.find((l) => l.etiquettes.length >= 2);
+  reference.livres.find((l) => l.tier);
 const original = fs.readFileSync(path.join(NOTES_DIR, cible.fichier), "utf-8");
 const copie = path.join(os.tmpdir(), "explorateur-note-test.md");
 fs.writeFileSync(copie, original);
@@ -194,14 +195,18 @@ const segment = (texte, debut, fin) => {
 };
 const champsInchanges = {
   rating_num: cible.note,
-  rating_txt: cible.etiquettes.join(", "),
+  tier: cible.tier,
+  recommandation: cible.recommandation,
+  relire: cible.relire,
   started: cible.debut,
   finished: cible.fin,
 };
 verifier("écriture : aucun champ modifié, fichier identique octet pour octet",
   internes.appliquerEditionFrontmatter(original, champsInchanges) === original);
 let modifie = internes.appliquerEditionFrontmatter(original, {
-  rating_num: 7, rating_txt: champsInchanges.rating_txt,
+  rating_num: 7, tier: champsInchanges.tier,
+  recommandation: champsInchanges.recommandation,
+  relire: champsInchanges.relire,
   started: "2026-01-02", finished: "2026-01-20",
 });
 modifie = internes.appliquerEditionCorps(modifie, {
@@ -212,22 +217,18 @@ verifier("écriture : rating et dates modifiés",
   /^rating_num: 7$/m.test(modifie) &&
   /^started: 2026-01-02$/m.test(modifie) &&
   /^finished: 2026-01-20$/m.test(modifie));
-verifier("écriture : rating_txt inchangé reste la même liste, lignes intactes",
-  segment(modifie, "rating_txt:", "recommended_by:") ===
-    segment(original, "rating_txt:", "recommended_by:") &&
-  cible.etiquettes.every((e) =>
-    modifie.includes("\n  - " + e + "\n")));
-const etiquettesModifiees = internes.appliquerEditionFrontmatter(original, {
-  rating_num: cible.note,
-  rating_txt: cible.etiquettes.concat(["test"]).join(", "),
-  started: cible.debut, finished: cible.fin,
+verifier("écriture : tier et toggles inchangés, lignes intactes",
+  segment(modifie, "tier:", "recommended_by:") ===
+    segment(original, "tier:", "recommended_by:"));
+const tierModifie = internes.appliquerEditionFrontmatter(original, {
+  tier: cible.tier === "S" ? "A" : "S",
+  recommandation: cible.recommandation === "oui" ? null : "oui",
+  relire: cible.relire === "oui" ? null : "oui",
 });
-verifier("écriture : rating_txt modifié reste une liste YAML",
-  etiquettesModifiees.includes(
-    "rating_txt:\n" +
-    cible.etiquettes.concat(["test"]).map((e) => "  - " + e).join("\n") +
-    "\n") &&
-  !/^rating_txt: \S/m.test(etiquettesModifiees));
+verifier("écriture : tier et toggles modifiés en scalaires, rating_txt absent",
+  /^tier: [SABCDF]$/m.test(tierModifie) &&
+  !tierModifie.includes("rating_txt") &&
+  segment(tierModifie, "started:", "recommended_by:") !== null);
 const lignesDifferentes = (a, b) => {
   const la = a.split("\n"), lb = b.split("\n");
   const compte = (lignes) => {
@@ -243,7 +244,9 @@ const lignesDifferentes = (a, b) => {
 };
 const diffFrontmatter = lignesDifferentes(original,
   internes.appliquerEditionFrontmatter(original, {
-    rating_num: 7, rating_txt: champsInchanges.rating_txt,
+    rating_num: 7, tier: champsInchanges.tier,
+  recommandation: champsInchanges.recommandation,
+  relire: champsInchanges.relire,
     started: "2026-01-02", finished: "2026-01-20",
   }));
 verifier("écriture : seules les lignes des champs modifiés changent",
@@ -278,7 +281,7 @@ verifier("écriture : frontmatter illisible refusé proprement", refusPropre);
 /* v0.3.2, ajout au pouce, correction gardée, annulation.
    Notes inventées seulement, aucune donnée réelle. */
 const noteInventee = "---\ntitle: Livre Inventé\nrating_num: 8\n" +
-  "rating_txt:\n  - epic\n  - à relire\nstarted: 2027-01-01\n" +
+  "tier: B\nrecommandation:\nrelire: oui\nstarted: 2027-01-01\n" +
   "finished:\n---\n\n## Contexte\n\nContexte inventé.\n\n" +
   "## Impressions\n\nPremière impression.\n\n" +
   "## Good quotes\n\n> Citation inventée assez longue.\n\n" +
@@ -344,20 +347,33 @@ verifier("correction : garde anti-écrasement refuse sur instantané périmé",
   conflitSection);
 const champNote = internes.editerChampGarde(
   noteInventee, "rating_num", 9, 8);
-verifier("micro-édition : note seule, rating_txt liste intacte",
+verifier("micro-édition : note seule, tier et toggles intacts",
   /^rating_num: 9$/m.test(champNote) &&
-  champNote.includes("rating_txt:\n  - epic\n  - à relire\n") &&
+  champNote.includes("tier: B\nrecommandation:\nrelire: oui\n") &&
   champNote.includes("started: 2027-01-01"));
 const champDate = internes.editerChampGarde(
   noteInventee, "finished", "2027-02-02", null);
 verifier("micro-édition : date seule, autres champs intacts",
   /^finished: 2027-02-02$/m.test(champDate) &&
   /^rating_num: 8$/m.test(champDate));
-const champEtiquettes = internes.editerChampGarde(
-  noteInventee, "rating_txt", ["epic", "test"], ["epic", "à relire"]);
-verifier("micro-édition : rating_txt reste une liste YAML",
-  champEtiquettes.includes("rating_txt:\n  - epic\n  - test\n") &&
-  !/^rating_txt: \S/m.test(champEtiquettes));
+const champTier = internes.editerChampGarde(
+  noteInventee, "tier", "S", "B");
+verifier("micro-édition : tier seul, toggles intacts",
+  champTier.includes("tier: S\nrecommandation:\nrelire: oui\n"));
+const champToggle = internes.editerChampGarde(
+  noteInventee, "recommandation", "oui", null);
+verifier("micro-édition : recommandation oui, relire intact",
+  champToggle.includes("tier: B\nrecommandation: oui\nrelire: oui\n"));
+const champEfface = internes.editerChampGarde(
+  noteInventee, "relire", null, "oui");
+verifier("micro-édition : relire effacé proprement",
+  champEfface.includes("recommandation:\nrelire:\nstarted:"));
+let champInconnuRefuse = false;
+try {
+  internes.editerChampGarde(noteInventee, "rating_txt", "epic", null);
+} catch (e) { champInconnuRefuse = true; }
+verifier("micro-édition : rating_txt retiré, champ refusé",
+  champInconnuRefuse);
 let conflitChamp = false;
 try {
   internes.editerChampGarde(noteInventee, "rating_num", 9, 7);
@@ -371,7 +387,7 @@ verifier("micro-édition : envoi partiel ne touche aucun autre champ",
 /* HTML de l'iframe : vues, pont, syntaxe des scripts, pas de lookbehind. */
 const html = internes.construireHtml(
   { livres, citations }, true, livres[0].fichier);
-for (const vue of ["Aperçu", "En cours", "Livres", "Thèmes", "Collections", "Époques"]) {
+for (const vue of ["Aperçu", "En cours", "Livres", "Thèmes", "Collections", "Époques", "Regards", "Tiers"]) {
   verifier("vue présente : " + vue, html.includes(vue));
 }
 verifier("pont présent dans le HTML",
@@ -460,10 +476,17 @@ verifier("syntaxe des scripts de l'iframe", syntaxeOk,
 
 
 /* Onglet En cours et pipeline de réservations, données inventées. */
-verifier("encours : onglet le plus à droite, six onglets, étiquettes lisibles",
-  html.indexOf('data-vue="epoques"') < html.indexOf('data-vue="encours"') &&
+verifier("v0.4.0 : cinq onglets, Regards, En cours le plus à droite",
+  html.indexOf('data-vue="regards"') < html.indexOf('data-vue="encours"') &&
   html.indexOf('data-vue="encours"') > html.indexOf('data-vue="collections"') &&
-  html.includes("grid-template-columns:repeat(6,1fr)") &&
+  !html.includes('data-vue="themes"') &&
+  !html.includes('data-vue="epoques"') &&
+  html.includes("grid-template-columns:repeat(5,1fr)") &&
+  html.includes('id="segment-regards"') &&
+  html.includes('data-regard="themes"') &&
+  html.includes('data-regard="epoques"') &&
+  html.includes('data-regard="tiers"') &&
+  html.includes('id="vue-tiers"') &&
   html.includes("font-size:10.5px") &&
   html.includes('id="vue-encours"'));
 verifier("encours : barre Filtres masquée dans la section, sans trou",
@@ -491,6 +514,39 @@ verifier("encours : Ajouter en tête de Ensuite, nulle part ailleurs",
   html.includes('closest("#ajout-ouvrir")') &&
   html.includes('classList.add("pont-actif")') &&
   !html.includes("encours-ajout"));
+verifier("v0.4.0 : strates, lettre fantôme, couvertures qui rapetissent",
+  html.includes("tier-strate") && html.includes("tier-fantome") &&
+  html.includes(".tier-s{--strate-accent:var(--turq);--couv:86px") &&
+  html.includes("function rendreTiers(liste)") &&
+  html.includes("function livresTiers(liste)") &&
+  html.includes("Grand public") &&
+  !html.includes("Fans du genre"));
+verifier("v0.4.0 : filtres tier, recommandation, relire partout",
+  html.includes('id="f-tier"') && html.includes('id="f-recommandation"') &&
+  html.includes('id="f-relire"') &&
+  html.includes('carteBarres("Tiers"') &&
+  html.includes('carteBarres("Recommandation"') &&
+  html.includes('carteBarres("À relire"') &&
+  html.includes("etat.tier") && html.includes("etat.recommandation") &&
+  html.includes("etat.relire") &&
+  !html.includes("etat.etiquette"));
+verifier("v0.4.0 : fiche pastilles tier et toggles, micro-édition gardée",
+  html.includes("pastille-tier") && html.includes("data-tier=") &&
+  html.includes("micro-toggle") && html.includes("data-toggle=") &&
+  html.includes('editerChampDirect(livre, "tier"') &&
+  !html.includes("micro-etiquettes"));
+verifier("v0.4.0 : export PNG strates et markdown, partage côté plugin",
+  html.includes("function genererPngTiers(liste)") &&
+  html.includes("function markdownTiers(liste)") &&
+  html.includes("explorateur:export-tierlist") &&
+  html.includes("exporter-tiers-png") &&
+  html.includes("exporter-tiers-md"));
+verifier("v0.4.0 : barre au-dessus du clavier sans délai, suivi rAF",
+  html.includes("function suivreClavier(duree)") &&
+  html.includes('champ.addEventListener("pointerdown"') &&
+  html.includes("edition.hauteurClavier") &&
+  html.includes("requestAnimationFrame(pas)") &&
+  !html.includes("setTimeout(placerBarre"));
 verifier("pipeline : lignes sobres avec couverture, zéro pastille",
   html.includes("pipeline-couverture") &&
   html.includes("note.couverture") &&
@@ -1167,11 +1223,12 @@ async function testsAjout() {
     cles.join(",") === "tag,title,subtitle,collection,tome," +
       "original_title,author,category,publisher,publish," +
       "first_published,total,isbn,started,finished,updated,source," +
-      "language,rating_num,rating_txt,recommended_by",
+      "language,rating_num,tier,recommandation,relire,recommended_by",
     cles.join(","));
   verifier("note : champs personnels vides, quatre sections",
     contenu.includes("first_published:\n") &&
-    contenu.includes("rating_num:\n") &&
+    contenu.includes("rating_num:\ntier:\nrecommandation:\nrelire:\n") &&
+    !contenu.includes("rating_txt") &&
     contenu.includes("isbn: 123456789X 9781234567897") &&
     contenu.includes("## Contexte\n\n## Impressions\n\n" +
       "## Good quotes\n\n## Final note\n"));

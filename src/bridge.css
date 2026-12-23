@@ -429,3 +429,17 @@ body.vue-epoques .panneau-contenu{
     height:min(760px,92dvh)}
   .micro-panneau{height:auto}
 }
+
+/* Micro-édition tier et toggles de la fiche, même famille que les
+   pastilles de note. */
+.pastilles-tier{display:flex;gap:6px;flex-wrap:wrap}
+.pastille-tier{width:38px;height:38px;border:1px solid var(--bord);
+  border-radius:999px;background:transparent;color:var(--doux);
+  font-weight:900;cursor:pointer}
+.pastille-tier.active{background:var(--turq-doux);color:var(--turq-pale);
+  border-color:rgba(69,214,208,.55)}
+.micro-toggle{min-height:38px;padding:6px 16px;border:1px solid var(--bord);
+  border-radius:999px;background:transparent;color:var(--doux);
+  font-weight:800;cursor:pointer}
+.micro-toggle.active{background:var(--accent);color:var(--sur-accent);
+  border-color:transparent}

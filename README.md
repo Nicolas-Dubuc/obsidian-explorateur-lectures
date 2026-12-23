@@ -3,8 +3,8 @@
 Plugin Obsidian qui transforme un dossier de notes de lecture en
 explorateur visuel : onglet En cours avec lectures commencées et
 réservations, aperçu avec statistiques, liste des livres,
-constellation des thèmes, collections tome par tome et chronologie
-des époques de première parution. Compatible mobile et bureau.
+collections tome par tome et regards : constellation des thèmes,
+chronologie des époques et tiers en strates. Compatible mobile et bureau.
 
 Le plugin lit les notes directement dans le vault, à chaque ouverture
 et à chaque modification. Aucune donnée personnelle n'est embarquée
@@ -25,10 +25,10 @@ interface en format téléphone.
 | --- | --- | --- |
 | ![Chronologie des époques de première parution, livres fictifs](docs/epoques.png) | ![Constellation des thèmes, données fictives](docs/themes.png) | ![Ajout de livre par ISBN ou titre](docs/ajout-isbn.png) |
 
-Six vues : Aperçu avec statistiques et rétrospective de l'année
-en plein écran, Livres avec recherche et filtres, Thèmes en
-constellation, Collections tome par tome, Époques en rouleau
-chronologique filtrable comme les autres vues, et En cours, la vue d'ouverture, avec lectures
+Cinq onglets : Aperçu avec statistiques et rétrospective de
+l'année en plein écran, Livres avec recherche et filtres,
+Collections tome par tome, Regards avec segmenté interne Thèmes,
+Époques et Tiers, et En cours, la vue d'ouverture, avec lectures
 commencées, réservations suivies et livres à venir. La fiche de
 chaque livre s'ouvre dans l'explorateur, avec ajout d'impressions
 et de citations au pouce quand l'écriture est activée, et
@@ -64,8 +64,9 @@ source:
 language:
   - français
 rating_num: 9
-rating_txt:
-  - excellent
+tier: A
+recommandation: oui
+relire:
 recommended_by:
 ---
 ```
@@ -121,8 +122,9 @@ plein écran. L'enregistrement envoie cette section seulement,
 avec garde anti-écrasement : si la note a changé depuis
 l'ouverture, refus propre et brouillon conservé, rien n'est
 écrasé. Note sur 10 en pastilles touchables, dates avec pastilles
-« Aujourd'hui », étiquettes en micro-édition, un seul champ à la
-fois avec la même garde.
+« Aujourd'hui », tier en pastilles S à F et toggles
+recommandation et à relire, un seul champ à la fois avec la
+même garde.
 
 Sortie native : l'icône note, et le lien dans l'éditeur de
 section, ouvrent la note Obsidian en nouvel onglet, curseur à la
@@ -130,11 +132,34 @@ section, pour les grosses réécritures. Écriture désactivée,
 aucun contrôle d'édition n'apparaît et la note s'ouvre en lecture.
 
 L'écriture reste chirurgicale : seuls les champs réellement
-modifiés changent dans le fichier, `rating_txt` reste une liste
-YAML, les dates restent des dates, et tout le reste, frontmatter
+modifiés changent dans le fichier, tier, recommandation et relire
+restent des scalaires, les dates restent des dates, et tout le reste, frontmatter
 comme sections non éditables, est préservé octet pour octet. Si
 le frontmatter a une forme inattendue, l'écriture est refusée
 proprement plutôt que risquée.
+
+## Regards et tiers
+
+Thèmes, Époques et Tiers vivent sous l'onglet Regards, segmenté
+interne trois choix à pastille glissante. La page Tiers n'est pas
+une grille à colonne d'étiquette : chaque tier est une strate
+pleine largeur, lettre fantôme géante en fond, mur de couvertures
+qui rapetissent en descendant de S à F, turquoise en haut,
+bordeaux en bas, zéro dégradé. Elle se filtre comme les autres
+vues, tier, recommandation et à relire compris, et ces filtres
+vivent aussi dans l'Aperçu. Recommandation vaut oui seulement
+pour les livres recommandés à tout le monde, affichés
+« Grand public », vide sinon. À relire est un toggle séparé.
+
+Exporter en image génère un PNG des strates filtrées, couvertures
+et labels, lisible sur Reddit. Dans Obsidian, l'image est préparée
+puis une modale propose Partager, vers Photos, Fichiers ou
+Messages, Copier l'image, Copier le texte, ou sauvegarder dans
+`explorateur/exports/` du vault. Le partage se fait depuis le
+document principal du plugin, pas depuis l'iframe sandboxée, et
+rien n'est sauvegardé dans le vault sans ce choix explicite.
+Exporter en texte partage ou copie la liste en Markdown, titres
+par tier.
 
 ## Onglet En cours et réservations
 

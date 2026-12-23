@@ -14,7 +14,7 @@
  * couvertures sont lues dans le vault à l'exécution.
  * Ce fichier est généré par build.py, ne pas éditer main.js directement.
  */
-const { Plugin, ItemView, PluginSettingTab, Setting, Notice,
+const { Plugin, ItemView, PluginSettingTab, Setting, Notice, Modal,
   requestUrl } =
   require("obsidian");
 
@@ -152,7 +152,9 @@ function construireLivres(notes, couvertures) {
       source: premier(b.fm.source),
       langue: premier(b.fm.language),
       note: entier(b.fm.rating_num),
-      etiquettes: liste(b.fm.rating_txt),
+      tier: chaine(b.fm.tier),
+      recommandation: chaine(b.fm.recommandation),
+      relire: chaine(b.fm.relire),
       recommandePar: nomRecommandation(b.fm.recommended_by),
       statut,
       texte: b.corps.trim(),
@@ -284,8 +286,8 @@ function extraireCitations(livres) {
  * réécrit le YAML à sa façon et, si on lui donne une chaîne pour un
  * champ qui était une liste, la liste devient un scalaire. Ici on
  * édite les lignes du frontmatter directement : seuls les champs
- * dont la valeur a réellement changé sont réécrits, rating_txt reste
- * une liste YAML, les dates restent des dates, et toutes les autres
+ * dont la valeur a réellement changé sont réécrits, les champs tier,
+ * recommandation et relire restent des scalaires, et toutes les autres
  * lignes du fichier sont préservées octet pour octet. Si le
  * frontmatter a une forme inattendue, on refuse proprement plutôt
  * que de risquer une réécriture.
@@ -388,8 +390,9 @@ function lignesChamp(cle, valeur) {
 }
 
 /*
- * champs : { rating_num, rating_txt, started, finished } tels que le
- * formulaire les envoie, rating_txt en texte séparé par des virgules.
+ * champs : { rating_num, tier, recommandation, relire, started,
+ * finished }, tier dans S A B C D F, recommandation et relire
+ * valent oui ou rien.
  * Seuls les champs modifiés par rapport au fichier sont réécrits.
  * Sans aucun changement, le contenu retourné est identique.
  */
@@ -402,13 +405,6 @@ function appliquerEditionFrontmatter(contenu, champs) {
   if (!existants) {
     throw new Error("frontmatter ambigu, rien n'a été modifié.");
   }
-  const etiquettes = champs.rating_txt === null ||
-      champs.rating_txt === undefined
-    ? []
-    : Array.isArray(champs.rating_txt)
-      ? liste(champs.rating_txt)
-      : String(champs.rating_txt).split(",")
-          .map((v) => v.trim()).filter(Boolean);
   /* Envoi partiel seulement : un champ absent du message n'est
      jamais touché, il ne devient pas null. C'est ce qui permet la
      micro-édition d'un seul champ depuis la fiche. */
@@ -416,7 +412,10 @@ function appliquerEditionFrontmatter(contenu, champs) {
     ["rating_num",
       champs.rating_num === undefined ? null : champs.rating_num,
       (actuel) => entier(actuel)],
-    ["rating_txt", etiquettes, (actuel) => liste(actuel)],
+    ["tier", champs.tier || null, (actuel) => chaine(actuel)],
+    ["recommandation", champs.recommandation || null,
+      (actuel) => chaine(actuel)],
+    ["relire", champs.relire || null, (actuel) => chaine(actuel)],
     ["started", champs.started || null, (actuel) => chaine(actuel)],
     ["finished", champs.finished || null, (actuel) => chaine(actuel)],
   ];
@@ -426,8 +425,7 @@ function appliquerEditionFrontmatter(contenu, champs) {
   const remplacements = [];
   for (const [cle, nouvelle, lireActuelle] of demandes) {
     const champ = existants.get(cle);
-    const actuelle = champ ? lireActuelle(champ.valeur)
-      : (cle === "rating_txt" ? [] : null);
+    const actuelle = champ ? lireActuelle(champ.valeur) : null;
     const inchange = Array.isArray(nouvelle)
       ? actuelle.length === nouvelle.length &&
         actuelle.every((v, i) => v === nouvelle[i])
@@ -633,11 +631,6 @@ function editerSectionGardee(contenu, nom, nouveau, instantane) {
 
 function normaliserValeurChamp(cle, valeur) {
   if (cle === "rating_num") return entier(valeur);
-  if (cle === "rating_txt") {
-    return Array.isArray(valeur) ? liste(valeur)
-      : String(valeur || "").split(",")
-          .map((v) => v.trim()).filter(Boolean);
-  }
   return chaine(valeur);
 }
 
@@ -653,10 +646,11 @@ function valeurChamp(contenu, cle) {
 /*
  * Micro-édition d'un seul champ du frontmatter, même garde : la
  * valeur relue doit être celle vue à l'ouverture, sinon refus avec
- * les deux valeurs dans le message. rating_txt reste une liste.
+ * les deux valeurs dans le message.
  */
 function editerChampGarde(contenu, cle, valeur, instantane) {
-  const cles = ["rating_num", "rating_txt", "started", "finished"];
+  const cles = ["rating_num", "tier", "recommandation", "relire",
+    "started", "finished"];
   if (!cles.includes(cle)) {
     throw new Error("champ inconnu, rien n'a été modifié.");
   }
@@ -1533,7 +1527,8 @@ function contenuNouvelleNote(champs) {
     champs.source ? [champs.source] : []));
   lignes.push(...lignesChamp("language",
     champs.langue ? [champs.langue] : []));
-  lignes.push("rating_num:", "rating_txt:", "recommended_by:");
+  lignes.push("rating_num:", "tier:", "recommandation:", "relire:",
+    "recommended_by:");
   lignes.push("---", "");
   lignes.push("## Contexte", "", "## Impressions", "",
     "## Good quotes", "", "## Final note", "");
@@ -1936,6 +1931,108 @@ function base64DeArrayBuffer(arrayBuffer) {
 
 /* ---------- Vue ---------- */
 
+
+/*
+ * Export de la tier list. Le PNG est généré dans l'iframe, mais le
+ * partage se fait ici, dans le document principal d'Obsidian :
+ * l'iframe sandboxée d'origine opaque n'a pas droit au Web Share,
+ * et l'activation transitoire du geste expire pendant la
+ * génération canvas. Deux touchers donc : Exporter dans la page,
+ * puis Partager ici, appel synchrone sans await avant share().
+ * Replis explicites, jamais en silence : copier l'image, copier le
+ * texte, ou sauvegarder dans explorateur/exports du vault.
+ */
+class ModaleExport extends Modal {
+  constructor(app, plugin, fichier, markdown) {
+    super(app);
+    this.plugin = plugin;
+    this.fichier = fichier;
+    this.markdown = markdown || "";
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl("h3", { text: "Tier list prête" });
+    const url = URL.createObjectURL(this.fichier);
+    this.urlApercu = url;
+    const apercu = contentEl.createEl("img", {
+      attr: { src: url, alt: "Aperçu de la tier list" },
+    });
+    apercu.style.cssText =
+      "display:block;width:100%;max-height:46vh;object-fit:contain;" +
+      "border-radius:12px;margin:10px 0";
+    const statut = contentEl.createEl("p", {
+      text: "Partager l'envoie vers Photos, Fichiers, Messages " +
+        "ou l'app de ton choix.",
+    });
+    const rangee = contentEl.createDiv();
+    rangee.style.cssText =
+      "display:flex;flex-wrap:wrap;gap:8px;margin-top:12px";
+    const bouton = (libelle, action, principal) => {
+      const b = rangee.createEl("button", { text: libelle });
+      if (principal) b.classList.add("mod-cta");
+      b.addEventListener("click", action);
+      return b;
+    };
+    const fichier = this.fichier;
+    const peutPartager = Boolean(navigator.canShare &&
+      navigator.canShare({ files: [fichier] }));
+    if (peutPartager) {
+      bouton("Partager", () => {
+        /* Synchrone, geste frais, fichier seul sans texte ni url
+           pour que iOS offre Save Image et Save to Files. */
+        navigator.share({ files: [fichier] }).then(() => {
+          statut.setText("Image partagée.");
+        }).catch((err) => {
+          if (err && err.name === "AbortError") return;
+          statut.setText("Partage refusé par le webview, " +
+            "essaie Copier l'image ou le vault.");
+        });
+      }, true);
+    } else {
+      statut.setText("Le partage de fichier n'est pas offert " +
+        "par ce webview. Copie l'image, ou sauvegarde-la dans " +
+        "le vault puis partage-la depuis Fichiers.");
+    }
+    bouton("Copier l'image", async () => {
+      try {
+        await navigator.clipboard.write([new ClipboardItem(
+          { "image/png": fichier })]);
+        statut.setText("Image copiée, prête à coller.");
+      } catch (e) {
+        statut.setText("Copie d'image refusée ici, " +
+          "essaie le vault.");
+      }
+    });
+    if (this.markdown) {
+      bouton("Copier le texte", async () => {
+        try {
+          await navigator.clipboard.writeText(this.markdown);
+          statut.setText("Texte copié, prêt à coller.");
+        } catch (e) {
+          statut.setText("Copie de texte refusée ici.");
+        }
+      });
+    }
+    bouton("Sauvegarder dans le vault", async () => {
+      try {
+        const chemin = await this.plugin.sauverExportVault(fichier);
+        statut.setText("Sauvegardée dans le vault : " + chemin);
+        new Notice("Tier list sauvegardée : " + chemin);
+      } catch (e) {
+        statut.setText("Sauvegarde impossible : " +
+          (e && e.message ? e.message : e));
+      }
+    });
+  }
+
+  onClose() {
+    if (this.urlApercu) URL.revokeObjectURL(this.urlApercu);
+    this.contentEl.empty();
+  }
+}
+
 class ExplorateurView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf);
@@ -2210,6 +2307,11 @@ class ExplorateurView extends ItemView {
             ", rien n'a été changé.",
         });
       }
+    } else if (data.type === "explorateur:export-tierlist") {
+      const fichier = new File([data.buf],
+        data.nom || "tier-list-lectures.png", { type: "image/png" });
+      new ModaleExport(this.app, this.plugin, fichier,
+        data.markdown || "").open();
     } else if (data.type === "explorateur:ajout-ouvert") {
       this.panneauOuvert = true;
       this.plugin.majPanneauOuvert();
@@ -2558,6 +2660,15 @@ class ExplorateurPlugin extends Plugin {
         (!Number.isInteger(valeur) || valeur < 0 || valeur > 10)) {
       throw new Error("note invalide.");
     }
+    if (cle === "tier" && valeur !== null && valeur !== undefined &&
+        valeur !== "" && !["S","A","B","C","D","F"].includes(valeur)) {
+      throw new Error("tier invalide.");
+    }
+    if ((cle === "recommandation" || cle === "relire") &&
+        valeur !== null && valeur !== undefined && valeur !== "" &&
+        valeur !== "oui") {
+      throw new Error("valeur invalide, oui ou rien.");
+    }
     if ((cle === "started" || cle === "finished") &&
         valeur !== null && valeur !== undefined && valeur !== "" &&
         !/^\d{4}-\d{2}-\d{2}$/.test(valeur)) {
@@ -2743,6 +2854,24 @@ class ExplorateurPlugin extends Plugin {
     this.cacheCouvertures.set(cheminCouverture, couvertureB64);
     return { ok: true, fichier: fichier.name, couvertureB64,
       message: "Couverture remplacée." };
+  }
+
+  /* Repli explicite de l'export, seulement sur choix dans la
+     modale : explorateur/exports dans le dossier des notes. */
+  async sauverExportVault(fichier) {
+    const donnees = this.dernieresDonnees ||
+      await this.lireDonnees();
+    const prefixe = donnees.dossier ? donnees.dossier + "/" : "";
+    const dossier = prefixe + "explorateur/exports";
+    if (!this.app.vault.getAbstractFileByPath(dossier)) {
+      await this.app.vault.createFolder(dossier);
+    }
+    const chemin = dossier + "/" + fichier.name;
+    const tampon = await fichier.arrayBuffer();
+    const existant = this.app.vault.getAbstractFileByPath(chemin);
+    if (existant) await this.app.vault.modifyBinary(existant, tampon);
+    else await this.app.vault.createBinary(chemin, tampon);
+    return chemin;
   }
 
   async sauverReglages() {

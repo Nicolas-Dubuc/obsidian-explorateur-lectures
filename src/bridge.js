@@ -278,12 +278,8 @@
     var bouton = document.getElementById("edition-enregistrer");
     bouton.addEventListener("click", function(){
       var brut = champ.value.trim();
-      var nouvelle = cle === "rating_txt"
-        ? brut.split(",").map(function(v){ return v.trim(); })
-            .filter(Boolean)
-        : (brut || null);
-      var instantane = cle === "rating_txt" ? livre.etiquettes
-        : cle === "started" ? livre.debut
+      var nouvelle = brut || null;
+      var instantane = cle === "started" ? livre.debut
         : cle === "finished" ? livre.fin : livre.note;
       bouton.disabled = true;
       envoyerEdition("explorateur:editer-champ", {
@@ -292,7 +288,6 @@
       }, function(resultat){
         bouton.disabled = false;
         if(resultat.ok){
-          if(cle === "rating_txt") livre.etiquettes = nouvelle;
           if(cle === "started") livre.debut = nouvelle;
           if(cle === "finished") livre.fin = nouvelle;
           fermerVoileEdition();
@@ -337,16 +332,35 @@
         '<button type="button" class="micro-aujourdhui" ' +
         'data-aujourdhui="' + cle + '">Aujourd’hui</button></div>';
     }
+    function ligneTier(){
+      var codes = ["S","A","B","C","D","F"], boutons = "";
+      codes.forEach(function(code){
+        boutons += '<button type="button" class="pastille-tier' +
+          (livre.tier === code ? " active" : "") + '" data-tier="' +
+          code + '" aria-pressed="' +
+          (livre.tier === code ? "true" : "false") +
+          '" aria-label="Tier ' + code + '">' + code + "</button>";
+      });
+      return '<div class="micro-ligne"><span class="micro-libelle">' +
+        'Tier</span><div class="pastilles-tier">' + boutons +
+        "</div></div>";
+    }
+    function ligneToggle(cle, libelle, valeur){
+      var actif = valeur === "oui";
+      return '<div class="micro-ligne"><span class="micro-libelle">' +
+        libelle + '</span><button type="button" class="micro-toggle' +
+        (actif ? " active" : "") + '" data-toggle="' + cle +
+        '" aria-pressed="' + (actif ? "true" : "false") + '">' +
+        (actif ? "Oui" : "Non") + "</button></div>";
+    }
     zone.innerHTML =
       '<div class="micro-ligne"><span class="micro-libelle">Note</span>' +
       '<div class="pastilles-note">' + pastilles + "</div></div>" +
       ligneDate("started", "Commencé", livre.debut) +
       ligneDate("finished", "Terminé", livre.fin) +
-      '<div class="micro-ligne"><span class="micro-libelle">' +
-      'Étiquettes</span><button type="button" class="micro-valeur" ' +
-      'id="micro-etiquettes">' +
-      echapper(livre.etiquettes.join(", ") || "·") +
-      "</button></div>";
+      ligneTier() +
+      ligneToggle("recommandation", "Grand public", livre.recommandation) +
+      ligneToggle("relire", "À relire", livre.relire);
     zone.querySelectorAll(".pastille-note").forEach(function(b){
       b.addEventListener("click", function(){
         var valeur = Number(b.dataset.note);
@@ -373,11 +387,23 @@
           cle === "started" ? livre.debut : livre.fin, "date");
       });
     });
-    document.getElementById("micro-etiquettes")
-      .addEventListener("click", function(){
-        ouvrirMicroChamp(livre, "rating_txt", "Étiquettes de note",
-          livre.etiquettes.join(", "), "text");
+    zone.querySelectorAll("[data-tier]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var code = b.dataset.tier;
+        /* Retoucher le tier actif l'efface. */
+        var valeur = livre.tier === code ? null : code;
+        editerChampDirect(livre, "tier", valeur, livre.tier,
+          function(){ livre.tier = valeur; });
       });
+    });
+    zone.querySelectorAll("[data-toggle]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var cle = b.dataset.toggle;
+        var valeur = livre[cle] === "oui" ? null : "oui";
+        editerChampDirect(livre, cle, valeur, livre[cle],
+          function(){ livre[cle] = valeur; });
+      });
+    });
   }
 
   function statutBarre(message, erreur, annulable){
@@ -420,6 +446,7 @@
 
   function retirerBarreAjout(){
     var barre = document.getElementById("barre-ajout");
+    if(barre && barre._nettoyerClavier) barre._nettoyerClavier();
     if(barre) barre.remove();
     fermerVoileEdition();
     if(edition.minuteurAnnuler){
@@ -500,27 +527,70 @@
       });
     });
     champ.addEventListener("input", majChamp);
-    /* Barre au-dessus du clavier : visualViewport donne la hauteur
-       réellement visible, clavier compris, sur iOS. */
-    function placerBarre(){
+    /* Barre au-dessus du clavier, sans délai perceptible.
+       Cause du retard vu par Nicolas le 23 déc. 2026 : le focus
+       attendait un setTimeout de 60 ms avant même de replacer la
+       barre, et ensuite seul l'événement resize de visualViewport
+       la bougeait, or dans le webview iOS cet événement peut
+       n'arriver qu'en fin d'animation du clavier. La barre
+       restait donc derrière le clavier ouvert, puis sautait.
+       Correctif : replacer immédiatement au pointerdown et au
+       focus, puis suivre visualViewport image par image en
+       requestAnimationFrame pendant l'animation, resize et
+       scroll en filet. La hauteur de clavier déjà vue dans la
+       session pré-positionne la barre dès le toucher, avant
+       l'ouverture, le suivi corrige ensuite sans saut. */
+    var suiviClavier = null;
+    function ecartClavier(){
       var vv = window.visualViewport;
-      if(!vv){ barre.style.bottom = ""; return; }
-      var ecart = Math.max(0,
+      if(!vv) return 0;
+      return Math.max(0,
         window.innerHeight - vv.height - vv.offsetTop);
+    }
+    function placerBarre(){
+      var ecart = ecartClavier();
+      if(ecart > 80) edition.hauteurClavier = ecart;
       /* Clavier fermé, le CSS reprend la main avec la zone sûre.
          Clavier ouvert, 8 px au-dessus de lui. */
       barre.style.bottom = ecart > 0 ? (ecart + 8) + "px" : "";
+    }
+    function suivreClavier(duree){
+      if(suiviClavier) window.cancelAnimationFrame(suiviClavier);
+      var debut = performance.now();
+      function pas(maintenant){
+        placerBarre();
+        suiviClavier = maintenant - debut < duree
+          ? window.requestAnimationFrame(pas) : null;
+      }
+      suiviClavier = window.requestAnimationFrame(pas);
     }
     if(window.visualViewport){
       window.visualViewport.addEventListener("resize", placerBarre);
       window.visualViewport.addEventListener("scroll", placerBarre);
     }
+    window.addEventListener("resize", placerBarre);
+    barre._nettoyerClavier = function(){
+      if(suiviClavier) window.cancelAnimationFrame(suiviClavier);
+      suiviClavier = null;
+      if(window.visualViewport){
+        window.visualViewport.removeEventListener("resize", placerBarre);
+        window.visualViewport.removeEventListener("scroll", placerBarre);
+      }
+      window.removeEventListener("resize", placerBarre);
+    };
+    champ.addEventListener("pointerdown", function(){
+      if(edition.hauteurClavier && ecartClavier() <= 80){
+        barre.style.bottom = (edition.hauteurClavier + 8) + "px";
+      }
+      suivreClavier(700);
+    });
     champ.addEventListener("focus", function(){
       majPlaceholder();
-      window.setTimeout(placerBarre, 60);
+      placerBarre();
+      suivreClavier(700);
     });
     champ.addEventListener("blur", function(){
-      window.setTimeout(placerBarre, 60);
+      suivreClavier(500);
     });
     envoyerBouton.addEventListener("click", function(){
       var texte = champ.value.trim();
