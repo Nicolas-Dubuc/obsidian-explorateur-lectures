@@ -27,6 +27,18 @@
     return sortie.join("\n").trim();
   }
 
+  function questionIntrospection(livre){
+    var section = sectionDe(livre && livre.texte,
+      "Question d’introspection");
+    if(!section) return null;
+    var mq = section.match(
+      /\*\*Question(?:\s*\([^)]*\))?\s*:\*\*\s*([\s\S]*?)(?=\n\s*\*\*Réponse\s*:\*\*|$)/);
+    var mr = section.match(/\*\*Réponse\s*:\*\*\s*([\s\S]*)$/);
+    if(!mq || !mq[1].trim()) return null;
+    return {question: mq[1].trim(),
+      reponse: mr ? mr[1].trim() : "", section: section};
+  }
+
   function aujourdhui(){
     var d = new Date();
     var p = function(n){ return (n < 10 ? "0" : "") + n; };
@@ -501,28 +513,37 @@
     retirerBarreAjout();
     if(!ECRITURE) return;
     edition.livre = livre;
+    var termine = livre.statut === "termine";
+    var intro = termine ? questionIntrospection(livre) : null;
     var barre = document.createElement("div");
     barre.id = "barre-ajout";
     barre.className = "barre-ajout";
     barre.innerHTML =
       '<p class="barre-ajout-statut" id="barre-ajout-statut" ' +
       'aria-live="polite"></p>' +
-      '<div class="barre-segment" role="group" ' +
-      'aria-label="Destination de l’ajout">' +
-      '<span class="barre-segment-pastille" ' +
-      'aria-hidden="true"></span>' +
-      '<button type="button" class="barre-segment-choix" ' +
-      'data-destination="Impressions" aria-pressed="true">' +
-      'Impressions</button>' +
-      '<button type="button" class="barre-segment-choix" ' +
-      'data-destination="Citations" aria-pressed="false">' +
-      'Citations</button></div>' +
+      (termine
+        ? '<p class="barre-question" id="barre-question"></p>'
+        : '<div class="barre-segment" role="group" ' +
+          'aria-label="Destination de l’ajout">' +
+          '<span class="barre-segment-pastille" ' +
+          'aria-hidden="true"></span>' +
+          '<button type="button" class="barre-segment-choix" ' +
+          'data-destination="Impressions" aria-pressed="true">' +
+          'Impressions</button>' +
+          '<button type="button" class="barre-segment-choix" ' +
+          'data-destination="Citations" aria-pressed="false">' +
+          'Citations</button></div>') +
       '<div class="barre-ajout-ligne">' +
       '<textarea id="barre-ajout-champ" rows="1"></textarea>' +
       '<button type="button" class="barre-envoyer" ' +
       'id="barre-envoyer" aria-label="Envoyer" disabled>↑</button>' +
       "</div>";
     document.body.appendChild(barre);
+    if(termine){
+      var zoneQuestion = document.getElementById("barre-question");
+      zoneQuestion.textContent = intro ? intro.question
+        : "Question d’introspection à venir lors de la prochaine revue.";
+    }
     var choixDestination =
       barre.querySelectorAll(".barre-segment-choix");
     var champ = document.getElementById("barre-ajout-champ");
@@ -537,17 +558,23 @@
         b.classList.toggle("active", actif);
         b.setAttribute("aria-pressed", actif ? "true" : "false");
       });
-      barre.querySelector(".barre-segment")
-        .dataset.destination = edition.destination;
+      var segment = barre.querySelector(".barre-segment");
+      if(segment) segment.dataset.destination = edition.destination;
       majPlaceholder();
     }
     function majPlaceholder(){
-      champ.placeholder = edition.destination === "Citations"
-        ? "Écris ta citation…" : "Écris ton impression…";
+      champ.placeholder = termine
+        ? (intro ? (intro.reponse
+            ? "Ajoute à ta réponse…" : "Écris ta réponse…")
+          : "Réponse quand la question arrivera")
+        : edition.destination === "Citations"
+          ? "Écris ta citation…" : "Écris ton impression…";
+      champ.disabled = termine && !intro;
       champ.setAttribute("aria-label", champ.placeholder);
     }
     function majChamp(){
-      envoyerBouton.disabled = envoiEnCours || !champ.value.trim();
+      envoyerBouton.disabled = envoiEnCours || !champ.value.trim() ||
+        (termine && !intro);
       champ.style.height = "auto";
       champ.style.height = Math.min(champ.scrollHeight, 120) + "px";
     }
@@ -787,6 +814,35 @@
       if(!texte || envoiEnCours) return;
       envoiEnCours = true;
       majChamp();
+      if(termine){
+        if(!intro) return;
+        envoyerEdition("explorateur:repondre-introspection", {
+          fichier: livre.fichier, texte: texte, date: aujourdhui(),
+          instantane: sectionDe(livre.texte,
+            "Question d’introspection"),
+        }, function(resultat){
+          envoiEnCours = false;
+          if(resultat.ok){
+            livre.texte = texteApresAjout(livre.texte,
+              "Question d’introspection", resultat.bloc);
+            intro = questionIntrospection(livre);
+            champ.value = "";
+            majChamp();
+            majPlaceholder();
+            rerendreNoteTexte(livre);
+            if(typeof rendre === "function") rendre();
+            statutBarre(resultat.message ||
+              "Réponse enregistrée.", false);
+            champ.focus();
+          } else {
+            /* Brouillon conserve dans le champ, pret a reessayer. */
+            majChamp();
+            statutBarre(resultat.message ||
+              "Échec de l’enregistrement.", true);
+          }
+        });
+        return;
+      }
       var citation = edition.destination === "Citations";
       var section = citation ? "Good quotes" : "Impressions";
       envoyerEdition("explorateur:ajouter-texte", {

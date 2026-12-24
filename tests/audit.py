@@ -33,6 +33,7 @@ def chaines_personnelles(notes_dir):
     categories = {
         "titres": set(), "auteurs": set(), "recommandations": set(),
         "themes": set(), "fichiers": set(), "citations": set(),
+        "introspections": set(),
     }
     for livre in livres:
         for cle in ("titre", "sousTitre", "titreOriginal"):
@@ -45,6 +46,17 @@ def chaines_personnelles(notes_dir):
         categories["fichiers"].add(livre["fichier"][:-3])
     for citation in citations:
         categories["citations"].add(citation["texte"])
+    # Questions et reponses d'introspection : personnelles, jamais
+    # dans le code public.
+    for livre in livres:
+        section = re.search(
+            r"^## Question d’introspection\s*\n([\s\S]*?)"
+            r"(?=^##\s|\Z)", livre.get("texte") or "", re.M)
+        if section:
+            for ligne in section.group(1).splitlines():
+                ligne = ligne.strip()
+                if len(ligne) >= 12 and ligne != "**Réponse :**":
+                    categories["introspections"].add(ligne)
     # Données du pipeline de réservations, si le fichier existe dans
     # le vault : titres, auteurs, plateformes et notes libres ne
     # doivent jamais se retrouver dans le code public.

@@ -157,6 +157,7 @@ function construireLivres(notes, couvertures) {
       tier: chaine(b.fm.tier),
       recommandation: chaine(b.fm.recommandation),
       relire: chaine(b.fm.relire),
+      revisiteOrdre: entier(b.fm.revisite_ordre),
       recommandePar: nomRecommandation(b.fm.recommended_by),
       statut,
       texte: b.corps.trim(),
@@ -615,6 +616,68 @@ function retirerBlocExact(contenu, nom, bloc) {
  * l'instantané pris à l'ouverture de l'éditeur. Sinon refus propre,
  * le brouillon reste affiché côté interface, rien n'est écrasé.
  */
+const SECTION_INTROSPECTION = "Question d’introspection";
+
+/*
+ * Réponse à la question d’introspection d’un livre terminé.
+ * Garde anti-écrasement sur la section entière : si la question
+ * ou une réponse a changé depuis l’ouverture de la fiche, refus
+ * propre et brouillon conservé côté interface. La réponse est
+ * datée et ajoutée sous le marqueur Réponse, sans toucher à la
+ * question ni au reste de la note.
+ */
+function repondreIntrospectionGardee(contenu, texte, date, instantane) {
+  const propre = String(texte || "").replace(/\r\n/g, "\n").trim();
+  if (!propre) {
+    const erreur = new Error("réponse vide, rien n'a été enregistré.");
+    erreur.code = "texte_vide";
+    throw erreur;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) {
+    throw new Error("date de réponse invalide.");
+  }
+  if (contenuSection(contenu, SECTION_INTROSPECTION) !==
+      String(instantane || "").trim()) {
+    const erreur = new Error(
+      "la question a changé depuis l'ouverture, rien n'a été écrasé. " +
+      "Ton brouillon est conservé, rouvre la fiche pour réessayer.");
+    erreur.code = "conflit";
+    throw erreur;
+  }
+  const source = String(contenu);
+  const section = sectionDansContenu(source, SECTION_INTROSPECTION);
+  if (!section || !/\*\*Question(?:\s*\([^)]*\))?\s*:\*\*/.test(section.contenu)) {
+    const erreur = new Error(
+      "aucune question d’introspection dans cette note, rien n'a été changé.");
+    erreur.code = "question_absente";
+    throw erreur;
+  }
+  const marqueur = section.contenu.match(/\*\*Réponse\s*:\*\*/);
+  if (!marqueur) {
+    const erreur = new Error(
+      "marqueur de réponse introuvable, rien n'a été changé.");
+    erreur.code = "question_absente";
+    throw erreur;
+  }
+  const bloc = date + " : " + propre;
+  const avantMarqueur = section.contenu.slice(
+    0, marqueur.index + marqueur[0].length);
+  const apresMarqueur = section.contenu.slice(
+    marqueur.index + marqueur[0].length);
+  const apresSection = source.slice(section.fin);
+  const suffixe = apresSection ? "\n\n" : "\n";
+  const nouveauContenu = apresMarqueur.trim()
+    ? avantMarqueur + apresMarqueur.replace(/\s+$/, "") +
+      "\n\n" + bloc + suffixe
+    : avantMarqueur + "\n\n" + bloc + suffixe;
+  return {
+    contenu: source.slice(0, section.debutContenu) + nouveauContenu +
+      apresSection,
+    bloc,
+    section: SECTION_INTROSPECTION,
+  };
+}
+
 function editerSectionGardee(contenu, nom, nouveau, instantane) {
   if (!SECTIONS_EDITABLES.includes(nom)) {
     throw new Error("section inconnue, rien n'a été modifié.");
@@ -1728,7 +1791,7 @@ function contenuNouvelleNote(champs) {
   lignes.push(...lignesChamp("language",
     champs.langue ? [champs.langue] : []));
   lignes.push("rating_num:", "tier:", "recommandation:", "relire:",
-    "recommended_by:");
+    "revisite_ordre:", "recommended_by:");
   lignes.push("---", "");
   lignes.push("## Contexte", "", "## Impressions", "",
     "## Good quotes", "", "## Final note", "");
@@ -2544,6 +2607,7 @@ class ExplorateurView extends ItemView {
     } else if (data.type === "explorateur:ajouter-texte" ||
         data.type === "explorateur:annuler-ajout" ||
         data.type === "explorateur:editer-section" ||
+        data.type === "explorateur:repondre-introspection" ||
         data.type === "explorateur:editer-champ") {
       /* Écriture depuis la fiche : le pont met la fiche à jour sur
          place, le rafraîchissement est suspendu puis le HTML de
@@ -2562,6 +2626,10 @@ class ExplorateurView extends ItemView {
         } else if (data.type === "explorateur:editer-section") {
           resultat = await this.plugin.editerSection(
             data.fichier, data.section, data.texte, data.instantane);
+        } else if (data.type ===
+            "explorateur:repondre-introspection") {
+          resultat = await this.plugin.repondreIntrospection(
+            data.fichier, data.texte, data.date, data.instantane);
         } else {
           resultat = await this.plugin.editerChamp(
             data.fichier, data.cle, data.valeur, data.instantane);
@@ -3017,6 +3085,18 @@ class ExplorateurPlugin extends Plugin {
     return { section, message: "Section enregistrée." };
   }
 
+  async repondreIntrospection(nom, texte, date, instantane) {
+    const fichier = this.fichierEcriture(nom);
+    let resultat = null;
+    await this.app.vault.process(fichier, (contenu) => {
+      resultat = repondreIntrospectionGardee(
+        contenu, texte, date, instantane);
+      return resultat.contenu;
+    });
+    return { bloc: resultat.bloc, section: resultat.section,
+      message: "Réponse enregistrée." };
+  }
+
   async editerChamp(nom, cle, valeur, instantane) {
     const fichier = this.fichierEcriture(nom);
     if (cle === "rating_num" && valeur !== null &&
@@ -3356,6 +3436,7 @@ module.exports._internes = {
   ajouterASection,
   retirerBlocExact,
   editerSectionGardee,
+  repondreIntrospectionGardee,
   editerChampGarde,
   contenuSection,
   sectionDansContenu,

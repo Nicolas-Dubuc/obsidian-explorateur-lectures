@@ -468,3 +468,16 @@ body.vue-regards .panneau-contenu{
 .micro-segment button.active.bordeaux{background:var(--accent-doux);
   color:#f2bfd1;box-shadow:inset 0 0 0 1px rgba(229,138,168,.5)}
 .micro-libelle{flex-basis:92px;white-space:nowrap}
+
+/* Revisite et question d'introspection, v0.5.2. Revisite est le
+   quatrieme segment de Regards, sans barre de filtres, contenu
+   juste sous le segmente fixe. Dans la fiche d'un livre termine,
+   la question remplace le segmente Impressions et Citations,
+   meme barre, meme mecanique clavier. */
+body.vue-revisite .app{padding-top:calc(var(--bas-entete) + 58px)}
+body.vue-revisite .barre-outils{display:none}
+.barre-question{margin:4px 8px 8px;color:var(--texte);
+  font-size:14.5px;line-height:1.45}
+.barre-question::before{content:"Question d’introspection";
+  display:block;color:var(--turq);font-size:11px;font-weight:850;
+  letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}

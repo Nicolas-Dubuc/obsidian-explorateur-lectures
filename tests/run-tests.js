@@ -1024,14 +1024,14 @@ verifier("récap plein espace : plein écran plugin, segments sous le statut",
   html.includes(".retro-grand{font-size:clamp(80px,24vw,190px);") &&
   !html.includes(".retro-scene{padding-top:calc(10px"));
 const readme = fs.readFileSync(path.join(RACINE, "README.md"), "utf-8");
-const imagesReadme = ["en-cours", "retrospective", "fiche-livre",
-  "epoques", "themes", "ajout-isbn"];
-verifier("readme : images de démonstration présentes et légendées",
+const imagesReadme = ["apercu", "en-cours-ensuite", "fiche-livre",
+  "tiers", "epoques", "collections", "livres", "retrospective"];
+verifier("readme : captures réelles présentes et légendées",
   imagesReadme.every((nom) =>
-    readme.includes("docs/" + nom + ".png") &&
-    fs.existsSync(path.join(RACINE, "docs", nom + ".png")) &&
-    fs.statSync(path.join(RACINE, "docs", nom + ".png")).size > 10000) &&
-  readme.includes("entièrement fictifs") &&
+    readme.includes("docs/" + nom + ".jpg") &&
+    fs.existsSync(path.join(RACINE, "docs", nom + ".jpg")) &&
+    fs.statSync(path.join(RACINE, "docs", nom + ".jpg")).size > 10000) &&
+  readme.includes("Captures réelles de l'auteur") &&
   readme.includes("BRAT") &&
   !readme.includes("—"));
 verifier("navigation adaptative : relevée de 78 px barres visibles, descendue masquées",
@@ -1137,6 +1137,67 @@ function httpSimule(routes) {
     }
     return { statut: 404, texte: "", json: null, arrayBuffer: null };
   };
+}
+
+/* v0.5.2, revisite et phrases de constellation. Données
+   synthétiques seulement, aucune note personnelle codée ici. */
+{
+  const noteIntro = [
+    "---", "tag: livre", "title: Exemple", "finished: 2026-01-02",
+    "revisite_ordre: 3", "---", "", "## Impressions", "",
+    "Je lie [[Un thème]] à la peur de perdre sa place.", "",
+    "## Question d’introspection", "",
+    "**Question (2026-01-03) :** Que protèges-tu quand tu obéis?",
+    "", "**Réponse :**", "",
+  ].join("\n");
+  const instantane = internes.contenuSection(
+    noteIntro, "Question d’introspection");
+  const repondu = internes.repondreIntrospectionGardee(
+    noteIntro, "Je protège ma tranquillité.", "2026-01-04", instantane);
+  verifier("v0.5.2 introspection : réponse datée sous le marqueur",
+    repondu.contenu.includes(
+      "**Réponse :**\n\n2026-01-04 : Je protège ma tranquillité.\n") &&
+    repondu.contenu.includes("Que protèges-tu quand tu obéis?") &&
+    repondu.bloc === "2026-01-04 : Je protège ma tranquillité.");
+  let conflit = false;
+  try {
+    internes.repondreIntrospectionGardee(
+      noteIntro.replace("Que protèges-tu", "Que caches-tu"),
+      "Brouillon", "2026-01-04", instantane);
+  } catch (e) { conflit = e.code === "conflit"; }
+  verifier("v0.5.2 introspection : garde anti-écrasement", conflit);
+  const deuxieme = internes.repondreIntrospectionGardee(
+    repondu.contenu, "Et aussi mon temps.", "2026-01-05",
+    internes.contenuSection(repondu.contenu,
+      "Question d’introspection"));
+  verifier("v0.5.2 introspection : deuxième réponse ajoutée",
+    deuxieme.contenu.includes("2026-01-04 : Je protège") &&
+    deuxieme.contenu.includes("\n\n2026-01-05 : Et aussi mon temps.\n"));
+  verifier("v0.5.2 revisite : segment, ordre, question en attente",
+    html.includes('data-regard="revisite"') &&
+    html.includes('id="vue-revisite"') &&
+    html.includes("function livresRevisite()") &&
+    html.includes("ordreRevisite(a.l) - ordreRevisite(b.l)") &&
+    html.includes("Question en attente") &&
+    html.includes("grid-template-columns:repeat(4,1fr)"));
+  verifier("v0.5.2 constellation : phrases sourcées, pas de synthèse",
+    html.includes("function phrasesThemes(liste)") &&
+    html.includes("Tes phrases") &&
+    html.includes("Rien n'est reformulé") &&
+    html.includes('data-ouvrir="${echapper(c.l.fichier)}"') &&
+    !html.includes('"Thèmes ajoutés", "'));
+  verifier("v0.5.2 fiche terminée : question remplace le segmenté",
+    html.includes("explorateur:repondre-introspection") &&
+    html.includes("barre-question") &&
+    html.includes("Écris ta réponse") &&
+    html.includes("livre.statut === \"termine\"") &&
+    mainJs.includes("repondreIntrospectionGardee"));
+  const ordres = livres.filter((l) => l.statut === "termine")
+    .map((l) => l.revisiteOrdre);
+  verifier("v0.5.2 metadata : ordre présent et unique sur les terminés",
+    ordres.length > 0 && ordres.every((n) => Number.isInteger(n)) &&
+    new Set(ordres).size === ordres.length,
+    ordres.length + " terminés");
 }
 
 async function testsAjout() {
@@ -1361,11 +1422,11 @@ async function testsAjout() {
     cles.join(",") === "tag,title,subtitle,collection,tome," +
       "original_title,author,category,publisher,publish," +
       "first_published,total,isbn,started,finished,updated,source," +
-      "language,rating_num,tier,recommandation,relire,recommended_by",
+      "language,rating_num,tier,recommandation,relire,revisite_ordre,recommended_by",
     cles.join(","));
   verifier("note : champs personnels vides, quatre sections",
     contenu.includes("first_published:\n") &&
-    contenu.includes("rating_num:\ntier:\nrecommandation:\nrelire:\n") &&
+    contenu.includes("rating_num:\ntier:\nrecommandation:\nrelire:\nrevisite_ordre:\n") &&
     !contenu.includes("rating_txt") &&
     contenu.includes("isbn: 123456789X 9781234567897") &&
     contenu.includes("## Contexte\n\n## Impressions\n\n" +

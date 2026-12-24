@@ -3,8 +3,9 @@
 Plugin Obsidian qui transforme un dossier de notes de lecture en
 explorateur visuel : onglet En cours avec lectures commencées et
 réservations, aperçu avec statistiques, liste des livres,
-collections tome par tome et regards : constellation des thèmes,
-chronologie des époques et tiers en strates. Conçu et validé sur
+collections tome par tome et regards : constellation des thèmes
+avec tes phrases liées, chronologie des époques, tiers en strates
+et revisite des livres terminés. Conçu et validé sur
 iPhone et iPad. Le bureau n'a pas encore été validé de bout en bout.
 
 Le plugin lit les notes directement dans le vault, à chaque ouverture
@@ -52,7 +53,7 @@ le site que tu as choisi. Rien d'autre ne quitte l'appareil.
 Cinq onglets : Aperçu avec statistiques et rétrospective de
 l'année en plein écran, Livres avec recherche et filtres,
 Collections tome par tome, Regards avec segmenté interne Thèmes,
-Époques et Tiers, et En cours, la vue d'ouverture, avec lectures
+Époques, Tiers et Revisite, et En cours, la vue d'ouverture, avec lectures
 commencées, réservations suivies et livres à venir. La fiche de
 chaque livre s'ouvre dans l'explorateur, avec ajout d'impressions
 et de citations au pouce quand l'écriture est activée, et
@@ -91,12 +92,16 @@ rating_num: 9
 tier: A
 recommandation: grand-public
 relire:
+revisite_ordre: 1
 recommended_by:
 ---
 ```
 
 Le corps de la note peut contenir les sections `## Contexte`,
-`## Impressions`, `## Good quotes` et `## Final note`. Les wikilinks
+`## Impressions`, `## Good quotes`, `## Final note` et, pour un
+livre terminé, `## Question d’introspection` avec une question
+et un marqueur `**Réponse :**`. Le champ `revisite_ordre` est
+l’ordre stable de la file de revisite, plus petit d’abord. Les wikilinks
 vers d'autres notes de livres créent les liens entre livres, et les
 wikilinks vers des notes de thèmes alimentent la constellation.
 Le statut est déduit des dates : terminé si `finished` est rempli,
@@ -127,9 +132,10 @@ L'écriture est désactivée par défaut. En activant le réglage
 « Activer l'écriture », la fiche offre trois gestes, pensés pour
 le cellulaire et le geste le plus fréquent, ajouter.
 
-Ajout au pouce : une barre fixe en bas de fiche, contrôle
-segmenté Impressions et Citations, les deux choix toujours
-visibles, pastille de sélection qui glisse, champ intégré sans
+Ajout au pouce : une barre fixe en bas de fiche. Pour un livre
+en cours ou à venir, contrôle segmenté Impressions et
+Citations, les deux choix toujours visibles, pastille de
+sélection qui glisse, champ intégré sans
 boîte séparée, texte d'aide du champ mis à jour à la prise de
 focus seulement, basculement de destination sans ouvrir ni
 fermer le clavier. La barre se place au-dessus du clavier selon la
@@ -141,6 +147,27 @@ citation reçoit le préfixe de bloc Markdown à chaque ligne, une
 section absente est créée, le brouillon reste dans le champ si
 l'envoi échoue, et un bouton Annuler retire le bloc exact inséré
 pendant quelques secondes, seulement s'il est inchangé.
+
+Qualité des questions d’introspection, exigence confirmée par
+Nicolas le 24 décembre 2026 : chaque question part de ses mots
+exacts, de ses impressions, des citations qu’il a notées, des
+wikiliens qu’il a faits entre livres, ou d’une contradiction ou
+tension réelle dans sa note. Elle vise son développement
+personnel ou un thème nouveau pour lui, jamais une formule
+générique interchangeable entre livres. Test obligatoire avant
+d’écrire : si la question pourrait s’appliquer telle quelle à
+10 livres, la réécrire jusqu’à ce qu’elle ne tienne que pour ce
+livre et cette note. Parfois, le contredire avec respect quand
+ses propres mots ouvrent cette tension. Spoilers permis
+seulement pour les livres terminés, une seule question à la
+fois.
+
+Livre terminé : la même barre affiche la question
+d’introspection de la note à la place du segmenté, avec un
+champ de réponse. L’envoi ajoute une réponse datée sous le
+marqueur Réponse, avec garde anti-écrasement sur la section
+etière et brouillon conservé en cas de refus. Sans question
+dans la note, la barre l’annonce et le champ reste désactivé.
 
 Correction gardée : toucher une section Impressions, Good quotes
 ou Final note ouvre l'éditeur de cette seule section, presque
@@ -164,12 +191,26 @@ comme sections non éditables, est préservé octet pour octet. Si
 le frontmatter a une forme inattendue, l'écriture est refusée
 proprement plutôt que risquée.
 
-## Regards et tiers
+## Regards, revisite et tiers
 
-Thèmes, Époques et Tiers vivent sous l'onglet Regards, segmenté
-interne trois choix à pastille glissante, en-tête fixe identique
-dans les trois modes, segmenté puis pastilles de filtre, sans
-citation d'ouverture dans Regards. La page Tiers n'est pas
+Thèmes, Époques, Tiers et Revisite vivent sous l'onglet
+Regards, segmenté interne quatre choix à pastille glissante,
+en-tête fixe identique dans les modes, segmenté puis pastilles
+de filtre, sans citation d'ouverture dans Regards. Revisite
+n'a pas de barre de filtres : livres terminés avec question en
+attente d'abord, puis réponses déjà écrites, puis questions à
+venir, chaque groupe trié par `revisite_ordre`, date de fin et
+titre. Toucher une carte ouvre la fiche pour répondre à son
+rythme.
+
+Dans Thèmes, toucher un nœud de la constellation rassemble
+sous elle tes phrases liées à ce thème : une phrase par livre,
+dans l'ordre de fin, tirée seulement des impressions, de la
+note finale, des commentaires et des citations où le wikilien
+du thème est présent. Rien n'est reformulé, la source est
+nommée, et toucher une phrase ouvre sa fiche. Les pages de
+thèmes peuvent donc rester vides, la consultation passe par
+les livres associés et les backlinks. La page Tiers n'est pas
 une grille à colonne d'étiquette : chaque tier est une strate
 pleine largeur, lettre fantôme géante en fond, mur de couvertures
 qui rapetissent en descendant de S à F, turquoise en haut,
