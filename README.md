@@ -227,8 +227,10 @@ Un champ accepte un ISBN, avec ou sans tirets, ou un titre, avec
 auteur optionnel et langue cherchée. Deux sources gratuites sans
 clé sont interrogées depuis le plugin : le catalogue de la BnF,
 excellent sur les éditions françaises imprimées, et Open Library,
-fort en anglais et pour les couvertures. Les deux sources sont
-interrogées en parallèle par le réseau du webview, le transport
+fort en anglais et pour les couvertures. Une troisième source
+optionnelle, Google Books, s'ajoute seulement si ta clé API
+personnelle est dans les réglages du plugin, voir plus bas.
+Les sources sont interrogées en parallèle par le réseau du webview, le transport
 natif d'Obsidian en repli seulement. Une source lente ou muette
 n'empêche jamais l'autre de répondre, et le message nomme la
 source sans réponse avec le temps écoulé.
@@ -264,6 +266,57 @@ l'édition, la saisie manuelle crée la même note avec les mêmes
 champs. Tout le flux de création est couvert par le réglage
 « Activer l'écriture » : désactivé, recherche et candidats
 restent consultables, la création est bloquée avec explication.
+
+### Clé API Google Books, optionnelle
+
+Google Books exige maintenant une clé personnelle, le quota sans
+clé est de zéro. Avec ta clé, Google Books devient une troisième
+source de recherche et de couvertures, utile pour les éditions
+françaises absentes d'Open Library. Sans clé, rien ne change,
+BnF et Open Library seulement. Aucune clé n'est embarquée dans
+le plugin, la tienne vit seulement dans ses réglages sur ton
+appareil, en champ masqué, et elle est masquée dans le journal
+de requêtes. Attention, les réglages du plugin vivent dans le
+vault, donc à exclure de tout partage public du vault.
+
+Création, gratuite, sur iPhone ou iPad dans Safari, plus simple
+sur iPad :
+
+1. Compte Google connecté, ouvrir
+   https://console.cloud.google.com/projectcreate et créer un
+   projet, nom libre, organisation « No organization » si offerte.
+2. Activer la Books API dans ce projet :
+   https://console.cloud.google.com/apis/library/books.googleapis.com
+   puis le bouton Enable. Cet ordre compte, une clé ne peut être
+   restreinte qu'à une API déjà activée.
+3. Créer la clé : https://console.cloud.google.com/apis/credentials
+   puis Create credentials, API key.
+4. Restreindre la clé, la console l'exige : API restrictions,
+   Restrict key, cocher seulement Books API. Laisser décochée
+   l'option de compte de service, il faut une clé standard.
+   Aucune restriction d'application ne tient pour un plugin
+   Obsidian mobile, pas de referrer stable ni d'IP fixe, la
+   restriction à la seule Books API borne le risque à ton quota
+   Books si la clé fuit.
+5. Copier la clé, puis dans Obsidian, réglages du plugin
+   Explorateur de lectures, champ « Clé API Google Books
+   (optionnelle) », coller. La recherche suivante interroge
+   Google Books en plus de BnF et Open Library.
+
+Quota : Google ne publie aucun chiffre officiel pour la Books
+API. Le chiffre rapporté par les développeurs est environ
+1 000 requêtes par jour et par projet, à confirmer dans la
+console, page Books API du projet, onglet Quotas. Une recherche
+du plugin fait une à trois requêtes Google, donc largement
+assez pour un usage personnel. Ne pas activer de facturation
+pour ce seul usage sans vérifier ce que la console demande.
+
+En repli couverture sans clé, quand Open Library n'a pas
+l'édition, le téléchargement essaie aussi l'image servie par
+les libraires pour cet ISBN, un livre à la fois à ta demande,
+avant l'URL manuelle. Motif d'URL non documenté, il peut
+cesser de répondre sans préavis, l'échec est alors dit
+honnêtement et rien ne change.
 
 ## Changer la couverture d'un livre
 

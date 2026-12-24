@@ -1255,6 +1255,48 @@ async function testsAjout() {
     mainJs.includes("TIMEOUT_RECHERCHE = 20000") &&
     mainJs.includes("sans réponse après"));
 
+  /* Google Books optionnel, v0.5.0 : seulement avec la clé
+     personnelle des réglages, couverture française fusionnée,
+     clé jamais dans le journal retourné à l'interface. */
+  const avecGoogle = await internes.chercherLivre(
+    { isbn: "9781234567897", langue: "français",
+      cleGoogleBooks: "CLE-FICTIVE-TEST" },
+    httpSimule([
+      ["catalogue.bnf.fr", { texte: xmlBnf([NOTICE_FUSION]) }],
+      ["openlibrary.org/isbn/", { statut: 404 }],
+      ["googleapis.com/books", { json: { items: [{ volumeInfo: {
+        title: "Le phare de verre", authors: ["Jeanne Exemple"],
+        publisher: "Éditions du Large", publishedDate: "2020-03-04",
+        pageCount: 321, language: "fr",
+        industryIdentifiers: [
+          { type: "ISBN_13", identifier: "9781234567897" }],
+        imageLinks: { thumbnail:
+          "http://books.google.example/cover.jpg?edge=curl" },
+      } }] } }],
+    ]));
+  verifier("v0.5.0 google : candidat fusionné, couverture google",
+    avecGoogle.candidats.length === 1 &&
+    avecGoogle.candidats[0].sources.includes("google") &&
+    avecGoogle.candidats[0].provenance.couverture_url ===
+      "google" &&
+    avecGoogle.candidats[0].couverture_url.startsWith("https://") &&
+    !avecGoogle.candidats[0].couverture_url.includes("edge=curl"),
+    JSON.stringify(avecGoogle.candidats));
+  verifier("v0.5.0 google : clé masquée dans le journal",
+    !JSON.stringify(avecGoogle.requetesHttp)
+      .includes("CLE-FICTIVE-TEST") &&
+    JSON.stringify(avecGoogle.requetesHttp).includes("key=***"));
+  let appelsGoogle = 0;
+  await internes.chercherLivre(
+    { isbn: "9781234567897" },
+    async (url) => {
+      if (url.includes("googleapis")) appelsGoogle++;
+      return { statut: 404, texte: "", json: null,
+        arrayBuffer: null, entetes: {} };
+    });
+  verifier("v0.5.0 google : sans clé, aucun appel Google",
+    appelsGoogle === 0);
+
   /* Édition audio détectée par format et narrateur. */
   const audio = await internes.chercherLivre(
     { isbn: "9781111111113" },
@@ -1436,14 +1478,17 @@ async function testsAjout() {
   const urls = internes.urlsCouverture(
     "https://covers.openlibrary.org/b/id/777-L.jpg",
     "9781234567897");
-  verifier("couverture : variantes L, M, ISBN13 et ISBN10",
-    urls.length === 6 &&
+  verifier("couverture : variantes L, M, ISBN13, leslibraires, ISBN10",
+    urls.length === 8 &&
+    urls[4].includes("images.leslibraires.ca") &&
+    urls[4].endsWith("_large.webp") &&
+    urls[5].endsWith("_medium.webp") &&
     urls[0].endsWith("/b/id/777-L.jpg") &&
     urls[1].endsWith("/b/id/777-M.jpg") &&
     urls[2].includes("/b/isbn/9781234567897-L.jpg") &&
     urls[3].includes("/b/isbn/9781234567897-M.jpg") &&
-    urls[4].includes("/b/isbn/123456789X-L.jpg") &&
-    urls[5].includes("/b/isbn/123456789X-M.jpg"),
+    urls[6].includes("/b/isbn/123456789X-L.jpg") &&
+    urls[7].includes("/b/isbn/123456789X-M.jpg"),
     urls.join(" "));
   const repli = await internes.telechargerCouverture(
     "https://covers.openlibrary.org/b/id/777-L.jpg",

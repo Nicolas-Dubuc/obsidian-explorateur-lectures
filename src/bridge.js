@@ -1235,7 +1235,8 @@
           "Modifie le titre ou l\u2019auteur pour élargir."
         : "Un ISBN, avec ou sans tirets, ou un " +
           "titre. Les éditions françaises viennent du catalogue de la " +
-          "BnF, les autres et les couvertures d\u2019Open Library.") +
+          "BnF, les autres et les couvertures d\u2019Open Library, plus " +
+          "Google Books si ta clé API est dans les réglages.") +
       '</p>' +
       (couverture && !ECRITURE
         ? '<p class="ajout-aide">L\u2019écriture est désactivée ' +
@@ -1342,6 +1343,9 @@
       '<div class="ajout-sources">' +
       '<p>Catalogue BnF : <span>' + etat("bnf") + '</span></p>' +
       '<p>Open Library : <span>' + etat("openlibrary") + '</span></p>' +
+      ((ajout.etatsSources || {}).google
+        ? '<p>Google Books : <span>' + etat("google") + '</span></p>'
+        : '') +
       '</div><p class="ajout-aide">Une source lente ou muette ' +
       'n\u2019empêche jamais l\u2019autre de répondre.</p>';
   }
@@ -1394,7 +1398,8 @@
     if(erreurs.length){
       html += '<p class="ajout-aide">Source sans réponse : ' +
         erreurs.map(function(s){
-          return (s === "bnf" ? "BnF" : "Open Library") + " (" +
+          return (s === "bnf" ? "BnF" : s === "google" ? "Google Books" :
+            "Open Library") + " (" +
             echapper(ajout.erreurs[s]) + ")";
         }).join(", ") + '.</p>';
     }
@@ -1544,6 +1549,7 @@
       if(!c || !c.provenance || !c.provenance[champ]) return null;
       var s = c.provenance[champ];
       return "source : " + (s === "bnf" ? "BnF" :
+        s === "google" ? "Google Books" :
         s.indexOf("openlibrary") === 0 ? "Open Library" : s);
     };
     var auteurs = c ? (c.auteurs || []) : (m.auteurs || []);

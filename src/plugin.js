@@ -21,7 +21,8 @@ const { Plugin, ItemView, PluginSettingTab, Setting, Notice, Modal,
 const GABARIT = __GABARIT_JSON__;
 const VIEW_TYPE = "explorateur-lectures-vue";
 const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true,
-  hauteurClavier: 0, clavierAppris: false, diagnosticClavier: "" };
+  hauteurClavier: 0, clavierAppris: false, diagnosticClavier: "",
+  cleGoogleBooks: "" };
 const CLASSE_BARRES_MASQUEES = "explorateur-barres-masquees";
 const CLASSE_PANNEAU_OUVERT = "explorateur-panneau-ouvert";
 const SECTIONS_EDITABLES = ["Impressions", "Good quotes", "Final note"];
@@ -1088,12 +1089,14 @@ function creerClientRecherche(httpGet, surEtat, natifSeulement) {
             () => rejeter(new Error("timeout")),
             timeoutMs || TIMEOUT_RECHERCHE)),
         ]);
-      journal.push({ source, url, statut: rep.statut,
+      journal.push({ source, url: url.replace(/([?&]key=)[^&]+/, "$1***"),
+        statut: rep.statut,
         secondes: Math.round((Date.now() - debut) / 10) / 100 });
       if (surEtat) surEtat(source, rep.statut === 200 ? "ok" : "echec");
       return rep;
     } catch (e) {
-      journal.push({ source, url, statut: 0,
+      journal.push({ source, url: url.replace(/([?&]key=)[^&]+/, "$1***"),
+        statut: 0,
         erreur: String(e && e.message ? e.message : e),
         secondes: Math.round((Date.now() - debut) / 10) / 100 });
       if (surEtat) surEtat(source, "echec");
@@ -1356,6 +1359,69 @@ async function olParTitre(client, titre, auteur) {
   return candidats;
 }
 
+
+/* ---------- Google Books, source optionnelle avec clé ----------
+   Inspiré du patron Book Search : Google Books exige maintenant
+   une clé personnelle, Open Library reste sans clé. Ici la clé
+   vient seulement des réglages du plugin sur l'appareil, jamais
+   du code ni du repo public, et BnF plus Open Library partent
+   toujours en parallèle. Sans clé, aucun appel Google. */
+function googleVersCandidat(item) {
+  const v = (item && item.volumeInfo) || {};
+  const c = candidatVide("google");
+  poserChamp(c, "titre", v.title, "google");
+  poserChamp(c, "sous_titre", v.subtitle, "google");
+  poserChamp(c, "auteurs", v.authors || [], "google");
+  poserChamp(c, "editeur", v.publisher, "google");
+  poserChamp(c, "date_parution", normaliserDate(v.publishedDate),
+    "google");
+  poserChamp(c, "pages", v.pageCount, "google");
+  poserChamp(c, "langue", normaliserLangue(v.language), "google");
+  for (const id of v.industryIdentifiers || []) {
+    const formes = formesIsbn(id.identifier || "");
+    if (!formes) continue;
+    poserChamp(c, "isbn10", formes.isbn10, "google");
+    poserChamp(c, "isbn13", formes.isbn13, "google");
+  }
+  const liens = v.imageLinks || {};
+  let couverture = liens.extraLarge || liens.large ||
+    liens.medium || liens.thumbnail || liens.smallThumbnail;
+  if (couverture) {
+    couverture = String(couverture).replace(/^http:/, "https:")
+      .replace(/[?&]edge=curl&?/, "");
+    poserChamp(c, "couverture_url", couverture, "google");
+  }
+  return c;
+}
+
+async function googleRequete(client, cle, q, langue) {
+  if (!cle) return [];
+  const params = new URLSearchParams({
+    q, maxResults: "10", printType: "books", key: cle,
+  });
+  if (langue === "français") params.set("langRestrict", "fr");
+  if (langue === "anglais") params.set("langRestrict", "en");
+  const data = await client.getJson("google",
+    "https://www.googleapis.com/books/v1/volumes?" +
+    params.toString());
+  if (!data) return [];
+  return (data.items || []).map(googleVersCandidat)
+    .filter((c) => c.titre);
+}
+
+function googleParIsbn(client, cle, isbn13) {
+  /* Pas de langRestrict sur un ISBN : il désigne déjà
+     l'édition, restreindre peut la faire disparaître,
+     piège documenté chez Book Search. */
+  return googleRequete(client, cle, "isbn:" + isbn13, null);
+}
+
+function googleParTitre(client, cle, titre, auteur, langue) {
+  let q = "intitle:" + titre;
+  if (auteur) q += " inauthor:" + auteur;
+  return googleRequete(client, cle, q, langue);
+}
+
 /* ---------- Fusion et classement, miroir du script ---------- */
 
 function cleCandidat(c) {
@@ -1373,7 +1439,7 @@ const PREFERENCE_SOURCE = {
   date_parution: ["bnf", "openlibrary"],
   pages: ["bnf", "openlibrary"],
   langue: ["bnf", "openlibrary"],
-  couverture_url: ["openlibrary", "bnf"],
+  couverture_url: ["google", "openlibrary", "bnf"],
 };
 
 function fusionnerCandidats(candidats) {
@@ -1394,7 +1460,8 @@ function fusionnerCandidats(candidats) {
     base.sources = Array.from(new Set(
       membres.flatMap((m) => m.sources))).sort(comparer);
     for (const champ of CHAMPS_CANDIDAT) {
-      const ordre = PREFERENCE_SOURCE[champ] || ["bnf", "openlibrary"];
+      const ordre = PREFERENCE_SOURCE[champ] ||
+        ["bnf", "google", "openlibrary"];
       const choisis = membres.filter((m) =>
         m[champ] !== null && m[champ] !== undefined && m[champ] !== "" &&
         !(Array.isArray(m[champ]) && !m[champ].length));
@@ -1430,8 +1497,9 @@ function classerCandidats(candidats, isbn13, langue, titre,
      le score habituel départage dans chaque groupe. */
   const groupeCouverture = (c) => {
     if (!c.couverture_url) return 2;
-    return c.provenance &&
-      c.provenance.couverture_url === "openlibrary" &&
+    if (!c.provenance) return 1;
+    if (c.provenance.couverture_url === "google") return 0;
+    return c.provenance.couverture_url === "openlibrary" &&
       c.couverture_url.includes("/b/id/") ? 0 : 1;
   };
   const score = (c) => {
@@ -1463,6 +1531,7 @@ async function chercherLivre(requete, httpGet, surEtat) {
   const client = creerClientRecherche(httpGet, surEtat);
   const auteur = chaine(requete.auteur);
   const langue = chaine(requete.langue);
+  const cleGoogle = chaine(requete.cleGoogleBooks);
   let candidats = [];
   const resume = {};
   let isbn13 = null;
@@ -1473,28 +1542,33 @@ async function chercherLivre(requete, httpGet, surEtat) {
     isbn13 = formes.isbn13;
     resume.isbn10 = formes.isbn10;
     resume.isbn13 = formes.isbn13;
-    const [parBnf, parOl] = await Promise.all([
+    const [parBnf, parOl, parGoogle] = await Promise.all([
       bnfParIsbn(client, formes.isbn10, formes.isbn13),
       olParIsbn(client, formes.isbn10, formes.isbn13),
+      googleParIsbn(client, cleGoogle, formes.isbn13),
     ]);
-    candidats = candidats.concat(parBnf, parOl);
+    candidats = candidats.concat(parBnf, parOl, parGoogle);
     if (titreClassement &&
         !candidats.some((c) => c.isbn13 === isbn13)) {
       resume.secours_titre = { titre: titreClassement, auteur };
-      const [secBnf, secOl] = await Promise.all([
+      const [secBnf, secOl, secGoogle] = await Promise.all([
         bnfParTitre(client, titreClassement, auteur),
         olParTitre(client, titreClassement, auteur),
+        googleParTitre(client, cleGoogle, titreClassement, auteur,
+          langue),
       ]);
-      candidats = candidats.concat(secBnf, secOl);
+      candidats = candidats.concat(secBnf, secOl, secGoogle);
     }
   } else if (titreClassement) {
     resume.titre = titreClassement;
     resume.auteur = auteur;
-    const [parBnf, parOl] = await Promise.all([
+    const [parBnf, parOl, parGoogle] = await Promise.all([
       bnfParTitre(client, titreClassement, auteur),
       olParTitre(client, titreClassement, auteur),
+      googleParTitre(client, cleGoogle, titreClassement, auteur,
+        langue),
     ]);
-    candidats = candidats.concat(parBnf, parOl);
+    candidats = candidats.concat(parBnf, parOl, parGoogle);
   } else {
     throw new Error("Donner un ISBN ou un titre.");
   }
@@ -1507,17 +1581,20 @@ async function chercherLivre(requete, httpGet, surEtat) {
      couverture vérifiée d'une édition Open Library. */
   const titreOriginal = chaine(requete.titreOriginal);
   const couvertureVerifiee = candidats.some((c) =>
-    c.couverture_url &&
-    c.provenance && c.provenance.couverture_url === "openlibrary" &&
-    c.couverture_url.includes("/b/id/"));
+    c.couverture_url && c.provenance &&
+    (c.provenance.couverture_url === "google" ||
+     (c.provenance.couverture_url === "openlibrary" &&
+      c.couverture_url.includes("/b/id/"))));
   if (titreOriginal && !couvertureVerifiee &&
       cleTitre(titreOriginal) !== cleTitre(titreClassement || "")) {
     resume.secours_original = { titre: titreOriginal, auteur };
-    const [secBnf, secOl] = await Promise.all([
+    const [secBnf, secOl, secGoogle] = await Promise.all([
       bnfParTitre(client, titreOriginal, auteur),
       olParTitre(client, titreOriginal, auteur),
+      googleParTitre(client, cleGoogle, titreOriginal, auteur,
+        langue),
     ]);
-    candidats = candidats.concat(secBnf, secOl);
+    candidats = candidats.concat(secBnf, secOl, secGoogle);
   }
   for (const c of candidats) {
     if (!c.couverture_url && c.isbn13) {
@@ -1744,6 +1821,15 @@ function urlsCouverture(couvertureUrl, isbn13) {
     ajouter("https://covers.openlibrary.org/b/isbn/" + isbn +
       "-M.jpg?default=false");
     /* Autre forme, ISBN-10 dérivé, parfois la seule indexée. */
+    /* Repli leslibraires, motif d'image observé sur leurs
+       fiches, vérifié le 24 déc. 2026 sur les deux ISBN
+       Actes Sud absents d'Open Library, grande taille webp.
+       Source non documentée, un ISBN à la fois à la demande
+       seulement, jamais de moissonnage. */
+    ajouter("https://images.leslibraires.ca/books/" + isbn +
+      "/front/" + isbn + "_large.webp");
+    ajouter("https://images.leslibraires.ca/books/" + isbn +
+      "/front/" + isbn + "_medium.webp");
     const formes = formesIsbn(isbn);
     if (formes && formes.isbn10) {
       ajouter("https://covers.openlibrary.org/b/isbn/" +
@@ -2491,7 +2577,9 @@ class ExplorateurView extends ItemView {
       }
     } else if (data.type === "explorateur:rechercher") {
       try {
-        const resultat = await chercherLivre(data.requete || {}, null,
+        const requete = Object.assign({}, data.requete || {},
+          { cleGoogleBooks: this.plugin.settings.cleGoogleBooks });
+        const resultat = await chercherLivre(requete, null,
           (source, etat) => this.repondre({
             type: "explorateur:recherche-etat",
             id: data.id, source, etat,
@@ -3212,6 +3300,26 @@ class ReglagesTab extends PluginSettingTab {
           "aucune pour le moment, touche le champ d'ajout " +
           "d'une fiche puis reviens ici."));
     new Setting(containerEl)
+      .setName("Clé API Google Books (optionnelle)")
+      .setDesc("Ajoute Google Books comme troisième source de " +
+        "recherche et de couvertures, utile pour les éditions " +
+        "françaises absentes d'Open Library. Ta clé personnelle, " +
+        "stockée seulement dans les réglages du plugin sur cet " +
+        "appareil, jamais dans le code. Vide : BnF et Open " +
+        "Library seulement, comme avant. Création gratuite : " +
+        "console.cloud.google.com, nouveau projet, activer " +
+        "Books API, Identifiants, Créer une clé API, restreindre " +
+        "la clé à Books API, puis coller ici.")
+      .addText((texte) => {
+        texte.inputEl.type = "password";
+        texte.setPlaceholder("Clé API Google Books")
+          .setValue(this.plugin.settings.cleGoogleBooks || "")
+          .onChange(async (valeur) => {
+            this.plugin.settings.cleGoogleBooks = valeur.trim();
+            await this.plugin.sauverReglages();
+          });
+      });
+    new Setting(containerEl)
       .setName("Dossier des notes")
       .setDesc("Dossier du vault qui contient les notes de lecture. " +
         "Vide : détection automatique, le dossier avec le plus de " +
@@ -3256,6 +3364,7 @@ module.exports._internes = {
   fusionnerCandidats,
   classerCandidats,
   chercherLivre,
+  googleVersCandidat,
   nomFichierNote,
   trouverDoublons,
   contenuNouvelleNote,
