@@ -559,7 +559,7 @@ verifier("v0.4.3 : barre monte au focus, jamais pendant le geste",
   html.includes('champ.addEventListener("focus"') &&
   html.includes("transition:transform .25s cubic-bezier(.32,.72,0,1)") &&
   html.includes("champActif") && html.includes("dernierEcart") &&
-  html.includes('barre.style.transform = hauteur > 0') &&
+  html.includes('barre.style.transform = hauteur !== 0') &&
   !html.includes("barre.style.bottom"));
 verifier("v0.4.3 : label recommandation et tri auteur collection tome titre",
   html.includes("tier-reco") && !html.includes("tier-point") &&
@@ -610,6 +610,37 @@ verifier("v0.4.8 : levée apprise persistée, zéro compris, diagnostic brut",
   html.includes("explorateur:hauteur-clavier") &&
   html.includes("diagnosticClavier") &&
   !html.includes("__PONT_HAUTEUR_CLAVIER__"));
+{
+  /* Séquence exacte du diagnostic du 23 décembre 2026 au
+     soir : focus iframe 874, géométrie inchangée, à 478 ms
+     iframe 546 d'un coup, clavier 328, basVisible faux. */
+  const auFocus = internes.cibleBarreClavier(
+    { amorce: 328, reference: 874, iframeH: 874 });
+  const a478 = internes.cibleBarreClavier(
+    { amorce: 328, reference: 874, iframeH: 546 });
+  const partiel = internes.cibleBarreClavier(
+    { amorce: 328, reference: 874, iframeH: 700 });
+  verifier("v0.4.9 : anticipation 328, relâchement sans saut",
+    auFocus.hauteur === 328 && !auFocus.instant &&
+    a478.hauteur === 0 && a478.retrecissement === 328 &&
+    a478.instant &&
+    partiel.hauteur === 154 && partiel.instant &&
+    /* Bas visuel constant : naturel 866 moins transform. */
+    866 - auFocus.hauteur === 538 &&
+    (866 - 328) - a478.hauteur === 538,
+    JSON.stringify({ auFocus, a478, partiel }));
+}
+verifier("v0.4.9 : pont anticipe et relâche au pixel",
+  html.includes("retrecissementActuel") &&
+  html.includes("hauteurAmorce - retreci") &&
+  html.includes('placerBarre(cible, "0s")') &&
+  html.includes("enFermeture"));
+verifier("v0.4.9 : URL manuelle couverture et ajout",
+  html.includes("ajout-url-manuelle") &&
+  html.includes("Utiliser cette image") &&
+  html.includes("ajout-f-couverture-url") &&
+  html.includes("manuelle: true") &&
+  html.includes("validerUrlManuellePont"));
 verifier("v0.4.4 : édition champ rerendre les vues, tier list directe",
   html.includes('if(typeof rendre === "function") rendre();'));
 verifier("pipeline : lignes sobres avec couverture, zéro pastille",
@@ -1446,6 +1477,35 @@ async function testsAjout() {
     codes.illisible === "illisible" &&
     codes.trop_petite === "trop_petite",
     JSON.stringify(codes));
+
+  /* v0.4.9 : URL manuelle, validation et messages honnetes. */
+  verifier("url manuelle : http et https seulement",
+    internes.validerUrlManuelle(
+      " https://exemple.org/couv.jpg ").ok &&
+    !internes.validerUrlManuelle("pas une url").ok &&
+    !internes.validerUrlManuelle(
+      "file:///tmp/couv.jpg").ok &&
+    internes.validerUrlManuelle("").code === "url_invalide");
+  const manuelle404 = await internes.telechargerCouverture(
+    "https://exemple.org/absente.jpg", "9781234567897",
+    { manuelle: true, transports: [{
+      nom: "injecte", libelle: "Injecté",
+      get: async () => ({ statut: 404, arrayBuffer: null }),
+    }] });
+  verifier("url manuelle : 404 honnete, aucune variante ISBN",
+    !manuelle404.ok && manuelle404.code === "introuvable" &&
+    manuelle404.message.includes("répond 404"));
+  const manuellePage = await internes.telechargerCouverture(
+    "https://exemple.org/livre", null,
+    { manuelle: true, transports: [{
+      nom: "injecte", libelle: "Injecté",
+      get: async () => ({ statut: 200,
+        arrayBuffer: new TextEncoder().encode(
+          "<html>page</html>").buffer }),
+    }] });
+  verifier("url manuelle : page web pas une image",
+    !manuellePage.ok && manuellePage.code === "illisible" &&
+    manuellePage.message.includes("pas une image lisible"));
 
   /* v0.3.3 : transports en repli, progression, annulation,
      aucun timeout impose, codes reseau et source lente. */

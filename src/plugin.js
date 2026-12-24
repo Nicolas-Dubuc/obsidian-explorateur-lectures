@@ -805,9 +805,9 @@ function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier,
     .replace("__PIPELINE__", jsonPourScript(donnees.pipeline || null))
     .replace("__PONT_ECRITURE__", ecriture ? "true" : "false")
     .replace("__PONT_OUVRIR__", jsonPourScript(fichierOuvert || null))
-    /* Levée apprise, zéro compris quand le webview rétrécit
-       avec le clavier et que la barre n'a rien à monter.
-       Moins un : jamais apprise, aucune amorce devinée. */
+    /* Rétrécissement clavier appris, v0.4.9, 328 mesuré
+       sur iPhone. Moins un ou zéro : rien d'utile appris,
+       le pont anticipe 328 puis apprend la vraie valeur. */
     .replace("__PONT_HAUTEUR_CLAVIER__",
       clavierAppris
         ? String(Math.max(0, Math.round(hauteurClavier) || 0))
@@ -822,6 +822,29 @@ function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier,
    le webview rétrécir ou son visualViewport changer. On
    transmet les valeurs brutes, le pont calcule la levée de
    sa barre depuis son propre rectangle. */
+/* Cible de la barre pendant l'ouverture du clavier,
+   v0.4.9, séquence exacte du diagnostic du 23 décembre
+   2026 au soir : iframe 874, focus, géométrie inchangée
+   jusqu'à 478 ms, puis iframe 546 d'un coup, clavier 328.
+   La barre monte dès le focus de l'amorce apprise, puis
+   le transform se relâche instantanément du montant du
+   rétrécissement vu, bas visuel constant, aucun saut. */
+function cibleBarreClavier(entree) {
+  const e = entree || {};
+  const amorce = Math.max(0, Math.min(430,
+    Math.round(Number(e.amorce) || 0)));
+  const reference = Number(e.reference) || 0;
+  const iframeH = Number(e.iframeH);
+  const retrecissement = reference > 0 && isFinite(iframeH)
+    ? Math.max(0, Math.min(430, Math.round(reference - iframeH)))
+    : 0;
+  if (retrecissement > 8) {
+    return { hauteur: Math.max(0, amorce - retrecissement),
+      retrecissement, instant: true };
+  }
+  return { hauteur: amorce, retrecissement, instant: false };
+}
+
 function calculerGeometrieClavier(entree) {
   const e = entree || {};
   const nombre = (v) => {
@@ -1668,6 +1691,36 @@ function verifierImageCouverture(arrayBuffer) {
 }
 
 /*
+ * URL manuelle collee par l'utilisateur, v0.4.9 : adresse
+ * directe d'une image, http ou https seulement. Le reste
+ * (page web, texte, schema local) est refuse avant tout
+ * telechargement, message honnete des deux cotes du pont.
+ */
+function validerUrlManuelle(url) {
+  const brut = String(url || "").trim();
+  if (!brut) {
+    return { ok: false, code: "url_invalide",
+      message: "Colle l'adresse directe de l'image, " +
+        "pas celle de la page du livre." };
+  }
+  let analysee;
+  try {
+    analysee = new URL(brut);
+  } catch (e) {
+    return { ok: false, code: "url_invalide",
+      message: "Cette adresse n'est pas une URL valide, " +
+        "copie l'adresse de l'image et recolle-la." };
+  }
+  if (analysee.protocol !== "https:" &&
+      analysee.protocol !== "http:") {
+    return { ok: false, code: "url_invalide",
+      message: "Seules les adresses http et https sont " +
+        "acceptées pour une couverture manuelle." };
+  }
+  return { ok: true, url: analysee.href };
+}
+
+/*
  * Variantes a essayer pour une couverture, dans l'ordre :
  * l'URL affichee, la meme en taille moyenne (plus legere,
  * archive.org repond souvent plus vite), puis les variantes
@@ -1886,7 +1939,11 @@ function transportsCouvertureDefaut() {
  * { transports, controle, surProgres }.
  */
 async function telechargerCouverture(couvertureUrl, isbn13, options) {
-  const urls = urlsCouverture(couvertureUrl, isbn13);
+  const manuelle = Boolean(options &&
+    typeof options === "object" && options.manuelle);
+  const urls = manuelle
+    ? (couvertureUrl ? [couvertureUrl] : [])
+    : urlsCouverture(couvertureUrl, isbn13);
   if (!urls.length) {
     return { ok: false, code: "sans_couverture",
       message: "Ce candidat n'a pas de couverture téléchargeable" };
@@ -2001,14 +2058,21 @@ async function telechargerCouverture(couvertureUrl, isbn13, options) {
       !echecs.includes("reseau") &&
       !echecs.includes("source_lente")) {
     return { ok: false, code: "trop_petite", secondes,
-      message: "Couverture trop petite ou placeholder, " +
-        "choisis une autre édition" };
+      message: manuelle
+        ? "Cette adresse donne une image trop petite, " +
+          "essaie une plus grande version de l'image"
+        : "Couverture trop petite ou placeholder, " +
+          "choisis une autre édition" };
   }
   if (echecs.includes("illisible") &&
       !echecs.includes("reseau") &&
       !echecs.includes("source_lente")) {
     return { ok: false, code: "illisible", secondes,
-      message: "Couverture illisible, choisis une autre édition" };
+      message: manuelle
+        ? "Cette adresse ne donne pas une image lisible, " +
+          "c'est peut-être la page du livre plutôt que " +
+          "l'image elle-même"
+        : "Couverture illisible, choisis une autre édition" };
   }
   if (attenteLongue || secondes >= 20) {
     return { ok: false, code: "source_lente", secondes,
@@ -2018,11 +2082,16 @@ async function telechargerCouverture(couvertureUrl, isbn13, options) {
   if (echecs.length &&
       echecs.every((c) => c === "introuvable")) {
     return { ok: false, code: "introuvable", secondes,
-      message: "Aucune couverture chez Open Library pour " +
-        "cette édition (404), choisis une autre édition" };
+      message: manuelle
+        ? "Cette adresse répond 404, l'image n'y est plus"
+        : "Aucune couverture chez Open Library pour " +
+          "cette édition (404), choisis une autre édition" };
   }
   return { ok: false, code: "reseau", secondes,
-    message: "Échec réseau immédiat sur tous les transports" };
+    message: manuelle
+      ? "Impossible de joindre cette adresse depuis " +
+        "Obsidian, le site bloque peut-être l'accès direct"
+      : "Échec réseau immédiat sur tous les transports" };
 }
 
 function base64DeArrayBuffer(arrayBuffer) {
@@ -2337,8 +2406,8 @@ class ExplorateurView extends ItemView {
           Boolean(data.ouverte));
       }
     } else if (data.type === "explorateur:hauteur-clavier") {
-      /* Levée apprise persistée entre sessions, zéro compris
-         quand le webview rétrécit avec le clavier, amorce
+      /* Rétrécissement appris persisté entre sessions,
+         amorce anticipée dès le focus, diagnostic
          exacte dès le focus, diagnostic horodaté discret
          visible dans les réglages. saveData direct, aucun
          rechargement de la vue. */
@@ -2447,6 +2516,7 @@ class ExplorateurView extends ItemView {
         const options = this.optionsTelechargement(data.id);
         let resultat;
         try {
+          if (data.manuelle) options.manuelle = true;
           resultat = await this.plugin.creerNote(
             data.champs || {}, data.couvertureUrl || null,
             Boolean(data.confirmerDoublon), options);
@@ -2476,6 +2546,7 @@ class ExplorateurView extends ItemView {
         const options = this.optionsTelechargement(data.id);
         let resultat;
         try {
+          if (data.manuelle) options.manuelle = true;
           resultat = await this.plugin.changerCouverture(
             data.fichier, data.couvertureUrl || null,
             data.isbn13 || null, options);
@@ -2941,6 +3012,12 @@ class ExplorateurPlugin extends Plugin {
       return { ok: false, code: "nom_invalide",
         message: "Nom de fichier impossible avec ce titre et cet auteur." };
     }
+    if (optionsTelechargement &&
+        optionsTelechargement.manuelle && couvertureUrl) {
+      const validee = validerUrlManuelle(couvertureUrl);
+      if (!validee.ok) return validee;
+      couvertureUrl = validee.url;
+    }
     const donnees = await this.lireDonnees();
     const prefixe = donnees.dossier ? donnees.dossier + "/" : "";
     const chemin = prefixe + nom;
@@ -3022,6 +3099,16 @@ class ExplorateurPlugin extends Plugin {
       return { ok: false, code: "sans_couverture",
         message: "Ce candidat n'a pas de couverture " +
           "téléchargeable, rien n'a été changé." };
+    }
+    if (optionsTelechargement &&
+        optionsTelechargement.manuelle) {
+      const validee = validerUrlManuelle(couvertureUrl);
+      if (!validee.ok) {
+        return { ok: false, code: validee.code,
+          message: validee.message +
+            " Rien n'a été changé." };
+      }
+      couvertureUrl = validee.url;
     }
     const telechargee = await telechargerCouverture(
       couvertureUrl, isbn13, optionsTelechargement);
@@ -3116,7 +3203,7 @@ class ReglagesTab extends PluginSettingTab {
         }));
     new Setting(containerEl)
       .setName("Diagnostic clavier")
-      .setDesc("Levée de barre apprise : " +
+      .setDesc("Rétrécissement clavier appris : " +
         (this.plugin.settings.clavierAppris
           ? this.plugin.settings.hauteurClavier + " px"
           : "pas encore apprise") +
@@ -3160,6 +3247,7 @@ module.exports._internes = {
   majEtatBarres,
   calculerGeometrieHaut,
   calculerGeometrieClavier,
+  cibleBarreClavier,
   formesIsbn,
   normaliserDate,
   normaliserLangue,
@@ -3173,6 +3261,7 @@ module.exports._internes = {
   contenuNouvelleNote,
   verifierImageCouverture,
   urlsCouverture,
+  validerUrlManuelle,
   telechargerCouverture,
   creerControleTelechargement,
   transportsCouvertureDefaut,

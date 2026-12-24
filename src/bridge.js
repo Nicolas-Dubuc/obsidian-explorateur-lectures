@@ -580,15 +580,25 @@
        pont calcule la levée exacte de sa barre : zéro quand
        le webview rétrécit, la barre ride le bas de l'iframe
        sans transform, hauteur du clavier quand il se
-       superpose. Aucune amorce devinée : levée apprise et
-       persistée, zéro compris, ou zéro en attendant la
-       géométrie du parent qui arrive pendant l'animation.
-       Jamais bouger pendant le geste tactile, montée au
-       focus seulement, un clic préservé. */
+       superpose. Diagnostic du 23 décembre 2026 au soir :
+       le webview rétrécit l'iframe de 874 à 546, clavier
+       328, mais la géométrie ne le montre qu'à 478 ms,
+       basVisible parent faux, barre qui ride le bas puis
+       saut tardif. v0.4.9 anticipe : dès le focus, la
+       barre monte en transition synchronisée vers la
+       hauteur de rétrécissement apprise et persistée,
+       328 mesuré sur son iPhone la première fois, puis le
+       transform se relâche instantanément, au pixel, à
+       mesure que l'iframe rétrécit, aucun double compte,
+       aucun saut à 478 ms. Jamais bouger pendant le geste
+       tactile, montée au focus seulement, un clic
+       préservé. */
     var champActif = false;
     var dernierEcart = -1;
     var debutFocus = 0;
     var hauteurAmorce = 0;
+    var hauteurReference = 0;
+    var enFermeture = false;
     var minuteurApprentissage = null;
     var diagnosticClavier = [];
     var geometrieParent = edition.geometrieClavier || null;
@@ -648,18 +658,31 @@
       if(Math.abs(hauteur - dernierEcart) <= 1) return;
       dernierEcart = hauteur;
       barre.style.transitionDuration = duree || "";
-      barre.style.transform = hauteur > 0
+      barre.style.transform = hauteur !== 0
         ? "translateY(" + (-hauteur) + "px)" : "";
       diagClavier("barre vers " + hauteur);
+    }
+    function retrecissementActuel(){
+      var h = geometrieParent && geometrieParent.iframeH !== null
+        ? geometrieParent.iframeH : window.innerHeight;
+      if(!hauteurReference || h === null) return 0;
+      return Math.round(Math.max(0, Math.min(430,
+        hauteurReference - h)));
     }
     function apprendreClavier(){
       minuteurApprentissage = null;
       if(!champActif) return;
+      var retreci = retrecissementActuel();
       var levee = calculerLevee();
-      diagClavier("mesure levee " + levee + ", amorce " +
+      diagClavier("mesure retrecissement " + retreci +
+        " levee " + levee + ", amorce " +
         hauteurAmorce + ", " + brutIframe() + ", " +
         brutParent());
-      if(levee !== null){
+      /* Hauteur apprise : le rétrécissement réel, 328 sur
+         son iPhone, sinon la levée en mode superposé. */
+      if(retreci > 50){
+        edition.hauteurClavier = retreci;
+      } else if(levee !== null && levee > 0){
         edition.hauteurClavier = levee;
       }
       envoyer({type: "explorateur:hauteur-clavier",
@@ -674,11 +697,32 @@
     edition.surGeometrieClavier = function(geometrie, raison){
       geometrieParent = geometrie;
       geometrieParentA = performance.now();
+      var retreci = retrecissementActuel();
+      if(enFermeture){
+        if(retreci <= 8){
+          enFermeture = false;
+          placerBarre(0, "0s");
+          diagClavier("geometrie " + raison +
+            " iframe regrossie, transform relache");
+        }
+        return;
+      }
       if(!champActif) return;
+      if(retreci > 8){
+        /* Iframe rétrécie : relâcher le transform du même
+           montant, instantanément, le bas visuel ne bouge
+           pas, aucun saut quand la géométrie arrive tard. */
+        var cible = Math.max(0, hauteurAmorce - retreci);
+        diagClavier("geometrie " + raison +
+          " retrecissement " + retreci + " cible " + cible +
+          ", " + brutParent());
+        placerBarre(cible, "0s");
+        return;
+      }
       var levee = calculerLevee();
       diagClavier("geometrie " + raison + " levee " + levee +
         ", " + brutParent());
-      if(levee !== null) placerBarre(levee, ".18s");
+      if(levee !== null && levee > 0) placerBarre(levee, ".18s");
     };
     barre._nettoyerClavier = function(){
       if(minuteurApprentissage){
@@ -690,15 +734,25 @@
     };
     champ.addEventListener("focus", function(){
       champActif = true;
+      enFermeture = false;
       debutFocus = performance.now();
       diagnosticClavier = [];
-      hauteurAmorce = edition.hauteurClavier !== null
-        ? edition.hauteurClavier : 0;
+      hauteurReference = Math.max(window.innerHeight,
+        geometrieParent && geometrieParent.iframeH
+          ? geometrieParent.iframeH : 0);
+      /* Amorce : rétrécissement appris, 328 mesuré sur son
+         iPhone le 23 décembre 2026 tant que rien n'est
+         appris, l'ancien zéro appris est ignoré. */
+      hauteurAmorce = edition.hauteurClavier !== null &&
+        edition.hauteurClavier > 0
+        ? edition.hauteurClavier : 328;
       diagClavier("focus, amorce " + hauteurAmorce +
-        (edition.hauteurClavier !== null
-          ? " apprise" : " aucune, attente parent") +
+        (edition.hauteurClavier !== null &&
+         edition.hauteurClavier > 0
+          ? " apprise" : " 328 mesuree, a apprendre") +
+        " reference " + hauteurReference +
         ", " + brutIframe() + ", " + brutParent());
-      placerBarre(hauteurAmorce, "");
+      placerBarre(hauteurAmorce, ".25s");
       envoyer({type: "explorateur:clavier-focus"});
       if(minuteurApprentissage){
         window.clearTimeout(minuteurApprentissage);
@@ -713,7 +767,19 @@
         minuteurApprentissage = null;
       }
       diagClavier("blur");
-      placerBarre(0, "");
+      /* Descente anticipée symétrique : la barre descend
+         avec le clavier, transform positif, puis se
+         relâche instantanément quand l'iframe regrossit. */
+      enFermeture = retrecissementActuel() > 8;
+      placerBarre(enFermeture ? -hauteurAmorce : 0, ".25s");
+      if(enFermeture){
+        window.setTimeout(function(){
+          if(enFermeture){
+            enFermeture = false;
+            placerBarre(0, "0s");
+          }
+        }, 900);
+      }
       envoyer({type: "explorateur:clavier-blur"});
     });
     envoyerBouton.addEventListener("click", function(){
@@ -1016,6 +1082,48 @@
     ajout.telechargement = null;
   }
 
+  /* URL manuelle v0.4.9 : coller l'adresse directe d'une
+     image, memes transports, progression et verification
+     que les candidats, swap couverture seulement. */
+  function validerUrlManuellePont(url){
+    var brut = String(url || "").trim();
+    if(!brut) return null;
+    var analysee;
+    try { analysee = new URL(brut); } catch(e){ return null; }
+    if(analysee.protocol !== "https:" &&
+       analysee.protocol !== "http:") return null;
+    return analysee.href;
+  }
+  function choisirCouvertureUrl(urlBrute){
+    var statut = document.getElementById("ajout-statut-candidats");
+    var url = validerUrlManuellePont(urlBrute);
+    if(!url){
+      if(statut){
+        statut.textContent = "Colle l\u2019adresse directe de " +
+          "l\u2019image, http ou https, pas celle de la page " +
+          "du livre. Rien n\u2019a été changé.";
+        statut.className = "pont-statut erreur";
+      }
+      return;
+    }
+    if(!ECRITURE){
+      if(statut){
+        statut.textContent = "L\u2019écriture est désactivée " +
+          "dans les réglages du plugin. Active « Activer " +
+          "l\u2019écriture » pour changer la couverture.";
+        statut.className = "pont-statut erreur";
+      }
+      return;
+    }
+    ajout.idRequete++;
+    demarrerProgresTelechargement(ajout.idRequete,
+      "ajout-statut-candidats", "Couverture");
+    envoyer({type: "explorateur:changer-couverture",
+             id: ajout.idRequete,
+             fichier: ajout.livreCible.fichier,
+             couvertureUrl: url, isbn13: null, manuelle: true});
+  }
+
   function choisirCouverture(c){
     var statut = document.getElementById("ajout-statut-candidats");
     var refuser = function(message){
@@ -1313,6 +1421,21 @@
           : "La saisie manuelle crée la même note, sans recommencer.") +
         '</p>';
     }
+    if(couverture){
+      html += '<div class="ajout-secours">' +
+        '<div class="pont-champ"><label for="ajout-url-manuelle">' +
+        'Ou colle l\u2019adresse d\u2019une image</label>' +
+        '<input type="url" id="ajout-url-manuelle" ' +
+        'autocomplete="off" autocapitalize="none" ' +
+        'placeholder="https://…">' +
+        '<span class="ajout-provenance">Dans Safari, appui ' +
+        'long sur une couverture, Copier l\u2019adresse de ' +
+        'l\u2019image, puis colle-la ici.</span></div>' +
+        '<div class="pont-actions ajout-actions">' +
+        '<button type="button" class="pont-bouton" ' +
+        'id="ajout-url-utiliser">Utiliser cette image</button>' +
+        '</div></div>';
+    }
     html += '<p class="pont-statut" id="ajout-statut-candidats" ' +
       'aria-live="polite"></p>';
     html += '<div class="ajout-candidats">';
@@ -1351,6 +1474,13 @@
       '<button type="button" class="pont-bouton secondaire-bouton" ' +
       'id="ajout-manuel-2">Saisie manuelle</button>') + '</div>';
     panneau.innerHTML = html;
+    var urlBouton = document.getElementById("ajout-url-utiliser");
+    if(urlBouton){
+      urlBouton.addEventListener("click", function(){
+        choisirCouvertureUrl(
+          document.getElementById("ajout-url-manuelle").value);
+      });
+    }
     var secours = document.getElementById("ajout-lancer-secours");
     if(secours){
       secours.addEventListener("click", function(){
@@ -1495,6 +1625,11 @@
     html += champTexte("ajout-f-tome", "Tome",
       collection ? String(collection.tome) : null, null);
     html += '</div>';
+    html += champTexte("ajout-f-couverture-url",
+      "Adresse d\u2019une image de couverture, optionnel",
+      c ? c.couverture_url : null,
+      "colle l\u2019adresse directe d\u2019une image pour " +
+      "remplacer celle du candidat");
     html += '<div id="ajout-doublons"></div>';
     html += '<p class="pont-statut" id="ajout-statut-creation" ' +
       'aria-live="polite"></p>';
@@ -1571,8 +1706,22 @@
       collection: valeurChamp("ajout-f-collection") || null,
       tome: tome ? Number(tome) : null,
     };
+    var urlManuelleBrute = valeurChamp("ajout-f-couverture-url");
+    var urlCandidat = ajout.candidat
+      ? ajout.candidat.couverture_url : null;
+    var manuelle = Boolean(urlManuelleBrute) &&
+      urlManuelleBrute !== urlCandidat;
+    var couvertureUrl = manuelle
+      ? validerUrlManuellePont(urlManuelleBrute) : urlCandidat;
+    if(manuelle && !couvertureUrl){
+      statut.textContent = "Colle l\u2019adresse directe de " +
+        "l\u2019image, http ou https, pas celle de la page " +
+        "du livre, ou vide le champ.";
+      statut.className = "pont-statut erreur";
+      return;
+    }
     ajout.idRequete++;
-    if(ajout.candidat && ajout.candidat.couverture_url){
+    if(couvertureUrl){
       demarrerProgresTelechargement(ajout.idRequete,
         "ajout-statut-creation", "Couverture");
     } else {
@@ -1583,8 +1732,8 @@
       type: "explorateur:creer-note",
       id: ajout.idRequete,
       champs: champs,
-      couvertureUrl: ajout.candidat
-        ? ajout.candidat.couverture_url : null,
+      couvertureUrl: couvertureUrl,
+      manuelle: manuelle,
       confirmerDoublon: ajout.confirmerDoublon,
     });
   }

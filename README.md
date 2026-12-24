@@ -286,7 +286,16 @@ lequel : annulé, échec réseau immédiat, source trop lente,
 introuvable, illisible ou trop petite, sans rien changer.
 Fermer la recherche sans choisir ne change rien non plus.
 L'édition dont l'ISBN correspond à celui de la note porte le
-badge « Édition de ta note ». Les éditions à couverture vérifiée
+badge « Édition de ta note ». Quand aucune édition n'a la bonne
+couverture, par exemple une édition française absente d'Open
+Library, le champ « Ou colle l'adresse d'une image » accepte
+l'adresse directe d'une image, copiée depuis Safari par appui
+long sur une couverture puis « Copier l'adresse de l'image ».
+Mêmes transports, progression, annulation et vérification, swap
+de la couverture seulement, erreurs honnêtes si l'adresse est
+invalide, répond 404, ne donne pas une image ou donne une image
+trop petite. Le même champ existe dans le formulaire d'ajout de
+livre. Les éditions à couverture vérifiée
 passent en premier, et si aucune n'en a, le titre original de la
 note sert à retrouver les éditions sœurs avec couverture. Même réglage « Activer l'écriture » :
 désactivé, recherche et candidats restent consultables, le
