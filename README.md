@@ -4,26 +4,50 @@ Plugin Obsidian qui transforme un dossier de notes de lecture en
 explorateur visuel : onglet En cours avec lectures commencées et
 réservations, aperçu avec statistiques, liste des livres,
 collections tome par tome et regards : constellation des thèmes,
-chronologie des époques et tiers en strates. Compatible mobile et bureau.
+chronologie des époques et tiers en strates. Conçu et validé sur
+iPhone et iPad. Le bureau n'a pas encore été validé de bout en bout.
 
 Le plugin lit les notes directement dans le vault, à chaque ouverture
 et à chaque modification. Aucune donnée personnelle n'est embarquée
 dans le code : notes et couvertures restent dans le
-vault de chaque utilisateur.
+vault de chaque utilisateur. L'interface est présentement en
+français seulement.
 
 ## Aperçu
 
-Captures de démonstration, livres, auteurs, citations, réservations
-et statistiques entièrement fictifs, rendues depuis la vraie
-interface en format téléphone.
+Captures réelles de l'auteur, prises sur son iPhone avec sa propre
+bibliothèque. Les titres, statistiques et citations visibles sont
+donc les siens.
 
-| En cours et réservations | Rétrospective de l'année | Fiche d'un livre |
+| Aperçu | Ensuite dans tes notes | Fiche d'un livre |
 | --- | --- | --- |
-| ![Onglet En cours, lectures commencées et réservations fictives](docs/en-cours.png) | ![Rétrospective, mur de couvertures fictives plein écran](docs/retrospective.png) | ![Fiche d'un livre fictif, thèmes et sections de la note](docs/fiche-livre.png) |
+| ![Aperçu, citation, statistiques et rétrospective de l'année](docs/apercu.jpg) | ![Onglet En cours, ajout de livre et lectures à venir](docs/en-cours-ensuite.jpg) | ![Fiche d'un livre, note, tier, recommandation et ajout au pouce](docs/fiche-livre.jpg) |
 
-| Époques | Thèmes | Ajout par ISBN |
+| Tiers | Époques | Collections |
 | --- | --- | --- |
-| ![Chronologie des époques de première parution, livres fictifs](docs/epoques.png) | ![Constellation des thèmes, données fictives](docs/themes.png) | ![Ajout de livre par ISBN ou titre](docs/ajout-isbn.png) |
+| ![Tier list en strates, couvertures et labels de recommandation](docs/tiers.jpg) | ![Chronologie des époques de première parution](docs/epoques.jpg) | ![Collections tome par tome avec couvertures](docs/collections.jpg) |
+
+| Livres | Rétrospective de l'année |
+| --- | --- |
+| ![Liste des livres terminés, triée par fin récente](docs/livres.jpg) | ![Rétrospective annuelle, mur de couvertures plein écran](docs/retrospective.jpg) |
+
+## Réseau et confidentialité
+
+Aucune télémétrie, aucun compte requis pour le plugin, aucun
+paiement. Le plugin ne lit et n'écrit que dans le vault, et
+l'écriture reste désactivée tant qu'elle n'est pas activée dans
+les réglages.
+
+Le réseau sert seulement quand tu cherches un livre ou une
+couverture. Les requêtes partent alors vers le catalogue de la
+BnF et Open Library, avec l'ISBN, le titre, l'auteur et la langue
+que tu as saisis. Google Books s'ajoute seulement si tu fournis
+ta propre clé API dans les réglages, et cette clé n'est envoyée
+qu'à Google. En repli de couverture, l'image d'un ISBN peut aussi
+être demandée à images.leslibraires.ca, un motif d'URL non
+documenté qui peut cesser de répondre sans préavis. Si tu colles
+toi-même l'adresse d'une image, le plugin la télécharge depuis
+le site que tu as choisi. Rien d'autre ne quitte l'appareil.
 
 Cinq onglets : Aperçu avec statistiques et rétrospective de
 l'année en plein écran, Livres avec recherche et filtres,

@@ -756,7 +756,12 @@ function majEtatBarres(etat, haut, delta) {
 /* ---------- HTML de l'iframe ---------- */
 
 function jsonPourScript(valeur) {
-  return JSON.stringify(valeur).replace(/<\//g, "<\\/");
+  return JSON.stringify(valeur)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }
 
 /*
@@ -800,19 +805,24 @@ function normaliserPipeline(brut) {
 
 function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier,
     clavierAppris) {
-  return GABARIT
-    .replace("__DONNEES__", jsonPourScript(donnees.livres))
-    .replace("__CITATIONS__", jsonPourScript(donnees.citations))
-    .replace("__PIPELINE__", jsonPourScript(donnees.pipeline || null))
-    .replace("__PONT_ECRITURE__", ecriture ? "true" : "false")
-    .replace("__PONT_OUVRIR__", jsonPourScript(fichierOuvert || null))
+  const valeurs = {
+    __DONNEES__: jsonPourScript(donnees.livres),
+    __CITATIONS__: jsonPourScript(donnees.citations),
+    __PIPELINE__: jsonPourScript(donnees.pipeline || null),
+    __PONT_ECRITURE__: ecriture ? "true" : "false",
+    __PONT_OUVRIR__: jsonPourScript(fichierOuvert || null),
     /* Rétrécissement clavier appris, v0.4.9, 328 mesuré
        sur iPhone. Moins un ou zéro : rien d'utile appris,
        le pont anticipe 328 puis apprend la vraie valeur. */
-    .replace("__PONT_HAUTEUR_CLAVIER__",
-      clavierAppris
-        ? String(Math.max(0, Math.round(hauteurClavier) || 0))
-        : "-1");
+    __PONT_HAUTEUR_CLAVIER__: clavierAppris
+      ? String(Math.max(0, Math.round(hauteurClavier) || 0))
+      : "-1",
+  };
+  /* Un seul passage sur le gabarit : les marqueurs ou motifs $
+     présents dans les notes ne sont jamais réinterprétés. */
+  return GABARIT.replace(
+    /__(?:DONNEES|CITATIONS|PIPELINE|PONT_ECRITURE|PONT_OUVRIR|PONT_HAUTEUR_CLAVIER)__/g,
+    (marqueur) => valeurs[marqueur]);
 }
 
 /* Géométrie clavier mesurée côté document principal, v0.4.8.
@@ -2925,7 +2935,10 @@ class ExplorateurPlugin extends Plugin {
         const f = this.app.vault.getAbstractFileByPath(cheminCouverture);
         let b64 = null;
         if (f) {
-          b64 = (await this.app.vault.cachedRead(f)).replace(/\s+/g, "") || null;
+          const brut = (await this.app.vault.cachedRead(f))
+            .replace(/\s+/g, "");
+          b64 = /^[A-Za-z0-9+/]+={0,2}$/.test(brut) &&
+              brut.length % 4 !== 1 ? brut : null;
         }
         this.cacheCouvertures.set(cheminCouverture, b64);
       }
