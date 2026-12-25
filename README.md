@@ -216,8 +216,10 @@ l'association s'écrit `- [[Thème]] : « phrase exacte »`. Rien n'est reformul
 nommée, et toucher une phrase ouvre sa fiche. Tes prochaines
 notes de thèmes se notent là, dans la section Thèmes de la
 note du livre, ou par un wikilien dans tes impressions.
-Supprimer la ligne de la section Thèmes retire l'association
-de la constellation au prochain rafraîchissement, si le
+Un wikilien de thème compte où qu'il vive dans la note,
+impressions, commentaire Good quotes, Final note ou section
+Thèmes. Supprimer la ligne de la section Thèmes retire
+l'association seulement si le
 wikilien ne vit nulle part ailleurs dans la note. Ajouter une
 ligne au même format l'y fait apparaître, sans rien de codé
 en dur. Les pages de

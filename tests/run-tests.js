@@ -1215,6 +1215,13 @@ function httpSimule(routes) {
     html.includes("grid-auto-rows:1fr") &&
     html.includes("min-height:264px") &&
     html.includes("revisite-meta\">${echapper(l.auteurs.join"));
+  verifier("v0.5.5 fiche : pastille conditionnelle hauteur couverture",
+    html.includes("pastilleEl.remove()") &&
+    html.includes("hauteurCover") &&
+    html.includes(".sous-titre:empty{display:none}"));
+  verifier("v0.5.5 contexte turquoise et titres de section robustes",
+    html.includes(".barre-contexte .barre-question{color:var(--turq)") &&
+    html.includes('replace(/([^\\n])\\n(#{1,4}\\s)/g'));
   verifier("v0.5.4 fiche : une pastille sous auteur, priorité déterministe",
     html.includes("detail-pastille-unique") &&
     !html.includes("detail-pastilles") &&

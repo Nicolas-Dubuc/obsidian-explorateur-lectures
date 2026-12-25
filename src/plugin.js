@@ -129,6 +129,7 @@ function construireLivres(notes, couvertures) {
       if (fichiers.has(cible + ".md")) {
         if (cible + ".md" !== b.nom) liens.add(cible + ".md");
       } else if (!cible.includes(",")) {
+        /* Thème lié n'importe où dans la note, intention confirmée. */
         themes.add(cible);
       }
     }
