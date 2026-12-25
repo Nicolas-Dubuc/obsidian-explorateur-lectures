@@ -39,6 +39,177 @@
       reponse: mr ? mr[1].trim() : "", section: section};
   }
 
+  var THEMES_PONT = __PONT_THEMES__;
+
+  /* ---------- Autocomplete liens, v0.5.6 ----------
+     Declencheurs [[ et @ dans la boite rapide et l'editeur de
+     section. Sources lues dans les notes seulement : pages du
+     dossier Theories injectees par le plugin, wikiliens de
+     themes deja presents, et notes de livres. Aucune liste sur
+     le side, aucun theme code en dur. Recherche sans accents,
+     insertion du wikilien exact. Le panneau ne vole jamais le
+     focus : preventDefault sur pointerdown, comme le toggle
+     Impressions et Citations, clavier iOS inchange. */
+  function normaliserRecherche(texte){
+    return String(texte || "").toLowerCase()
+      .replace(/œ/g, "oe").replace(/æ/g, "ae")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  var suggestionsLiensCache = null;
+  function suggestionsLiens(livreCourant){
+    var themes = {};
+    (THEMES_PONT || []).forEach(function(t){ themes[t] = true; });
+    LIVRES.forEach(function(l){
+      (l.themes || []).forEach(function(t){ themes[t] = true; });
+      (l.themesProposes || []).forEach(function(t){ themes[t] = true; });
+    });
+    var sortie = Object.keys(themes).sort().map(function(t){
+      return {type: "Thème", cible: t, titre: t, detail: "",
+        cle: normaliserRecherche(t)};
+    });
+    LIVRES.forEach(function(l){
+      if(livreCourant && l.fichier === livreCourant.fichier) return;
+      var base = l.fichier.replace(/\.md$/, "");
+      sortie.push({type: "Livre", cible: base, titre: l.titre,
+        detail: (l.auteurs || []).join(", "),
+        cle: normaliserRecherche(base + " " + l.titre + " " +
+          (l.titreOriginal || "") + " " +
+          (l.auteurs || []).join(" ") + " " +
+          (l.collection ? l.collection.nom + " " +
+            l.collection.numero : ""))});
+    });
+    return sortie;
+  }
+  function declencheurLien(champ){
+    var curseur = champ.selectionStart;
+    if(curseur === null || curseur === undefined) return null;
+    var avant = champ.value.slice(0, curseur);
+    var iCrochets = avant.lastIndexOf("[[");
+    var iArobase = avant.lastIndexOf("@");
+    var debut = Math.max(iCrochets, iArobase);
+    if(debut < 0) return null;
+    var type = debut === iCrochets && iCrochets >= iArobase
+      ? "[[" : "@";
+    if(type === "@" && debut > 0 &&
+       !/[\s(«"“]/.test(avant.charAt(debut - 1))) return null;
+    var requete = avant.slice(debut + type.length);
+    if(requete.length > 60 || /[\n\]]/.test(requete)) return null;
+    if(type === "@" && !/^[\p{L}\p{N} '\-]*$/u.test(requete)) return null;
+    return {debut: debut, fin: curseur, type: type,
+      requete: requete};
+  }
+  function classerSuggestions(liste, requete){
+    var q = normaliserRecherche(requete);
+    var mots = q ? q.split(" ") : [];
+    return liste.map(function(s){
+      var score = 0;
+      if(!q) score = s.type === "Thème" ? 2 : 1;
+      else if(s.cle === q) score = 100;
+      else if(s.cle.indexOf(q) === 0) score = 80;
+      else if((" " + s.cle).indexOf(" " + q) >= 0) score = 60;
+      else if(mots.every(function(m){ return s.cle.indexOf(m) >= 0; }))
+        score = 40;
+      else return null;
+      if(s.type === "Thème") score += 3;
+      return {s: s, score: score};
+    }).filter(Boolean).sort(function(a, b){
+      return b.score - a.score ||
+        a.s.titre.localeCompare(b.s.titre, "fr");
+    }).slice(0, 8).map(function(x){ return x.s; });
+  }
+  function installerAutocomplete(champ, conteneur, livreCourant){
+    if(!champ || champ._autocomplete) return;
+    champ._autocomplete = true;
+    var panneau = document.createElement("div");
+    panneau.className = "autocomplete-liens";
+    panneau.setAttribute("role", "listbox");
+    panneau.setAttribute("aria-label", "Suggestions de liens");
+    panneau.hidden = true;
+    conteneur.appendChild(panneau);
+    var etat = {declencheur: null, suggestions: [], actif: 0};
+    function fermer(){
+      panneau.hidden = true;
+      etat.declencheur = null;
+      etat.suggestions = [];
+    }
+    function choisir(index){
+      var s = etat.suggestions[index];
+      var d = etat.declencheur;
+      if(!s || !d) return;
+      var insertion = "[[" + s.cible + "]]";
+      var apres = champ.value.slice(d.fin);
+      if(!/^[\s.,;:!?)]/.test(apres)) insertion += " ";
+      champ.value = champ.value.slice(0, d.debut) + insertion + apres;
+      var curseur = d.debut + insertion.length;
+      fermer();
+      champ.focus();
+      champ.setSelectionRange(curseur, curseur);
+      champ.dispatchEvent(new Event("input", {bubbles: true}));
+    }
+    function rendre(){
+      panneau.innerHTML = etat.suggestions.map(function(s, i){
+        return '<button type="button" role="option" ' +
+          'aria-selected="' + (i === etat.actif) + '" ' +
+          'class="autocomplete-choix' +
+          (i === etat.actif ? " actif" : "") +
+          '" data-index="' + i + '">' +
+          '<span class="autocomplete-type">' + s.type + "</span>" +
+          '<span class="autocomplete-corps"><strong>' +
+          echapper(s.titre) + "</strong>" +
+          (s.detail ? "<small>" + echapper(s.detail) + "</small>" : "") +
+          "</span></button>";
+      }).join("");
+      panneau.hidden = !etat.suggestions.length;
+      panneau.querySelectorAll(".autocomplete-choix")
+        .forEach(function(bouton){
+          /* Ne jamais voler le focus : le clavier reste ouvert,
+             le toucher choisit sans fermer ni rouvrir. */
+          ["pointerdown", "mousedown"].forEach(function(type){
+            bouton.addEventListener(type, function(e){
+              e.preventDefault();
+            });
+          });
+          bouton.addEventListener("click", function(){
+            choisir(Number(bouton.dataset.index));
+          });
+        });
+    }
+    function maj(){
+      etat.declencheur = declencheurLien(champ);
+      if(!etat.declencheur){ fermer(); return; }
+      etat.suggestions = classerSuggestions(
+        suggestionsLiens(livreCourant), etat.declencheur.requete);
+      etat.actif = 0;
+      rendre();
+    }
+    champ.addEventListener("input", maj);
+    champ.addEventListener("click", maj);
+    champ.addEventListener("keyup", function(e){
+      if(["ArrowLeft", "ArrowRight", "Home", "End"].indexOf(e.key) >= 0)
+        maj();
+    });
+    champ.addEventListener("keydown", function(e){
+      if(panneau.hidden || !etat.suggestions.length) return;
+      if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+        e.preventDefault();
+        etat.actif = (etat.actif +
+          (e.key === "ArrowDown" ? 1 : -1) +
+          etat.suggestions.length) % etat.suggestions.length;
+        rendre();
+      } else if(e.key === "Enter" || e.key === "Tab"){
+        e.preventDefault();
+        choisir(etat.actif);
+      } else if(e.key === "Escape"){
+        e.preventDefault();
+        fermer();
+      }
+    });
+    champ.addEventListener("blur", function(){
+      window.setTimeout(fermer, 150);
+    });
+  }
+
   function aujourdhui(){
     var d = new Date();
     var p = function(n){ return (n < 10 ? "0" : "") + n; };
@@ -229,6 +400,8 @@
       'id="edition-enregistrer">Enregistrer</button></div></div>';
     document.body.appendChild(voile);
     var zone = document.getElementById("edition-texte");
+    installerAutocomplete(zone,
+      voile.querySelector(".edition-panneau"), livre);
     zone.focus();
     zone.setSelectionRange(zone.value.length, zone.value.length);
     document.getElementById("edition-fermer")
@@ -625,6 +798,7 @@
       });
     });
     champ.addEventListener("input", majChamp);
+    installerAutocomplete(champ, barre, livre);
     /* Barre au-dessus du clavier, architecture v0.4.8.
        Révision complète après diagnostic réel sur iPhone le
        23 décembre 2026 : dans l'iframe sandboxée, l'écart

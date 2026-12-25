@@ -207,6 +207,15 @@ placeholder Que cherches-tu, sur une seule ligne, pour une
 intention, une curiosité ou un moment de vie, enregistrés en
 fin de section Contexte.
 
+Autocomplete des liens : dans la boîte rapide, Contexte,
+Impressions, Citations ou réponse d'introspection, et dans
+l'éditeur de section, taper `[[` ou `@` puis quelques lettres.
+Les suggestions viennent des notes seulement, pages du dossier
+Théories, wikiliens de thèmes déjà présents et notes de livres,
+recherche sans accents par titre, auteur ou collection. Toucher
+une suggestion, ou flèches puis Entrée, insère le wikilien exact
+sans fermer le clavier. Échap ferme les suggestions.
+
 Dans Thèmes, toucher un nœud de la constellation rassemble
 sous elle tes phrases liées à ce thème : une phrase par livre,
 dans l'ordre de fin, tirée seulement des impressions, de la

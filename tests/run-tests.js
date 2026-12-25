@@ -390,8 +390,11 @@ verifier("micro-édition : envoi partiel ne touche aucun autre champ",
     { rating_num: 8 }) === noteInventee);
 
 /* HTML de l'iframe : vues, pont, syntaxe des scripts, pas de lookbehind. */
+const themesVault = fs.readdirSync(path.join(NOTES_DIR, "Théories"))
+  .filter((n) => n.endsWith(".md"))
+  .map((n) => n.replace(/\.md$/, "")).sort();
 const html = internes.construireHtml(
-  { livres, citations }, true, livres[0].fichier);
+  { livres, citations, themes: themesVault }, true, livres[0].fichier);
 for (const vue of ["Aperçu", "En cours", "Livres", "Thèmes", "Collections", "Époques", "Regards", "Tiers"]) {
   verifier("vue présente : " + vue, html.includes(vue));
 }
@@ -465,6 +468,22 @@ verifier("écriture désactivée : aucun contrôle d'édition rendu",
   /ECRITURE = false/.test(htmlLecture) &&
   htmlLecture.includes("if(ECRITURE){") &&
   htmlLecture.includes("retirerBarreAjout()"));
+verifier("v0.5.6 : autocomplete [[ et @, themes du vault, livres",
+  html.includes("installerAutocomplete(champ, barre, livre)") &&
+  html.includes('installerAutocomplete(zone,') &&
+  html.includes("declencheurLien") &&
+  html.includes("normaliserRecherche") &&
+  html.includes('normalize("NFD")') &&
+  html.includes('"[[" + s.cible + "]]"') &&
+  html.includes("autocomplete-liens") &&
+  themesVault.length > 0 &&
+  themesVault.every((t) => html.includes(JSON.stringify(t))));
+verifier("v0.5.6 : sous-titres de section bordeaux",
+  html.includes(".note-texte h3{font-size:18px;margin:24px 0 7px;color:var(--accent)}") &&
+  html.includes(".note-texte h4{font-size:16px;margin:18px 0 6px;color:var(--accent)}") &&
+  html.includes(".section-liens h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)") &&
+  html.includes(".edition-entete h3{color:var(--accent)}") &&
+  html.includes(".barre-contexte .barre-question{color:var(--turq)"));
 verifier("aucun marqueur non remplacé",
   !/__DONNEES__|__CITATIONS__|__PIPELINE__|__PONT_/.test(html));
 verifier("aucun lookbehind regex", !html.includes("(?<"));

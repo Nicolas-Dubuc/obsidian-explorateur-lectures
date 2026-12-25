@@ -486,3 +486,38 @@ body.vue-regards .panneau-contenu{
   font-size:13.5px;line-height:1.25;margin:4px 8px 6px}
 .barre-contexte .barre-question::before{content:none}
 .barre-contexte #barre-ajout-champ{white-space:nowrap;overflow:hidden}
+
+/* Autocomplete liens [[ et @, v0.5.6. Panneau au-dessus de la
+   boite rapide, donc au-dessus du clavier avec elle, et dans le
+   panneau d'edition de section. Toucher sans voler le focus. */
+.autocomplete-liens{position:absolute;left:0;right:0;
+  bottom:calc(100% + 8px);z-index:90;display:flex;
+  flex-direction:column;gap:2px;padding:6px;border-radius:16px;
+  background:var(--verre);border:1px solid var(--bord);
+  backdrop-filter:blur(26px) saturate(1.08);
+  -webkit-backdrop-filter:blur(26px) saturate(1.08);
+  box-shadow:0 18px 44px rgba(0,0,0,.42);max-height:46dvh;
+  overflow-y:auto}
+.autocomplete-liens[hidden]{display:none}
+.edition-panneau{position:relative}
+.edition-panneau .autocomplete-liens{left:18px;right:18px;
+  bottom:calc(76px + env(safe-area-inset-bottom))}
+.autocomplete-choix{display:flex;align-items:center;gap:10px;
+  width:100%;min-height:46px;padding:7px 10px;border:0;
+  border-radius:11px;background:transparent;color:var(--texte);
+  font:inherit;text-align:left;cursor:pointer}
+.autocomplete-choix.actif{background:var(--accent-doux);
+  box-shadow:inset 0 0 0 1px rgba(229,138,168,.45)}
+.autocomplete-type{flex:0 0 48px;color:var(--accent);
+  font-size:11px;font-weight:850;letter-spacing:.05em;
+  text-transform:uppercase}
+.autocomplete-corps{display:flex;flex-direction:column;min-width:0}
+.autocomplete-corps strong{font-size:15px;line-height:1.25;
+  overflow-wrap:anywhere}
+.autocomplete-corps small{color:var(--doux);font-size:12.5px;
+  line-height:1.25;overflow-wrap:anywhere}
+
+/* Sous-titres de section de la fiche en bordeaux, v0.5.6.
+   Contexte garde son turquoise demande dans le chat rapide. */
+.edition-entete h3{color:var(--accent)}
+.barre-question::before{color:var(--accent)}

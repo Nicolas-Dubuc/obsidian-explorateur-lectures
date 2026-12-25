@@ -881,6 +881,7 @@ function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier,
     __DONNEES__: jsonPourScript(donnees.livres),
     __CITATIONS__: jsonPourScript(donnees.citations),
     __PIPELINE__: jsonPourScript(donnees.pipeline || null),
+    __PONT_THEMES__: jsonPourScript(donnees.themes || []),
     __PONT_ECRITURE__: ecriture ? "true" : "false",
     __PONT_OUVRIR__: jsonPourScript(fichierOuvert || null),
     /* Rétrécissement clavier appris, v0.4.9, 328 mesuré
@@ -893,7 +894,7 @@ function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier,
   /* Un seul passage sur le gabarit : les marqueurs ou motifs $
      présents dans les notes ne sont jamais réinterprétés. */
   return GABARIT.replace(
-    /__(?:DONNEES|CITATIONS|PIPELINE|PONT_ECRITURE|PONT_OUVRIR|PONT_HAUTEUR_CLAVIER)__/g,
+    /__(?:DONNEES|CITATIONS|PIPELINE|PONT_THEMES|PONT_ECRITURE|PONT_OUVRIR|PONT_HAUTEUR_CLAVIER)__/g,
     (marqueur) => valeurs[marqueur]);
 }
 
@@ -3035,8 +3036,25 @@ class ExplorateurPlugin extends Plugin {
     }
 
     const livres = construireLivres(notes, couvertures);
+    /* Themes lus dans le vault, jamais codes en dur : pages du
+       dossier Theories a cote des notes, plus les wikiliens de
+       themes deja presents dans les livres. Sert a
+       l'autocomplete [[ et @ du pont. */
+    const themes = new Set();
+    for (const fichier of fichiers) {
+      const chemin = fichier.path || "";
+      if (chemin.startsWith(prefixe + "Théories/") &&
+          chemin.endsWith(".md")) {
+        themes.add(fichier.basename ||
+          fichier.name.replace(/\.md$/, ""));
+      }
+    }
+    for (const livre of livres) {
+      for (const theme of livre.themes) themes.add(theme);
+    }
     const donnees = {
       livres,
+      themes: Array.from(themes).sort(comparer),
       citations: extraireCitations(livres),
       pipeline,
       dossier,
