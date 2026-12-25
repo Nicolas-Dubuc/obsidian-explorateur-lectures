@@ -1184,9 +1184,11 @@ function httpSimule(routes) {
     html.includes(".filter(e => e.groupe === 0).slice(0, 3)") &&
     html.includes("Question en attente") &&
     html.includes("grid-template-columns:repeat(3,1fr)"));
-  verifier("v0.5.3 intention : Contexte avant de commencer, gardée",
-    html.includes("Avant de commencer, qu’est-ce que tu cherches?") &&
-    html.includes("intention, curiosité, moment de vie") &&
+  verifier("v0.5.4 intention : Contexte court, une ligne, gardée",
+    html.includes('? "Contexte"') &&
+    html.includes('"Que cherches-tu?"') &&
+    html.includes("barre-contexte") &&
+    html.includes("white-space:nowrap") &&
     html.includes('sectionDe(livre.texte, "Contexte")') &&
     mainJs.includes('"Contexte", "Impressions"'));
   verifier("v0.5.3 statut instantané et citations en bloc",
@@ -1207,6 +1209,32 @@ function httpSimule(routes) {
     html.includes("Écris ta réponse") &&
     html.includes("livre.statut === \"termine\"") &&
     mainJs.includes("repondreIntrospectionGardee"));
+  verifier("v0.5.4 constance : aucun points de suspension, question complète",
+    !html.includes("text-overflow:ellipsis") &&
+    !html.includes("line-clamp") &&
+    html.includes("grid-auto-rows:1fr") &&
+    html.includes("min-height:264px") &&
+    html.includes("revisite-meta\">${echapper(l.auteurs.join"));
+  verifier("v0.5.4 fiche : une pastille sous auteur, priorité déterministe",
+    html.includes("detail-pastille-unique") &&
+    !html.includes("detail-pastilles") &&
+    html.includes("jours de lecture") &&
+    html.indexOf("auteur-livre") < html.indexOf("pastilleDetail +"));
+  {
+    const base = { nom: "Exemple - Livre.md",
+      frontmatter: { title: "Livre", author: "Exemple" },
+      corps: "## Thèmes\n\n- [[La peur]] : « phrase exacte »\n" };
+    const avec = internes.construireLivres([base], new Map())[0];
+    const sans = internes.construireLivres(
+      [{ ...base, corps: "## Thèmes\n\n" }], new Map())[0];
+    const manuel = internes.construireLivres(
+      [{ ...base, corps: "## Impressions\n\nJe lie [[Le courage]] ici.\n" }],
+      new Map())[0];
+    verifier("v0.5.4 thèmes : suppression retire, ajout manuel apparaît",
+      avec.themes.includes("La peur") &&
+      !sans.themes.includes("La peur") &&
+      manuel.themes.includes("Le courage"));
+  }
   const ordres = livres.filter((l) => l.statut === "termine")
     .map((l) => l.revisiteOrdre);
   verifier("v0.5.2 metadata : ordre présent et unique sur les terminés",

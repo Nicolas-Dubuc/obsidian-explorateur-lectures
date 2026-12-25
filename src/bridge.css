@@ -479,3 +479,10 @@ body.vue-regards .panneau-contenu{
 .barre-question::before{content:"Question d’introspection";
   display:block;color:var(--turq);font-size:11px;font-weight:850;
   letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+
+/* Contexte avant lecture, v0.5.4 : label et placeholder courts,
+   une seule ligne sur mobile, aucun wrap. */
+.barre-contexte .barre-question{white-space:nowrap;overflow:hidden;
+  font-size:13.5px;line-height:1.25;margin:4px 8px 6px}
+.barre-contexte .barre-question::before{content:none}
+.barre-contexte #barre-ajout-champ{white-space:nowrap;overflow:hidden}

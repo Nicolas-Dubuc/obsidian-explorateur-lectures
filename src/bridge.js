@@ -544,7 +544,7 @@
     var intro = termine ? questionIntrospection(livre) : null;
     var barre = document.createElement("div");
     barre.id = "barre-ajout";
-    barre.className = "barre-ajout";
+    barre.className = "barre-ajout" + (aVenir ? " barre-contexte" : "");
     barre.innerHTML =
       '<p class="barre-ajout-statut" id="barre-ajout-statut" ' +
       'aria-live="polite"></p>' +
@@ -569,7 +569,7 @@
     if(termine || aVenir){
       var zoneQuestion = document.getElementById("barre-question");
       zoneQuestion.textContent = aVenir
-        ? "Avant de commencer, qu’est-ce que tu cherches?"
+        ? "Contexte"
         : intro ? intro.question
         : "Question d’introspection à venir lors de la prochaine revue.";
     }
@@ -593,13 +593,13 @@
     }
     function majPlaceholder(){
       champ.placeholder = aVenir
-        ? "Une ligne : intention, curiosité, moment de vie…"
+        ? "Que cherches-tu?"
         : termine
         ? (intro ? (intro.reponse
-            ? "Ajoute à ta réponse…" : "Écris ta réponse…")
+            ? "Ajoute à ta réponse" : "Écris ta réponse")
           : "Réponse quand la question arrivera")
         : edition.destination === "Citations"
-          ? "Écris ta citation…" : "Écris ton impression…";
+          ? "Écris ta citation" : "Écris ton impression";
       champ.disabled = termine && !intro;
       champ.setAttribute("aria-label", champ.placeholder);
     }

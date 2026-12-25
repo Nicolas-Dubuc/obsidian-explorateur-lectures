@@ -202,8 +202,10 @@ En cours, entre les lectures commencées et les réservations :
 seulement les 3 prochains livres prioritaires avec question en
 attente, triés par `revisite_ordre`. Toucher une carte ouvre la
 fiche pour répondre à son rythme. Pour un livre pas encore
-commencé, la fiche demande une ligne d'intention, de curiosité
-ou de moment de vie, enregistrée en fin de section Contexte.
+commencé, la fiche affiche le label court Contexte et le
+placeholder Que cherches-tu, sur une seule ligne, pour une
+intention, une curiosité ou un moment de vie, enregistrés en
+fin de section Contexte.
 
 Dans Thèmes, toucher un nœud de la constellation rassemble
 sous elle tes phrases liées à ce thème : une phrase par livre,
@@ -211,7 +213,14 @@ dans l'ordre de fin, tirée seulement des impressions, de la
 note finale, des commentaires, des citations où le wikilien
 du thème est présent, ou de la section Thèmes de la note, où
 l'association s'écrit `- [[Thème]] : « phrase exacte »`. Rien n'est reformulé, la source est
-nommée, et toucher une phrase ouvre sa fiche. Les pages de
+nommée, et toucher une phrase ouvre sa fiche. Tes prochaines
+notes de thèmes se notent là, dans la section Thèmes de la
+note du livre, ou par un wikilien dans tes impressions.
+Supprimer la ligne de la section Thèmes retire l'association
+de la constellation au prochain rafraîchissement, si le
+wikilien ne vit nulle part ailleurs dans la note. Ajouter une
+ligne au même format l'y fait apparaître, sans rien de codé
+en dur. Les pages de
 thèmes peuvent donc rester vides, la consultation passe par
 les livres associés et les backlinks. La page Tiers n'est pas
 une grille à colonne d'étiquette : chaque tier est une strate
@@ -533,3 +542,16 @@ python3 tests/audit.py --notes-dir /chemin/vers/les/notes
 ## Licence
 
 MIT. Voir le fichier LICENSE.
+
+
+## Constance des lignes
+
+Aucun texte tronqué avec des points de suspension dans les
+cartes, les listes et la fiche : les titres et les questions
+s'affichent au complet, lignes réservées, cartes Revisite de
+hauteur égale adaptée à la plus longue des trois questions.
+La fiche ne porte qu'une seule pastille, sous le nom de
+l'auteur, priorité déterministe : durée de lecture, sinon
+pages, sinon époque. Note, tier, recommandation, à relire et
+collection ne sont jamais répétés, ils vivent dans les
+contrôles et sous le sous-titre.
