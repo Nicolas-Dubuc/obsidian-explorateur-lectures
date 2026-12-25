@@ -1,0 +1,15 @@
+{
+  "updated": "2026-02-02",
+  "reservations": [
+    {
+      "title": "La ville lente",
+      "author": "Sofia Modèle",
+      "platform": "Bibliothèque Fictive",
+      "position": 2,
+      "max_date": "2026-03-01",
+      "best_guess": "2026-02-20",
+      "reading_window": "20 au 28 février",
+      "note": "Réservation synthétique."
+    }
+  ]
+}

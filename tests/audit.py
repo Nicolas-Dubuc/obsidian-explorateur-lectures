@@ -117,7 +117,16 @@ def main(argv=None):
     fichiers = []
     noms_fichiers = []
     for racine, dossiers, noms in os.walk(args.plugin_dir):
-        dossiers[:] = [d for d in dossiers if d != ".git"]
+        # Les fixtures synthetiques sont intentionnellement dans le
+        # repo et ne contiennent aucune donnee personnelle. Les
+        # exclure evite de signaler leurs titres bidons, tout en
+        # auditant le code, les tests et la documentation.
+        dossiers[:] = [d for d in dossiers if d != ".git" and not (
+            os.path.relpath(os.path.join(racine, d), args.plugin_dir)
+            == os.path.join("tests", "fixtures"))]
+        if os.path.relpath(racine, args.plugin_dir).startswith(
+                os.path.join("tests", "fixtures")):
+            continue
         for nom in noms:
             noms_fichiers.append(
                 os.path.relpath(os.path.join(racine, nom),

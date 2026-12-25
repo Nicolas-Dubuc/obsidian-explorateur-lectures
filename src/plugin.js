@@ -875,6 +875,36 @@ function normaliserPipeline(brut) {
   return { updated: texte(brut.updated), reservations };
 }
 
+/* Nouveau theme depuis l'autocomplete, v0.5.7. Nom valide pour
+   un fichier Obsidian et un wikilien, doublon resolu sans accents
+   ni casse contre les themes deja connus du vault. */
+function normaliserNomTheme(brut) {
+  return String(brut || "").replace(/\s+/g, " ").trim()
+    .toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+function validerNomTheme(brut) {
+  const nom = String(brut || "").replace(/\s+/g, " ").trim();
+  if (!nom) return { ok: false, code: "theme_vide",
+    message: "Écris un nom de thème." };
+  if (nom.length > 80 || /[\[\]|#^\/\\\n\r]/.test(nom) ||
+      nom === "." || nom === "..") {
+    return { ok: false, code: "theme_invalide",
+      message: "Nom de thème invalide, évite crochets, barre " +
+        "oblique, dièse et caractères de chemin." };
+  }
+  return { ok: true, nom };
+}
+function themeExistant(nom, themes) {
+  const cle = normaliserNomTheme(nom);
+  if (!cle) return null;
+  for (const theme of themes || []) {
+    if (normaliserNomTheme(theme) === cle) return theme;
+  }
+  return null;
+}
+
 function construireHtml(donnees, ecriture, fichierOuvert, hauteurClavier,
     clavierAppris) {
   const valeurs = {
@@ -2663,6 +2693,30 @@ class ExplorateurView extends ItemView {
           message: "Échec : " +
             (err && err.message ? err.message : err) });
       }
+    } else if (data.type === "explorateur:creer-theme") {
+      /* Creation d'une page Theories vide depuis l'autocomplete.
+         Rafraichissement suspendu puis HTML de reference
+         resynchronise en silence, brouillon et fiche preserves. */
+      this.suspendreRafraichissement = true;
+      try {
+        const resultat = await this.plugin.creerTheme(data.nom);
+        this.repondre({ type: "explorateur:theme-resultat",
+          id: data.id, ...resultat });
+        window.setTimeout(async () => {
+          const donnees = await this.plugin.lireDonnees();
+          this.dernierHtml = construireHtml(
+            donnees, this.plugin.settings.ecriture, this.detailOuvert,
+            this.plugin.settings.hauteurClavier,
+            this.plugin.settings.clavierAppris);
+          this.suspendreRafraichissement = false;
+        }, 900);
+      } catch (err) {
+        this.suspendreRafraichissement = false;
+        this.repondre({ type: "explorateur:theme-resultat",
+          id: data.id, ok: false,
+          message: "Échec : " +
+            (err && err.message ? err.message : err) });
+      }
     } else if (data.type === "explorateur:rechercher") {
       try {
         const requete = Object.assign({}, data.requete || {},
@@ -3196,6 +3250,42 @@ class ExplorateurPlugin extends Plugin {
     }
   }
 
+  /* Page de theme vide dans Theories, a cote des notes. Aucun
+     contenu ecrit par le plugin : la consultation se fait par
+     backlinks et paragraphes lies. Doublon accents et casse
+     resolu vers le nom canonique existant, aucun ecrasement. */
+  async creerTheme(brut) {
+    if (!this.settings.ecriture) {
+      return { ok: false, code: "ecriture_desactivee",
+        message: "Écriture désactivée dans les réglages du plugin." };
+    }
+    const valide = validerNomTheme(brut);
+    if (!valide.ok) return valide;
+    const donnees = this.dernieresDonnees || await this.lireDonnees();
+    const existant = themeExistant(valide.nom, donnees.themes || []);
+    if (existant) {
+      return { ok: true, theme: existant, cree: false,
+        message: "Thème déjà présent : " + existant };
+    }
+    const prefixe = donnees.dossier ? donnees.dossier + "/" : "";
+    const dossierThemes = prefixe + "Théories";
+    const chemin = dossierThemes + "/" + valide.nom + ".md";
+    if (this.app.vault.getAbstractFileByPath(chemin)) {
+      return { ok: true, theme: valide.nom, cree: false,
+        message: "Thème déjà présent : " + valide.nom };
+    }
+    if (!this.app.vault.getAbstractFileByPath(dossierThemes)) {
+      await this.app.vault.createFolder(dossierThemes);
+    }
+    await this.app.vault.create(chemin, "");
+    if (!donnees.themes.includes(valide.nom)) {
+      donnees.themes.push(valide.nom);
+      donnees.themes.sort(comparer);
+    }
+    return { ok: true, theme: valide.nom, cree: true,
+      message: "Thème créé : " + valide.nom };
+  }
+
   /*
    * Création d'une note depuis l'écran d'ajout. Même prudence que
    * l'édition chirurgicale : écriture désactivée, refus clair,
@@ -3471,6 +3561,9 @@ module.exports._internes = {
   sectionDansContenu,
   construireHtml,
   normaliserPipeline,
+  normaliserNomTheme,
+  validerNomTheme,
+  themeExistant,
   extraireCorps,
   slugCouverture,
   serieDe,

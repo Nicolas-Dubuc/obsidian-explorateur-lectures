@@ -40,6 +40,13 @@
   }
 
   var THEMES_PONT = __PONT_THEMES__;
+  var creationThemeId = 0;
+  var creationThemeCallbacks = {};
+  function surThemeResultat(data){
+    var callback = creationThemeCallbacks[data.id];
+    delete creationThemeCallbacks[data.id];
+    if(callback) callback(data);
+  }
 
   /* ---------- Autocomplete liens, v0.5.6 ----------
      Declencheurs [[ et @ dans la boite rapide et l'editeur de
@@ -127,17 +134,17 @@
     panneau.setAttribute("aria-label", "Suggestions de liens");
     panneau.hidden = true;
     conteneur.appendChild(panneau);
-    var etat = {declencheur: null, suggestions: [], actif: 0};
+    var etat = {declencheur: null, suggestions: [], actif: 0,
+      saisieTheme: false, creationEnCours: false, message: ""};
     function fermer(){
       panneau.hidden = true;
       etat.declencheur = null;
       etat.suggestions = [];
+      etat.saisieTheme = false;
+      etat.message = "";
     }
-    function choisir(index){
-      var s = etat.suggestions[index];
-      var d = etat.declencheur;
-      if(!s || !d) return;
-      var insertion = "[[" + s.cible + "]]";
+    function inserer(cible, d){
+      var insertion = "[[" + cible + "]]";
       var apres = champ.value.slice(d.fin);
       if(!/^[\s.,;:!?)]/.test(apres)) insertion += " ";
       champ.value = champ.value.slice(0, d.debut) + insertion + apres;
@@ -147,11 +154,113 @@
       champ.setSelectionRange(curseur, curseur);
       champ.dispatchEvent(new Event("input", {bubbles: true}));
     }
+    function themeExact(requete){
+      var q = normaliserRecherche(requete);
+      if(!q) return null;
+      var themes = suggestionsLiens(livreCourant)
+        .filter(function(x){ return x.type === "Thème"; });
+      for(var i = 0; i < themes.length; i++){
+        if(normaliserRecherche(themes[i].cible) === q)
+          return themes[i].cible;
+      }
+      return null;
+    }
+    function creerTheme(nom, d){
+      nom = String(nom || "").replace(/\s+/g, " ").trim();
+      if(!nom || etat.creationEnCours) return;
+      if(!ECRITURE){
+        etat.message = "Écriture désactivée dans les réglages du plugin.";
+        rendre();
+        return;
+      }
+      var exact = themeExact(nom);
+      if(exact){ inserer(exact, d); return; }
+      etat.creationEnCours = true;
+      etat.message = "Création du thème…";
+      rendre();
+      creationThemeId++;
+      var id = creationThemeId;
+      creationThemeCallbacks[id] = function(data){
+        etat.creationEnCours = false;
+        if(data.ok && data.theme){
+          if(THEMES_PONT.indexOf(data.theme) < 0)
+            THEMES_PONT.push(data.theme);
+          inserer(data.theme, d);
+        } else {
+          etat.message = data.message || "Création impossible.";
+          rendre();
+        }
+      };
+      envoyer({type: "explorateur:creer-theme", id: id, nom: nom});
+    }
+    function choisir(index){
+      var s = etat.suggestions[index];
+      var d = etat.declencheur;
+      if(!s || !d || etat.creationEnCours) return;
+      if(s.action === "nouveau-theme"){
+        if(d.requete.trim()){
+          creerTheme(d.requete, d);
+        } else {
+          etat.saisieTheme = true;
+          etat.message = "";
+          rendre();
+          var saisie = panneau.querySelector(".autocomplete-nouveau-nom");
+          if(saisie) saisie.focus();
+        }
+        return;
+      }
+      inserer(s.cible, d);
+    }
+    function rendreSaisieTheme(){
+      panneau.innerHTML =
+        '<div class="autocomplete-nouveau">' +
+        '<label class="autocomplete-nouveau-label" ' +
+        'for="autocomplete-nouveau-nom">Nouveau thème</label>' +
+        '<div class="autocomplete-nouveau-rangee">' +
+        '<input id="autocomplete-nouveau-nom" ' +
+        'class="autocomplete-nouveau-nom" type="text" ' +
+        'autocomplete="off" placeholder="Nom du thème" ' +
+        'aria-label="Nom du nouveau thème">' +
+        '<button type="button" class="autocomplete-nouveau-creer">Créer</button>' +
+        '<button type="button" class="autocomplete-nouveau-annuler">Annuler</button>' +
+        "</div>" +
+        (etat.message
+          ? '<p class="autocomplete-message" role="status">' +
+            echapper(etat.message) + "</p>" : "") +
+        "</div>";
+      panneau.hidden = false;
+      var saisie = panneau.querySelector(".autocomplete-nouveau-nom");
+      var creer = panneau.querySelector(".autocomplete-nouveau-creer");
+      var annuler = panneau.querySelector(".autocomplete-nouveau-annuler");
+      creer.disabled = etat.creationEnCours;
+      saisie.disabled = etat.creationEnCours;
+      creer.addEventListener("click", function(){
+        creerTheme(saisie.value, etat.declencheur);
+      });
+      annuler.addEventListener("click", function(){
+        etat.saisieTheme = false;
+        etat.message = "";
+        champ.focus();
+        maj();
+      });
+      saisie.addEventListener("keydown", function(e){
+        if(e.key === "Enter"){
+          e.preventDefault();
+          creerTheme(saisie.value, etat.declencheur);
+        } else if(e.key === "Escape"){
+          e.preventDefault();
+          annuler.click();
+        }
+        e.stopPropagation();
+      });
+    }
     function rendre(){
+      if(etat.saisieTheme){ rendreSaisieTheme(); return; }
       panneau.innerHTML = etat.suggestions.map(function(s, i){
         return '<button type="button" role="option" ' +
           'aria-selected="' + (i === etat.actif) + '" ' +
           'class="autocomplete-choix' +
+          (s.action ? " autocomplete-action" : "") +
           (i === etat.actif ? " actif" : "") +
           '" data-index="' + i + '">' +
           '<span class="autocomplete-type">' + s.type + "</span>" +
@@ -159,8 +268,10 @@
           echapper(s.titre) + "</strong>" +
           (s.detail ? "<small>" + echapper(s.detail) + "</small>" : "") +
           "</span></button>";
-      }).join("");
-      panneau.hidden = !etat.suggestions.length;
+      }).join("") + (etat.message
+        ? '<p class="autocomplete-message" role="status">' +
+          echapper(etat.message) + "</p>" : "");
+      panneau.hidden = !etat.suggestions.length && !etat.message;
       panneau.querySelectorAll(".autocomplete-choix")
         .forEach(function(bouton){
           /* Ne jamais voler le focus : le clavier reste ouvert,
@@ -176,10 +287,29 @@
         });
     }
     function maj(){
+      if(etat.saisieTheme || etat.creationEnCours) return;
       etat.declencheur = declencheurLien(champ);
       if(!etat.declencheur){ fermer(); return; }
+      var requete = etat.declencheur.requete;
       etat.suggestions = classerSuggestions(
-        suggestionsLiens(livreCourant), etat.declencheur.requete);
+        suggestionsLiens(livreCourant), requete);
+      /* Nouveau theme des le declencheur, avant tout caractere,
+         et avec le texte tape quand aucun theme exact n'existe.
+         Doublons accents et casse resolus avant creation. */
+      if(!themeExact(requete)){
+        etat.suggestions.unshift({
+          type: "Nouveau",
+          action: "nouveau-theme",
+          cible: "",
+          titre: requete.trim()
+            ? "Créer le thème « " + requete.trim() + " »"
+            : "Nouveau thème…",
+          detail: ECRITURE
+            ? "Page vide dans Théories, puis wikilien inséré"
+            : "Écriture désactivée dans les réglages",
+        });
+      }
+      etat.suggestions = etat.suggestions.slice(0, 9);
       etat.actif = 0;
       rendre();
     }
@@ -190,7 +320,8 @@
         maj();
     });
     champ.addEventListener("keydown", function(e){
-      if(panneau.hidden || !etat.suggestions.length) return;
+      if(panneau.hidden || !etat.suggestions.length ||
+         etat.saisieTheme) return;
       if(e.key === "ArrowDown" || e.key === "ArrowUp"){
         e.preventDefault();
         etat.actif = (etat.actif +
@@ -206,7 +337,9 @@
       }
     });
     champ.addEventListener("blur", function(){
-      window.setTimeout(fermer, 150);
+      window.setTimeout(function(){
+        if(!etat.saisieTheme && !etat.creationEnCours) fermer();
+      }, 150);
     });
   }
 
@@ -2288,6 +2421,9 @@
        e.data.type === "explorateur:creation-resultat"){
       surMessageAjout(e.data);
       return;
+    }
+    if(e.data.type === "explorateur:theme-resultat"){
+      surThemeResultat(e.data);
     }
     if(e.data.type === "explorateur:edition-resultat"){
       surEditionResultat(e.data);

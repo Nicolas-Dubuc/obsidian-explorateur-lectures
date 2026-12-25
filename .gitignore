@@ -2,6 +2,7 @@
 config.json
 collections.json
 *.b64
+!tests/fixtures/vault/explorateur/couvertures/*.b64
 
 # Artefacts locaux
 node_modules/

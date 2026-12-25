@@ -521,3 +521,24 @@ body.vue-regards .panneau-contenu{
    Contexte garde son turquoise demande dans le chat rapide. */
 .edition-entete h3{color:var(--accent)}
 .barre-question::before{color:var(--accent)}
+
+/* Nouveau theme depuis l'autocomplete, v0.5.7. */
+.autocomplete-action .autocomplete-type{color:var(--turq)}
+.autocomplete-message{margin:4px 8px 6px;color:var(--accent);
+  font-size:13px;line-height:1.4}
+.autocomplete-nouveau{padding:8px}
+.autocomplete-nouveau-label{display:block;color:var(--turq);
+  font-size:12px;font-weight:850;letter-spacing:.05em;
+  text-transform:uppercase;margin-bottom:8px}
+.autocomplete-nouveau-rangee{display:flex;gap:8px;align-items:center}
+.autocomplete-nouveau-nom{flex:1;min-width:0;min-height:44px;
+  border:1px solid var(--bord);border-radius:12px;
+  background:rgba(29,32,35,.88);color:var(--texte);
+  padding:10px 12px;font:inherit;font-size:16px}
+.autocomplete-nouveau-creer,.autocomplete-nouveau-annuler{
+  min-height:44px;border-radius:12px;padding:8px 13px;
+  font:inherit;font-weight:800;cursor:pointer}
+.autocomplete-nouveau-creer{border:1px solid rgba(69,214,208,.55);
+  background:var(--turq-doux);color:var(--turq-pale)}
+.autocomplete-nouveau-annuler{border:1px solid var(--bord);
+  background:transparent;color:var(--doux)}

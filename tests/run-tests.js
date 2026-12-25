@@ -3,11 +3,11 @@
  * Tests locaux du prototype, sans Obsidian réel.
  *
  * Compare le transform de données du plugin à la sortie du générateur
- * Python d'origine, sur un miroir de notes fourni par l'environnement :
- *   NOTES_DIR=/chemin/vers/les/notes \
- *     node tests/run-tests.js
- * Aucune donnée personnelle n'est codée ici : les échantillons sont
- * choisis dans les données de référence à l'exécution.
+ * Python de référence. Par défaut, vault bidon synthétique du repo :
+ *   node tests/run-tests.js
+ * Comparaison optionnelle au vrai vault, seulement si demandée :
+ *   NOTES_DIR=/chemin/vers/les/notes node tests/run-tests.js
+ * Aucune donnée personnelle n'est codée ici.
  */
 const fs = require("fs");
 const os = require("os");
@@ -16,7 +16,8 @@ const { execFileSync } = require("child_process");
 const Module = require("module");
 
 const RACINE = path.join(__dirname, "..");
-const NOTES_DIR = process.env.NOTES_DIR || path.join(RACINE, "notes");
+const NOTES_DIR = process.env.NOTES_DIR ||
+  path.join(RACINE, "tests", "fixtures", "vault");
 
 let echecs = 0;
 function verifier(nom, condition, detail) {
@@ -474,7 +475,7 @@ verifier("v0.5.6 : autocomplete [[ et @, themes du vault, livres",
   html.includes("declencheurLien") &&
   html.includes("normaliserRecherche") &&
   html.includes('normalize("NFD")') &&
-  html.includes('"[[" + s.cible + "]]"') &&
+  html.includes('"[[" + cible + "]]"') &&
   html.includes("autocomplete-liens") &&
   themesVault.length > 0 &&
   themesVault.every((t) => html.includes(JSON.stringify(t))));
@@ -1216,12 +1217,46 @@ function httpSimule(routes) {
     html.includes("note-citation") &&
     html.includes("note-commentaire") &&
     !html.includes("livre lié"));
-  verifier("v0.5.2 constellation : phrases sourcées, pas de synthèse",
+  verifier("v0.5.7 constellation : paragraphes complets, pas de synthèse",
     html.includes("function phrasesThemes(liste)") &&
-    html.includes("Tes phrases") &&
+    html.includes("function paragraphesLies(liste, estLie)") &&
+    html.includes("Tes paragraphes") &&
+    html.includes("paragraphe-commentaire") &&
+    html.includes("paragraphe-citation") &&
     html.includes("Rien n'est reformulé") &&
     html.includes('data-ouvrir="${echapper(c.l.fichier)}"') &&
     !html.includes('"Thèmes ajoutés", "'));
+  verifier("v0.5.7 constellation : toggle thèmes et livres",
+    html.includes('data-constellation-mode="${mode}"') &&
+    html.includes('bouton("themes", "Thèmes")') &&
+    html.includes('bouton("livres", "Livres")') &&
+    html.includes("function constellationLivres(liste)") &&
+    html.includes("function paragraphesLivre(liste)") &&
+    html.includes("data-livre-noeud") &&
+    html.includes("constellationLivre") &&
+    html.includes("liensEntrants"));
+  verifier("v0.5.7 autocomplete : nouveau thème dès le déclencheur",
+    html.includes('action: "nouveau-theme"') &&
+    html.includes("Nouveau thème…") &&
+    html.includes("Créer le thème « ") &&
+    html.includes("autocomplete-nouveau-nom") &&
+    html.includes("explorateur:creer-theme") &&
+    html.includes("explorateur:theme-resultat") &&
+    mainJs.includes("async creerTheme(brut)") &&
+    mainJs.includes('"Théories"'));
+  verifier("v0.5.7 thème : validation et doublon sans accents",
+    internes.validerNomTheme("  L’audace   inventée  ").nom === "L’audace inventée" &&
+    !internes.validerNomTheme("").ok &&
+    !internes.validerNomTheme("a/b").ok &&
+    !internes.validerNomTheme("[[x]]").ok &&
+    internes.themeExistant("le souvenir partage",
+      ["Le souvenir partagé"]) === "Le souvenir partagé" &&
+    internes.themeExistant("Nouveau", ["Le souvenir partagé"]) === null);
+  verifier("v0.5.7 fixtures : vault bidon par défaut, pipeline présent",
+    livres.length >= 6 &&
+    themesVault.length >= 3 &&
+    fs.existsSync(path.join(NOTES_DIR, "explorateur", "pipeline.json")) &&
+    livres.every((l) => l.couverture));
   verifier("v0.5.2 fiche terminée : question remplace le segmenté",
     html.includes("explorateur:repondre-introspection") &&
     html.includes("barre-question") &&
@@ -1249,17 +1284,17 @@ function httpSimule(routes) {
   {
     const base = { nom: "Exemple - Livre.md",
       frontmatter: { title: "Livre", author: "Exemple" },
-      corps: "## Thèmes\n\n- [[La peur]] : « phrase exacte »\n" };
+      corps: "## Thèmes\n\n- [[La crainte inventée]] : « phrase exacte »\n" };
     const avec = internes.construireLivres([base], new Map())[0];
     const sans = internes.construireLivres(
       [{ ...base, corps: "## Thèmes\n\n" }], new Map())[0];
     const manuel = internes.construireLivres(
-      [{ ...base, corps: "## Impressions\n\nJe lie [[Le courage]] ici.\n" }],
+      [{ ...base, corps: "## Impressions\n\nJe lie [[L’audace inventée]] ici.\n" }],
       new Map())[0];
     verifier("v0.5.4 thèmes : suppression retire, ajout manuel apparaît",
-      avec.themes.includes("La peur") &&
-      !sans.themes.includes("La peur") &&
-      manuel.themes.includes("Le courage"));
+      avec.themes.includes("La crainte inventée") &&
+      !sans.themes.includes("La crainte inventée") &&
+      manuel.themes.includes("L’audace inventée"));
   }
   const ordres = livres.filter((l) => l.statut === "termine")
     .map((l) => l.revisiteOrdre);

@@ -4,7 +4,7 @@ Plugin Obsidian qui transforme un dossier de notes de lecture en
 explorateur visuel : onglet En cours avec lectures commencées et
 réservations, aperçu avec statistiques, liste des livres,
 collections tome par tome et regards : constellation des thèmes
-avec tes phrases liées, chronologie des époques, tiers en strates
+ou des livres avec tes paragraphes liés, chronologie des époques, tiers en strates
 et revisite des livres terminés. Conçu et validé sur
 iPhone et iPad. Le bureau n'a pas encore été validé de bout en bout.
 
@@ -209,20 +209,37 @@ fin de section Contexte.
 
 Autocomplete des liens : dans la boîte rapide, Contexte,
 Impressions, Citations ou réponse d'introspection, et dans
-l'éditeur de section, taper `[[` ou `@` puis quelques lettres.
-Les suggestions viennent des notes seulement, pages du dossier
-Théories, wikiliens de thèmes déjà présents et notes de livres,
-recherche sans accents par titre, auteur ou collection. Toucher
-une suggestion, ou flèches puis Entrée, insère le wikilien exact
-sans fermer le clavier. Échap ferme les suggestions.
+l'éditeur de section, taper `[[` ou `@`. Dès le déclencheur,
+avant tout caractère, l'action Nouveau thème permet de saisir un
+nom, créer une page vide dans le dossier Théories à côté des
+notes, puis insérer son wikilien. Avec du texte tapé et aucun
+thème exact, l'action propose de créer ce thème directement.
+Les doublons sont résolus sans accents ni casse vers le nom
+canonique existant, annuler ne crée rien, et l'écriture doit être
+activée. Les autres suggestions viennent des notes seulement,
+pages du dossier Théories, wikiliens de thèmes déjà présents et
+notes de livres, recherche sans accents par titre, auteur ou
+collection. Toucher une suggestion, ou flèches puis Entrée,
+insère le wikilien exact sans fermer le clavier. Échap ferme les
+suggestions.
 
-Dans Thèmes, toucher un nœud de la constellation rassemble
-sous elle tes phrases liées à ce thème : une phrase par livre,
-dans l'ordre de fin, tirée seulement des impressions, de la
-note finale, des commentaires, des citations où le wikilien
-du thème est présent, ou de la section Thèmes de la note, où
-l'association s'écrit `- [[Thème]] : « phrase exacte »`. Rien n'est reformulé, la source est
-nommée, et toucher une phrase ouvre sa fiche. Tes prochaines
+Dans Thèmes, un toggle dans la constellation bascule entre
+Thèmes et Livres. En mode Thèmes, toucher un nœud rassemble
+sous elle tes paragraphes complets liés à ce thème, dans
+l'ordre de fin des livres sources. Le paragraphe entier qui
+porte le wikilien est montré, jamais une phrase découpée ni
+reformulée. Dans Good quotes, un commentaire lié amène la
+citation qui le suit, et une citation liée amène le commentaire
+qui la précède, présentés proprement ensemble. En mode Livres,
+les nœuds sont les livres les plus liés de la sélection, les
+traits sont tes wikiliens entre notes dans les deux sens, et
+toucher un livre rassemble les paragraphes entrants et sortants
+qui le lient à d'autres livres, avec un bouton pour ouvrir sa
+fiche. Les filtres actifs s'appliquent aux deux modes. Rien
+n'est reformulé, la source et la section sont nommées, et
+toucher un paragraphe ouvre la fiche source. Dans la section
+Thèmes d'une note, l'association peut aussi s'écrire
+`- [[Thème]] : « phrase exacte »`. Tes prochaines
 notes de thèmes se notent là, dans la section Thèmes de la
 note du livre, ou par un wikilien dans tes impressions.
 Un wikilien de thème compte où qu'il vive dans la note,
@@ -526,13 +543,22 @@ Les sources éditables sont dans `src/` : `plugin.js` pour le plugin,
 `bridge.js` et `bridge.css` pour le pont injecté dans l'interface.
 `main.js` est généré, ne pas l'éditer directement.
 
-Tests locaux, sans Obsidian réel, contre un dossier de notes et le
-générateur d'origine :
+Tests locaux, sans Obsidian réel. Par défaut, ils utilisent le
+vault bidon synthétique `tests/fixtures/vault`, avec livres,
+thèmes, couvertures et pipeline inventés, sans toucher aux notes
+personnelles :
 
 ```bash
-NOTES_DIR=/chemin/vers/les/notes \
-  node tests/run-tests.js
-python3 tests/audit.py --notes-dir /chemin/vers/les/notes
+bash tests/run-all.sh
+```
+
+Le script vérifie la syntaxe, roule les tests sur les fixtures et
+audite le code contre les chaînes synthétiques. Comparaison
+optionnelle au vrai vault, seulement quand on la demande :
+
+```bash
+NOTES_DIR=/chemin/vers/les/notes node tests/run-tests.js
+AUDIT_NOTES_DIR=/chemin/vers/les/notes bash tests/run-all.sh
 ```
 
 ## Limites connues du prototype
