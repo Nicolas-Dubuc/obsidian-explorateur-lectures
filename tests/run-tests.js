@@ -1173,13 +1173,28 @@ function httpSimule(routes) {
   verifier("v0.5.2 introspection : deuxième réponse ajoutée",
     deuxieme.contenu.includes("2026-01-04 : Je protège") &&
     deuxieme.contenu.includes("\n\n2026-01-05 : Et aussi mon temps.\n"));
-  verifier("v0.5.2 revisite : segment, ordre, question en attente",
-    html.includes('data-regard="revisite"') &&
-    html.includes('id="vue-revisite"') &&
-    html.includes("function livresRevisite()") &&
-    html.includes("ordreRevisite(a.l) - ordreRevisite(b.l)") &&
+  verifier("v0.5.3 revisite : 3 prioritaires en En cours, Regards 3 choix",
+    !html.includes('data-regard="revisite"') &&
+    !html.includes('id="vue-revisite"') &&
+    html.includes('id="revisite-section"') &&
+    html.indexOf('id="revisite-section"') >
+      html.indexOf("Lectures en cours") &&
+    html.indexOf('id="revisite-section"') <
+      html.indexOf("Ce qui s'en vient") &&
+    html.includes(".filter(e => e.groupe === 0).slice(0, 3)") &&
     html.includes("Question en attente") &&
-    html.includes("grid-template-columns:repeat(4,1fr)"));
+    html.includes("grid-template-columns:repeat(3,1fr)"));
+  verifier("v0.5.3 intention : Contexte avant de commencer, gardée",
+    html.includes("Avant de commencer, qu’est-ce que tu cherches?") &&
+    html.includes("intention, curiosité, moment de vie") &&
+    html.includes('sectionDe(livre.texte, "Contexte")') &&
+    mainJs.includes('"Contexte", "Impressions"'));
+  verifier("v0.5.3 statut instantané et citations en bloc",
+    html.includes("function majStatutLivre(livre)") &&
+    html.includes('livre.fin ? "termine"') &&
+    html.includes("note-citation") &&
+    html.includes("note-commentaire") &&
+    !html.includes("livre lié"));
   verifier("v0.5.2 constellation : phrases sourcées, pas de synthèse",
     html.includes("function phrasesThemes(liste)") &&
     html.includes("Tes phrases") &&

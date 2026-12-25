@@ -53,8 +53,9 @@ le site que tu as choisi. Rien d'autre ne quitte l'appareil.
 Cinq onglets : Aperçu avec statistiques et rétrospective de
 l'année en plein écran, Livres avec recherche et filtres,
 Collections tome par tome, Regards avec segmenté interne Thèmes,
-Époques, Tiers et Revisite, et En cours, la vue d'ouverture, avec lectures
-commencées, réservations suivies et livres à venir. La fiche de
+Époques et Tiers, et En cours, la vue d'ouverture, avec lectures
+commencées, les 3 prochaines questions de revisite, réservations
+suivies et livres à venir. La fiche de
 chaque livre s'ouvre dans l'explorateur, avec ajout d'impressions
 et de citations au pouce quand l'écriture est activée, et
 l'ajout de livre par ISBN ou titre crée la note au même format.
@@ -193,21 +194,23 @@ proprement plutôt que risquée.
 
 ## Regards, revisite et tiers
 
-Thèmes, Époques, Tiers et Revisite vivent sous l'onglet
-Regards, segmenté interne quatre choix à pastille glissante,
-en-tête fixe identique dans les modes, segmenté puis pastilles
-de filtre, sans citation d'ouverture dans Regards. Revisite
-n'a pas de barre de filtres : livres terminés avec question en
-attente d'abord, puis réponses déjà écrites, puis questions à
-venir, chaque groupe trié par `revisite_ordre`, date de fin et
-titre. Toucher une carte ouvre la fiche pour répondre à son
-rythme.
+Thèmes, Époques et Tiers vivent sous l'onglet Regards,
+segmenté interne trois choix à pastille glissante, en-tête fixe
+identique dans les modes, segmenté puis pastilles de filtre,
+sans citation d'ouverture dans Regards. Revisite vit dans
+En cours, entre les lectures commencées et les réservations :
+seulement les 3 prochains livres prioritaires avec question en
+attente, triés par `revisite_ordre`. Toucher une carte ouvre la
+fiche pour répondre à son rythme. Pour un livre pas encore
+commencé, la fiche demande une ligne d'intention, de curiosité
+ou de moment de vie, enregistrée en fin de section Contexte.
 
 Dans Thèmes, toucher un nœud de la constellation rassemble
 sous elle tes phrases liées à ce thème : une phrase par livre,
 dans l'ordre de fin, tirée seulement des impressions, de la
-note finale, des commentaires et des citations où le wikilien
-du thème est présent. Rien n'est reformulé, la source est
+note finale, des commentaires, des citations où le wikilien
+du thème est présent, ou de la section Thèmes de la note, où
+l'association s'écrit `- [[Thème]] : « phrase exacte »`. Rien n'est reformulé, la source est
 nommée, et toucher une phrase ouvre sa fiche. Les pages de
 thèmes peuvent donc rester vides, la consultation passe par
 les livres associés et les backlinks. La page Tiers n'est pas

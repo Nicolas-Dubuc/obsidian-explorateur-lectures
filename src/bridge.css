@@ -474,8 +474,6 @@ body.vue-regards .panneau-contenu{
    juste sous le segmente fixe. Dans la fiche d'un livre termine,
    la question remplace le segmente Impressions et Citations,
    meme barre, meme mecanique clavier. */
-body.vue-revisite .app{padding-top:calc(var(--bas-entete) + 58px)}
-body.vue-revisite .barre-outils{display:none}
 .barre-question{margin:4px 8px 8px;color:var(--texte);
   font-size:14.5px;line-height:1.45}
 .barre-question::before{content:"Question d’introspection";

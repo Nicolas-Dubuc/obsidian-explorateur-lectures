@@ -303,6 +303,7 @@
         if(resultat.ok){
           if(cle === "started") livre.debut = nouvelle;
           if(cle === "finished") livre.fin = nouvelle;
+          majStatutLivre(livre);
           fermerVoileEdition();
           installerMicro(livre);
           if(typeof rendre === "function") rendre();
@@ -315,6 +316,30 @@
     });
   }
 
+  function majStatutLivre(livre){
+    var avant = livre.statut;
+    livre.statut = livre.fin ? "termine"
+      : livre.debut ? "en_cours" : "a_venir";
+    var libelles = {termine:"Terminé", en_cours:"En cours",
+                    a_venir:"À venir"};
+    var compte = document.querySelector(".entete-detail .compte");
+    if(compte) compte.textContent = libelles[livre.statut] || "";
+    document.querySelectorAll("[data-statut]").forEach(function(b){
+      var code = b.dataset.statut;
+      var n = code === "tous" ? LIVRES.length
+        : LIVRES.filter(function(l){ return l.statut === code; }).length;
+      var petit = b.querySelector("small");
+      if(petit) petit.textContent = n;
+    });
+    if(avant !== livre.statut && ECRITURE){
+      var champ = document.getElementById("barre-ajout-champ");
+      var brouillon = champ ? champ.value : "";
+      installerBarreAjout(livre);
+      var nouveau = document.getElementById("barre-ajout-champ");
+      if(nouveau && brouillon) nouveau.value = brouillon;
+    }
+  }
+
   function editerChampDirect(livre, cle, valeur, instantane, apres){
     envoyerEdition("explorateur:editer-champ", {
       fichier: livre.fichier, cle: cle, valeur: valeur,
@@ -322,6 +347,7 @@
     }, function(resultat){
       if(resultat.ok){
         if(apres) apres();
+        majStatutLivre(livre);
         installerMicro(livre);
         /* Données en mémoire déjà à jour : rerendre les vues
            tout de suite, tier list comprise, livre déplacé de
@@ -514,6 +540,7 @@
     if(!ECRITURE) return;
     edition.livre = livre;
     var termine = livre.statut === "termine";
+    var aVenir = livre.statut === "a_venir";
     var intro = termine ? questionIntrospection(livre) : null;
     var barre = document.createElement("div");
     barre.id = "barre-ajout";
@@ -521,7 +548,7 @@
     barre.innerHTML =
       '<p class="barre-ajout-statut" id="barre-ajout-statut" ' +
       'aria-live="polite"></p>' +
-      (termine
+      (termine || aVenir
         ? '<p class="barre-question" id="barre-question"></p>'
         : '<div class="barre-segment" role="group" ' +
           'aria-label="Destination de l’ajout">' +
@@ -539,9 +566,11 @@
       'id="barre-envoyer" aria-label="Envoyer" disabled>↑</button>' +
       "</div>";
     document.body.appendChild(barre);
-    if(termine){
+    if(termine || aVenir){
       var zoneQuestion = document.getElementById("barre-question");
-      zoneQuestion.textContent = intro ? intro.question
+      zoneQuestion.textContent = aVenir
+        ? "Avant de commencer, qu’est-ce que tu cherches?"
+        : intro ? intro.question
         : "Question d’introspection à venir lors de la prochaine revue.";
     }
     var choixDestination =
@@ -563,7 +592,9 @@
       majPlaceholder();
     }
     function majPlaceholder(){
-      champ.placeholder = termine
+      champ.placeholder = aVenir
+        ? "Une ligne : intention, curiosité, moment de vie…"
+        : termine
         ? (intro ? (intro.reponse
             ? "Ajoute à ta réponse…" : "Écris ta réponse…")
           : "Réponse quand la question arrivera")
@@ -843,11 +874,13 @@
         });
         return;
       }
-      var citation = edition.destination === "Citations";
-      var section = citation ? "Good quotes" : "Impressions";
+      var citation = !aVenir && edition.destination === "Citations";
+      var section = aVenir ? "Contexte"
+        : citation ? "Good quotes" : "Impressions";
       envoyerEdition("explorateur:ajouter-texte", {
         fichier: livre.fichier, section: section, texte: texte,
         citation: citation,
+        instantane: aVenir ? sectionDe(livre.texte, "Contexte") : null,
       }, function(resultat){
         envoiEnCours = false;
         if(resultat.ok){

@@ -25,7 +25,7 @@ const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true,
   cleGoogleBooks: "" };
 const CLASSE_BARRES_MASQUEES = "explorateur-barres-masquees";
 const CLASSE_PANNEAU_OUVERT = "explorateur-panneau-ouvert";
-const SECTIONS_EDITABLES = ["Impressions", "Good quotes", "Final note"];
+const SECTIONS_EDITABLES = ["Contexte", "Impressions", "Good quotes", "Final note"];
 
 /* ---------- Normalisation, miroir du générateur Python ---------- */
 
@@ -544,9 +544,17 @@ function blocAjout(texte, citation) {
     .map((ligne) => ligne.trim() ? "> " + ligne : ">").join("\n");
 }
 
-function ajouterASection(contenu, nom, texte, citation) {
+function ajouterASection(contenu, nom, texte, citation, instantane) {
   if (!SECTIONS_EDITABLES.includes(nom)) {
     throw new Error("section inconnue, rien n'a été ajouté.");
+  }
+  if (instantane !== null && instantane !== undefined &&
+      contenuSection(contenu, nom) !== String(instantane).trim()) {
+    const erreur = new Error(
+      "la section a changé depuis l'ouverture, rien n'a été écrasé. " +
+      "Ton brouillon est conservé.");
+    erreur.code = "conflit";
+    throw erreur;
   }
   const bloc = blocAjout(texte, citation);
   const source = String(contenu);
@@ -2619,7 +2627,7 @@ class ExplorateurView extends ItemView {
         if (data.type === "explorateur:ajouter-texte") {
           resultat = await this.plugin.ajouterTexte(
             data.fichier, data.section, data.texte,
-            Boolean(data.citation));
+            Boolean(data.citation), data.instantane);
         } else if (data.type === "explorateur:annuler-ajout") {
           resultat = await this.plugin.annulerAjout(
             data.fichier, data.section, data.bloc);
@@ -3059,16 +3067,18 @@ class ExplorateurPlugin extends Plugin {
   }
 
   /* Ajout seulement, relecture fraîche par vault.process. */
-  async ajouterTexte(nom, section, texte, citation) {
+  async ajouterTexte(nom, section, texte, citation, instantane) {
     const fichier = this.fichierEcriture(nom);
     let resultat = null;
     await this.app.vault.process(fichier, (contenu) => {
-      resultat = ajouterASection(contenu, section, texte, citation);
+      resultat = ajouterASection(contenu, section, texte, citation, instantane);
       return resultat.contenu;
     });
     return { bloc: resultat.bloc, section: resultat.section,
       creee: resultat.creee,
-      message: citation ? "Citation ajoutée." : "Impression ajoutée." };
+      message: section === "Contexte"
+        ? "Intention enregistrée dans Contexte."
+        : citation ? "Citation ajoutée." : "Impression ajoutée." };
   }
 
   async annulerAjout(nom, section, bloc) {
