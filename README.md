@@ -487,33 +487,29 @@ rechargement.
 
 Depuis Obsidian 1.16, les boutons du haut et du bas sont
 rendus nativement, hors de la webview : aucun CSS de plugin
-ne peut les masquer ni les restyler. Le plugin réserve donc
-leurs insets, lus depuis les variables Obsidian
-`--native-header-inset`, `--safe-area-inset-top`,
-`--safe-area-inset-bottom`, `--navbar-height` et
-`--mobile-toolbar-height`, et place son contenu, sa fiche,
-sa barre d'ajout et sa navigation hors de ces zones. Les
-pilules de l'explorateur siègent sous les boutons natifs
-du haut et sa navigation au-dessus de ceux du bas, dans
-les deux états du chrome natif, et dans Regards les 3
-onglets Constellations, Époques et Tiers sont juste sous
-cette rangée. Comme les boutons natifs, ce chrome
-apparaît au tap dans le vide et disparaît à un autre tap
-ou au défilement, en fondu, sans toucher aux cartes, aux
-liens, à la fiche ni au clavier. La fenêtre de chat de
-fiche, question et réponse comprises, siège au-dessus de
-la navigation native.
+ne peut les masquer ni les restyler. L'explorateur garde
+son positionnement bas, pilules sous la Dynamic Island et
+navigation près du bas, avec seulement une marge de coin
+de 18 px en bas et 14 px sur les côtés pour dégager la
+courbure des coins de l'iPhone. Aucune réserve complète
+pour les boutons natifs ne remonte le chat de fiche ni la
+navigation. Dans Regards, les 3 onglets Constellations,
+Époques et Tiers sont juste sous la rangée des pilules.
+Le chrome de l'explorateur apparaît au tap dans le vide
+et disparaît à un autre tap ou au défilement, en fondu,
+sans toucher aux cartes, aux liens, à la fiche ni au
+clavier.
 
-Quand l'explorateur est la vue active, le plugin tente de
-masquer la barre native du bas par la route interne
+Quand l'explorateur est la vue active, le plugin masque
+les boutons natifs par la route interne
 `mobileNavbar.hideNavigation`, vérifiée par la classe
-`is-hidden-nav` et toujours restaurée à la sortie, à la
-fermeture et au déchargement. Si le masquage ne prend pas,
-aucune insistance : l'inset bas reste réservé et la
-navigation de l'explorateur siège proprement au-dessus des
-boutons natifs. Heure et batterie, natives, jamais
-masquées. Ce comportement natif se confirme sur l'appareil,
-pas en émulation.
+`is-hidden-nav`. Si un tap les révèle, ils sont remasqués
+après un court délai, avec un plafond de tentatives par
+fenêtre pour ne jamais clignoter en boucle. Tout est
+restauré à la sortie, à la fermeture et au déchargement.
+Heure et batterie, natives, jamais masquées. Ce
+comportement natif se confirme sur l'appareil, pas en
+émulation.
 
 La bande du haut est 100 % transparente, sans fond, bordure
 ni flou de bande : seuls les boutons en verre flottent sur le
@@ -528,8 +524,8 @@ verre, les menus et notices restent natifs, le document et
 la fenêtre de chaque élément sont utilisés, et la
 transparence ou le mouvement réduits du système sont
 respectés. La zone sûre du haut tient compte de la Dynamic
-Island : les contrôles siègent sous l'îlot central et
-sous les boutons natifs, pilule filtres à gauche, actions
+Island : les contrôles siègent sous l'îlot central,
+pilule filtres à gauche, actions
 à droite, aucun bouton ni texte important sous l'îlot.
 
 Deux commandes sont pensées pour la barre de navigation

@@ -1091,9 +1091,9 @@
       if(retreci > 50){
         edition.hauteurClavier = retreci;
       } else if(levee !== null && levee > 0){
-        /* Levee mesuree depuis le chat monte au-dessus de la
-           navigation native : rajouter la reserve pour garder
-           la hauteur de clavier complete apprise. */
+        /* Levee mesuree depuis le chat bas, marge de coin
+           seulement : rajouter cette reserve pour garder la
+           hauteur de clavier complete apprise. */
         edition.hauteurClavier = levee + reserveChat();
       }
       envoyer({type: "explorateur:hauteur-clavier",

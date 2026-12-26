@@ -22,12 +22,15 @@
   --bas-reserve:max(112px,var(--bas-entete));
   --gauche-entete:64px;--droite-entete:286px;
   --inset-bas-natif:82px;--zone-sure-bas:34px;
-  /* Nos pilules vivent dans la rangee sous les boutons
-     natifs du haut et au-dessus de ceux du bas, dans les
-     deux etats du chrome natif : un tap qui revele les
-     boutons Obsidian ne peut plus les recouvrir. */
-  --haut-chrome-ui:calc(var(--bas-reserve) + 8px);
-  --bas-chrome-ui:calc(max(var(--inset-bas-natif),82px) + 12px)}
+  /* Positionnement v0.5.16 apprecie : pilules sous l'ilot,
+     navigation basse. Aucune reserve native complete, les
+     boutons Obsidian sont remasques cote plugin. Seule
+     concession, marge de coin : 18 px en bas et 14 px sur
+     les cotes degagent la courbure des coins iPhone sans
+     remonter le chat ni la navigation. */
+  --haut-chrome-ui:var(--haut-controles);
+  --marge-coin:18px;
+  --bas-chrome-ui:var(--marge-coin)}
 .app{padding-top:calc(var(--bas-reserve) + 62px)}
 html{scroll-padding-top:calc(var(--bas-reserve) + 62px)}
 .app section,.app article{scroll-margin-top:calc(var(--bas-reserve) + 62px)}
@@ -67,17 +70,17 @@ body.vue-epoques .app{padding-top:0}
    dans la rangee de l'en-tete comme partout, les 3 onglets
    Constellations Epoques Tiers juste en dessous, contenu
    sous les onglets, aucun controle derriere un autre. */
-.segment-regards{top:calc(var(--bas-reserve) + 62px)}
-body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 120px)}
+.segment-regards{top:calc(var(--haut-chrome-ui) + 58px)}
+body.vue-regards .app{padding-top:calc(var(--haut-chrome-ui) + 116px)}
 body.vue-epoques .app{padding-top:0}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
-  top:calc(var(--bas-reserve) + 116px);height:74px;padding-top:14px}
+  top:calc(var(--haut-chrome-ui) + 116px);height:74px;padding-top:14px}
 .chrono-entete-place{position:static;height:74px;
   visibility:hidden;pointer-events:none}
 .chrono-scene{scroll-padding-top:74px}
-#vue-epoques.active{margin-top:calc(var(--bas-reserve) + 190px);
-  height:calc(100dvh - var(--bas-reserve) - 286px)}
+#vue-epoques.active{margin-top:calc(var(--haut-chrome-ui) + 190px);
+  height:calc(100dvh - var(--haut-chrome-ui) - 286px)}
 
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
@@ -143,12 +146,10 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 }
 
 /* Navigation du bas a l'image des boutons Obsidian du
-   nouvel UI : pilule flottante en verre depoli, fixe, les
-   boutons du bas Obsidian sont masques cote plugin donc
-   aucun chevauchement, rien ne monte ni descend. Repli
-   interface native hors webview, impossible a masquer en
-   CSS : notre pilule siege alors au-dessus des boutons
-   natifs. */
+   nouvel UI : pilule flottante en verre depoli, position
+   basse v0.5.16, juste la marge de coin en plus. Les
+   boutons Obsidian sont masques et remasques cote plugin,
+   aucune reserve native ne la remonte. */
 @media (max-width:759px){
   .app{padding-bottom:calc(var(--nav-bas) + var(--bas-chrome-ui) + 34px)}
   .navigation{left:14px;right:14px;
@@ -298,8 +299,8 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
    68 px CSS, pastille Impressions d'environ 112 px, boîte
    grise séparée, placeholder enroulé et coupé sur deux
    lignes, flèche de 48 px. */
-.feuille{padding-bottom:calc(172px + max(var(--inset-bas-natif),82px) + env(safe-area-inset-bottom))}
-.barre-ajout{position:fixed;left:10px;right:10px;z-index:75;
+.feuille{padding-bottom:calc(172px + var(--marge-coin))}
+.barre-ajout{position:fixed;left:14px;right:14px;z-index:75;
   will-change:transform;
   /* Monte au focus, jamais pendant le geste tactile, en
      transition douce synchronisee avec l'animation du clavier
@@ -307,7 +308,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
      pointerdown deplacait la cible sous le doigt et cassait le
      premier toucher sur iOS, diagnostic v0.4.3. */
   transition:transform .25s cubic-bezier(.32,.72,0,1);
-  bottom:calc(max(var(--inset-bas-natif),82px) + 20px + env(safe-area-inset-bottom));
+  bottom:var(--marge-coin);
   background:var(--verre);border:1px solid var(--bord);
   border-radius:18px;padding:6px;
   backdrop-filter:blur(26px) saturate(1.08);
@@ -516,22 +517,20 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 
 /* Constellations v0.5.8 : hauteur calee sur l'en-tete reel pour
    finir au-dessus de la navigation, paragraphes juste dessous. */
-.constellation{height:clamp(420px,calc(100dvh - var(--bas-reserve) - 236px),760px)}
+.constellation{height:clamp(420px,calc(100dvh - var(--haut-chrome-ui) - 186px),760px)}
 
-/* Obsidian 1.16 native : inset bas reserve, jamais de
-   chevauchement avec les boutons natifs hors webview. Si le
-   masquage interne est verifie, inset tombe a zero cote
-   plugin et tout redescend. L'inset natif inclut deja la
-   zone sure, on ne la rajoute pas. */
-body.chrome-native .barre-ajout{
-  bottom:calc(max(var(--inset-bas-natif),82px) + 20px)}
+/* Obsidian 1.16 native : pas de reserve d'inset, Nicolas
+   ne veut pas voir les boutons natifs, le plugin les
+   remasque quand un tap les revele. Chat et navigation
+   gardent seulement la marge de coin. */
+body.chrome-native .barre-ajout{bottom:var(--marge-coin)}
 body.chrome-native .feuille{
-  padding-bottom:calc(172px + max(var(--inset-bas-natif),82px))}
+  padding-bottom:calc(172px + var(--marge-coin))}
 body.chrome-native .ajout-panneau{
-  padding-bottom:calc(42px + max(var(--inset-bas-natif),82px))}
+  padding-bottom:calc(42px + var(--marge-coin))}
 /* Git et Fermer fusionnes en haut a droite, sous l'ilot,
-   dans la rangee reservee : aucun texte recouvert, la
-   navigation du bas garde toute la largeur. */
+   meme rangee v0.5.16 que les filtres, la navigation du
+   bas garde toute la largeur. */
 .actions-explorateur{position:fixed;right:14px;z-index:76;
   top:var(--haut-chrome-ui);bottom:auto;
   display:flex;flex-direction:row;gap:0;padding:3px;

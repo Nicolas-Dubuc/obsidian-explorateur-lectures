@@ -578,8 +578,8 @@ verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
   html.includes('editerChampDirect(livre, "tier"') &&
   !html.includes("micro-etiquettes"));
 verifier("v0.5.12 : Regards inversé, filtre en haut, 3 onglets dessous",
-  html.includes(".segment-regards{top:calc(var(--bas-reserve) + 62px)}") &&
-  html.includes("body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 120px)}") &&
+  html.includes(".segment-regards{top:calc(var(--haut-chrome-ui) + 58px)}") &&
+  html.includes("body.vue-regards .app{padding-top:calc(var(--haut-chrome-ui) + 116px)}") &&
   html.includes("top:var(--haut-chrome-ui)") &&
   !html.includes("barres-masquees"));
 verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
@@ -979,14 +979,14 @@ const geoNative = internes.calculerGeometrieHaut(
     insetHautNatif: 112, hauteurBarreNative: 52, zoneSureBas: 34 });
 const geoNativeMasquee = internes.calculerGeometrieHaut(
   { basEntete: 112, chromeNative: true, navNativeMasquee: true });
-verifier("v0.5.13 : insets natifs réservés, zéro si masquage vérifié",
-  geoNative.basEntete === 112 && geoNative.insetBasNatif === 86 &&
+verifier("v0.5.18 : aucune reserve native basse, marge de coin",
+  geoNative.basEntete === 112 && geoNative.insetBasNatif === 0 &&
   geoNativeMasquee.insetBasNatif === 0 &&
   html.includes("--inset-bas-natif:82px") &&
   html.includes("body.chrome-native .navigation") &&
-  html.includes("--bas-chrome-ui:calc(max(var(--inset-bas-natif),82px) + 12px)") &&
+  html.includes("--bas-chrome-ui:var(--marge-coin)") &&
   html.includes("body.chrome-native .barre-ajout") &&
-  html.includes("bottom:calc(max(var(--inset-bas-natif),82px) + 20px)"),
+  html.includes("body.chrome-native .barre-ajout{bottom:var(--marge-coin)}"),
   JSON.stringify(geoNative));
 verifier("v0.5.13 : deux commandes, fermer et panneau droit Git",
   mainJs.includes('id: "fermer"') &&
@@ -1029,18 +1029,30 @@ verifier("v0.5.16 : insets faux a zero, planchers Dynamic Island",
   html.includes(".actions-explorateur{position:fixed;right:14px") &&
   html.includes("top:var(--haut-chrome-ui);bottom:auto"),
   JSON.stringify(geoFausse));
-verifier("v0.5.17 : chrome UI tap vide, scroll masque, chat monte",
+verifier("v0.5.17 : chrome UI tap vide, scroll masque",
   html.includes("function definirChromeUi(visible)") &&
   html.includes("chrome-ui-cachee") &&
   html.includes("cibleVideChrome(geste.cible)") &&
   html.includes("dernierGesteDefilementChrome") &&
   html.includes("body.chrome-ui-cachee .navigation") &&
-  html.includes("--haut-chrome-ui:calc(var(--bas-reserve) + 8px)") &&
-  html.includes("bottom:calc(max(var(--inset-bas-natif),82px) + 20px)") &&
+  html.includes("--haut-chrome-ui:var(--haut-controles)") &&
+  html.includes("--marge-coin:18px") &&
   html.includes("hauteurAmorce - reserveChat()") &&
   mainJs.includes("installerObservateurChromeNatif") &&
   mainJs.includes("navReveleeParUtilisateur") &&
   !mainJs.includes("Boolean(this.navMasqueeParNous ||"));
+verifier("v0.5.18 : positions v0.5.16, coins, remasquage natif",
+  html.includes("--haut-chrome-ui:var(--haut-controles)") &&
+  html.includes("--marge-coin:18px") &&
+  html.includes("--bas-chrome-ui:var(--marge-coin)") &&
+  html.includes(".barre-ajout{position:fixed;left:14px;right:14px") &&
+  html.includes("body.chrome-native .barre-ajout{bottom:var(--marge-coin)}") &&
+  !html.includes("max(var(--inset-bas-natif),82px)") &&
+  mainJs.includes("planifierMasquageNavigation(300)") &&
+  mainJs.includes("navTentativesMasquage") &&
+  mainJs.includes("annulerRemasquageNavigation") &&
+  geoNative.insetBasNatif === 0 &&
+  874 - 18 === 856 && 62 + 46 === 108);
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));

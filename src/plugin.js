@@ -824,14 +824,11 @@ function calculerGeometrieHaut(mesures) {
   const droiteEntete = Math.max(gaucheEntete + 120,
     borner(mesures && mesures.droiteEntete, 1200, 286));
   /* Obsidian 1.16 native interface : les boutons natifs vivent
-     hors webview. On reserve leurs insets au lieu de les
-     combattre en CSS. --native-header-inset peut valoir la
-     hauteur de l'en-tete ou la distance jusqu'a son bas selon
-     la plateforme, on prend donc le maximum credible avec le
-     bas mesure. En bas, --navbar-height ne contient pas
-     toujours la zone sure : captures 402x874, boutons natifs
-     de y 797 a 852, soit 82 px reserves depuis le bas. Si le
-     masquage interne est verifie, inset bas tombe a zero. */
+     hors webview. Nicolas ne veut pas les voir et prefere le
+     positionnement v0.5.16, donc aucune reserve native en
+     bas : le plugin masque et remasque les boutons, le pont
+     garde seulement une marge de coin de 18 px. L'inset haut
+     sert encore au contenu sous l'ilot. */
   const insetHautNatif = borner(mesures && mesures.insetHautNatif, 240, 0);
   const basReserve = Math.max(basEntete, insetHautNatif);
   const zoneSureBas = borner(mesures && mesures.zoneSureBas, 90, 34);
@@ -839,9 +836,7 @@ function calculerGeometrieHaut(mesures) {
   const navNativeMasquee = Boolean(mesures && mesures.navNativeMasquee);
   const hauteurBarreNative = borner(
     mesures && mesures.hauteurBarreNative, 160, 0);
-  const insetBasNatif = !chromeNative || navNativeMasquee ? 0
-    : Math.max(82, hauteurBarreNative,
-        hauteurBarreNative ? hauteurBarreNative + zoneSureBas : 0);
+  const insetBasNatif = 0;
   return { decalage, basEntete: basReserve, hautEntete, zoneSure,
     gaucheEntete, droiteEntete, insetHautNatif, insetBasNatif,
     zoneSureBas, chromeNative, navNativeMasquee };
@@ -2932,6 +2927,8 @@ class ExplorateurPlugin extends Plugin {
     this.navMasqueeParNous = false;
     this.navMasquageEchoue = false;
     this.navReveleeParUtilisateur = false;
+    this.navRemasquageMinuteur = null;
+    this.navTentativesMasquage = [];
     this.observateurChromeNatif = null;
 
     this.registerView(VIEW_TYPE, (leaf) => new ExplorateurView(leaf, this));
@@ -3063,17 +3060,18 @@ class ExplorateurPlugin extends Plugin {
     if (!win || typeof win.MutationObserver !== "function") return;
     this.observateurChromeNatif = new win.MutationObserver(() => {
       if (!this.vueActiveEstExplorateur()) return;
-      const masquee = this.navigationNativeMasquee();
-      if (masquee) {
+      if (this.navigationNativeMasquee()) {
         this.navMasqueeParNous = true;
         this.navReveleeParUtilisateur = false;
         this.navMasquageEchoue = false;
-      } else if (this.navMasqueeParNous) {
-        /* Tap en haut : Obsidian revele son chrome. On ne le
-           remasque pas en boucle, on transmet l'inset reel. */
-        this.navMasqueeParNous = false;
+        this.annulerRemasquageNavigation();
+      } else if (this.navMasqueeParNous ||
+          this.navReveleeParUtilisateur) {
+        /* Tap qui revele les boutons Obsidian : Nicolas ne
+           veut pas les voir, on remasque proprement apres un
+           court delai, sans boucle, voir planifier. */
         this.navReveleeParUtilisateur = true;
-        this.navMasquageEchoue = true;
+        this.planifierMasquageNavigation(300);
       } else {
         return;
       }
@@ -3083,25 +3081,55 @@ class ExplorateurPlugin extends Plugin {
       { attributes: true, attributeFilter: ["class"] });
   }
 
+  annulerRemasquageNavigation() {
+    if (!this.navRemasquageMinuteur) return;
+    winDe(this.documentPrincipal().body)
+      .clearTimeout(this.navRemasquageMinuteur);
+    this.navRemasquageMinuteur = null;
+  }
+
+  /*
+   * Anti-boucle : au plus 4 tentatives par fenetre de 10 s.
+   * Si Obsidian re-revele immediatement apres chaque
+   * masquage, on espace la suivante de 10 s au lieu de
+   * clignoter. Un tap ulterieur, hors fenetre, remasque
+   * normalement apres 300 ms.
+   */
+  planifierMasquageNavigation(delai) {
+    if (this.navRemasquageMinuteur) return;
+    const win = winDe(this.documentPrincipal().body);
+    const maintenant = Date.now();
+    this.navTentativesMasquage = (this.navTentativesMasquage || [])
+      .filter((t) => maintenant - t < 10000);
+    let attente = delai || 0;
+    if (this.navTentativesMasquage.length >= 4) {
+      attente = Math.max(attente,
+        10000 - (maintenant - this.navTentativesMasquage[0]));
+    }
+    this.navRemasquageMinuteur = win.setTimeout(() => {
+      this.navRemasquageMinuteur = null;
+      this.masquerNavigationNative();
+    }, attente);
+  }
+
   /*
    * Obsidian 1.16, interface native hors webview : aucune API
-   * publique pour masquer la barre du bas. Route interne
+   * publique pour masquer les boutons. Route interne
    * mobileNavbar.hideNavigation, feature detectee, seulement
-   * quand notre vue est active, une tentative par activation,
-   * verifiee par la classe is-hidden-nav. Si ca ne prend pas,
-   * on n'insiste pas, aucun flash en boucle, et la geometrie
-   * reserve l'inset bas natif, notre navigation siege alors
-   * proprement au-dessus des boutons natifs. Restauration des
-   * que la vue n'est plus active, a la fermeture et au
-   * dechargement. A confirmer au doigt sur l'appareil, le
-   * comportement natif ne se prouve pas en emulation.
+   * quand notre vue est active, verifiee par is-hidden-nav.
+   * Toujours masques dans la vue : si un tap les revele,
+   * l'observateur planifie un remasquage espace, jamais une
+   * boucle de flash. Restauration des que la vue n'est plus
+   * active, a la fermeture et au dechargement.
    */
   masquerNavigationNative() {
+    if (!this.vueActiveEstExplorateur()) return;
     if (!this.documentPrincipal().body.classList.contains("has-native-chrome")) return;
-    if (this.navMasqueeParNous || this.navMasquageEchoue ||
-        this.navReveleeParUtilisateur) return;
-    if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) {
+    if (this.navigationNativeMasquee()) {
       this.navMasqueeParNous = true;
+      this.navReveleeParUtilisateur = false;
+      this.navMasquageEchoue = false;
+      this.annulerRemasquageNavigation();
       return;
     }
     const barre = this.app.mobileNavbar;
@@ -3109,24 +3137,28 @@ class ExplorateurPlugin extends Plugin {
       this.navMasquageEchoue = true;
       return;
     }
+    this.navTentativesMasquage = this.navTentativesMasquage || [];
+    this.navTentativesMasquage.push(Date.now());
     try {
       barre.hideNavigation();
     } catch (e) {
       this.navMasquageEchoue = true;
+      this.planifierMasquageNavigation(1000);
       return;
     }
     const verifier = () => {
       if (!this.vueActiveEstExplorateur()) return;
-      if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) {
+      if (this.navigationNativeMasquee()) {
         this.navMasqueeParNous = true;
         this.navReveleeParUtilisateur = false;
-        this.envoyerGeometrieToutesVues();
+        this.navMasquageEchoue = false;
       } else {
         this.navMasquageEchoue = true;
-        this.envoyerGeometrieToutesVues();
+        this.planifierMasquageNavigation(1000);
       }
+      this.envoyerGeometrieToutesVues();
     };
-    if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) verifier();
+    if (this.navigationNativeMasquee()) verifier();
     else winDe(this.documentPrincipal().body).setTimeout(verifier, 350);
   }
 
@@ -3141,9 +3173,12 @@ class ExplorateurPlugin extends Plugin {
   }
 
   restaurerNavigationNative() {
+    this.annulerRemasquageNavigation();
+    this.navTentativesMasquage = [];
     this.navMasquageEchoue = false;
     this.navReveleeParUtilisateur = false;
-    if (!this.navMasqueeParNous) return;
+    if (!this.navMasqueeParNous &&
+        !this.navigationNativeMasquee()) return;
     this.navMasqueeParNous = false;
     const barre = this.app.mobileNavbar;
     try {
