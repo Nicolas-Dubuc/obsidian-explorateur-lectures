@@ -18,50 +18,52 @@
    Heure et batterie natives au-dessus, jamais touchees. */
 :root{--haut-entete:62px;--bas-entete:112px;--zone-sure:59px;
   --ilot-bas:calc(var(--zone-sure) - 11px);
-  --haut-controles:max(var(--haut-entete),calc(var(--ilot-bas) + 14px));
+  --haut-controles:max(62px,var(--haut-entete),calc(var(--ilot-bas) + 14px));
+  --bas-reserve:max(112px,var(--bas-entete));
   --gauche-entete:64px;--droite-entete:286px;
   --inset-bas-natif:82px;--zone-sure-bas:34px}
-.app{padding-top:calc(var(--bas-entete) + 8px)}
-html{scroll-padding-top:calc(var(--bas-entete) + 8px)}
-.app section,.app article{scroll-margin-top:calc(var(--bas-entete) + 8px)}
+.app{padding-top:calc(var(--bas-reserve) + 8px)}
+html{scroll-padding-top:calc(var(--bas-reserve) + 8px)}
+.app section,.app article{scroll-margin-top:calc(var(--bas-reserve) + 8px)}
 body.vue-epoques .app{padding-top:0}
 @media (max-width:759px){
+  /* Pilule filtres ancree au bord gauche de l'ecran, sous
+     l'ilot, jamais au groupe natif mesure : sa position ne
+     depend plus d'insets possiblement faux. */
   .barre-outils{position:fixed;z-index:45;margin:0;padding:0;
-    top:var(--haut-controles);
-    left:calc(var(--gauche-entete) + 6px);
-    right:calc(100vw - var(--droite-entete) + 6px);
-    height:calc(var(--bas-entete) - var(--haut-controles));
-    display:flex;align-items:center;justify-content:flex-start;
+    top:var(--haut-controles);left:14px;right:auto;width:auto;
+    height:46px;
+    display:flex;align-items:flex-start;justify-content:flex-start;
     pointer-events:none}
   .barre-outils .barre-permanente{height:auto;justify-content:flex-start}
   .barre-outils .actions-filtres{pointer-events:auto}
   .barre-outils .panneau-filtres{position:absolute;top:calc(100% + 10px);
-    left:50%;transform:translateX(-50%);
-    width:min(382px,calc(100vw - 20px));pointer-events:none}
+    left:0;transform:none;
+    width:min(374px,calc(100vw - 28px));pointer-events:none}
   .barre-outils .panneau-filtres.ouvert{pointer-events:auto}
   .barre-outils .panneau-contenu{margin-top:0;
-    max-height:calc(100dvh - var(--bas-entete) - 130px);
+    max-height:calc(100dvh - var(--bas-reserve) - 130px);
     overflow-y:auto}
   body.vue-encours .barre-outils{display:none}
 }
 @media (min-width:760px){
-  .barre-outils{top:calc(var(--bas-entete) + 4px)}
+  .barre-outils{top:calc(var(--bas-reserve) + 4px)}
 }
 /* Regards inverse selon le nouvel ordre du haut : filtre
    dans la rangee de l'en-tete comme partout, les 3 onglets
    Constellations Epoques Tiers juste en dessous, contenu
    sous les onglets, aucun controle derriere un autre. */
-.segment-regards{top:calc(var(--bas-entete) + 8px)}
-body.vue-regards .app{padding-top:calc(var(--bas-entete) + 66px)}
+.segment-regards{top:calc(var(--bas-reserve) + 8px)}
+body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 66px)}
 body.vue-epoques .app{padding-top:0}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
-  top:calc(var(--bas-entete) + 62px);height:74px;padding-top:14px}
+  top:calc(var(--bas-reserve) + 62px);height:74px;padding-top:14px}
 .chrono-entete-place{position:static;height:74px;
   visibility:hidden;pointer-events:none}
 .chrono-scene{scroll-padding-top:74px}
-#vue-epoques.active{margin-top:calc(var(--bas-entete) + 136px);
-  height:calc(100dvh - var(--bas-entete) - 232px)}
+#vue-epoques.active{margin-top:calc(var(--bas-reserve) + 136px);
+  height:calc(100dvh - var(--bas-reserve) - 232px)}
 
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
@@ -101,7 +103,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
   bottom:100%;height:18px;
   background:var(--carte);pointer-events:none}
 @media (max-width:759px){
-  .feuille{max-height:calc(100dvh - var(--bas-entete) - 8px);
+  .feuille{max-height:calc(100dvh - var(--bas-reserve) - 8px);
     padding-top:6px;
     transition:transform .38s cubic-bezier(.2,.85,.25,1)}
   .entete-detail{top:0;padding:6px 0}
@@ -148,11 +150,12 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
     bottom:calc(var(--inset-bas-natif) + 12px)}
   body.chrome-native.nav-native-masquee .navigation{
     bottom:calc(10px + env(safe-area-inset-bottom) * .45)}
-  /* Pilule Git et Fermer dans la meme rangee que la navigation,
-     a sa droite : aucun texte de carte recouvert. */
-  body.pont-actif .navigation{right:112px}
-  body.pont-actif .navigation button{font-size:11px;letter-spacing:-.02em;
-    padding-left:0;padding-right:0;white-space:nowrap}
+  /* Navigation pleine largeur, cinq labels lisibles :
+     Git et Fermer vivent en haut a droite, plus ici. */
+  body.pont-actif .navigation{left:14px;right:14px}
+  body.pont-actif .navigation button{font-size:10.5px;
+    letter-spacing:-.02em;padding-left:0;padding-right:0;
+    white-space:nowrap}
 }
 .detail-couverture{position:relative}
 .couverture-cliquable{cursor:pointer;
@@ -500,7 +503,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 
 /* Constellations v0.5.8 : hauteur calee sur l'en-tete reel pour
    finir au-dessus de la navigation, paragraphes juste dessous. */
-.constellation{height:clamp(420px,calc(100dvh - var(--bas-entete) - 236px),760px)}
+.constellation{height:clamp(420px,calc(100dvh - var(--bas-reserve) - 236px),760px)}
 
 /* Obsidian 1.16 native : inset bas reserve, jamais de
    chevauchement avec les boutons natifs hors webview. Si le
@@ -513,18 +516,22 @@ body.chrome-native .feuille{
   padding-bottom:calc(150px + var(--inset-bas-natif))}
 body.chrome-native .ajout-panneau{
   padding-bottom:calc(22px + var(--inset-bas-natif))}
+/* Git et Fermer fusionnes en haut a droite, sous l'ilot,
+   dans la rangee reservee : aucun texte recouvert, la
+   navigation du bas garde toute la largeur. */
 .actions-explorateur{position:fixed;right:14px;z-index:76;
-  bottom:calc(var(--inset-bas-natif) + 12px);
+  top:var(--haut-controles);bottom:auto;
   display:flex;flex-direction:row;gap:0;padding:3px;
   border-radius:999px;border:1px solid rgba(255,255,255,.14);
   background:color-mix(in srgb,var(--obsidian-modal-background,#2d3136) 72%,transparent);color:var(--obsidian-text-normal,var(--texte));
   backdrop-filter:blur(30px) saturate(1.4);
   -webkit-backdrop-filter:blur(30px) saturate(1.4);
   box-shadow:0 16px 40px rgba(0,0,0,.45)}
-body.detail-ouvert .actions-explorateur{
-  bottom:calc(var(--inset-bas-natif) + 142px)}
+/* Fiche ouverte : ses propres controles occupent le haut,
+   la pilule Git et Fermer se retire, commandes toujours la. */
+body.detail-ouvert .actions-explorateur{display:none}
 body.retro-ouverte .actions-explorateur{display:none}
-.actions-explorateur button{position:relative;width:40px;height:56px;
+.actions-explorateur button{position:relative;width:40px;height:40px;
   padding:0;border:0;border-radius:999px;background:transparent;
   color:inherit;cursor:pointer;display:grid;place-items:center;
   -webkit-tap-highlight-color:transparent}
@@ -543,7 +550,6 @@ body.retro-ouverte .actions-explorateur{display:none}
   .actions-explorateur button:active{transform:none}
 }
 @media (min-width:760px){
-  .actions-explorateur{bottom:24px}
+  .actions-explorateur{top:24px;bottom:auto}
   .actions-explorateur button{height:44px}
-  body.detail-ouvert .actions-explorateur{bottom:24px}
 }

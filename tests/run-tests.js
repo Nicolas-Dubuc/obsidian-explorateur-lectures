@@ -459,7 +459,7 @@ verifier("v0.3.6 : placeholder suit le toggle, focus préservé",
 verifier("v0.5.12 : Époques filtrable, filtre dans la rangée du haut",
   html.includes("chronologie(liste)") &&
   !html.includes("chronologie(LIVRES)") &&
-  html.includes("left:calc(var(--gauche-entete) + 6px)") &&
+  html.includes("top:var(--haut-controles);left:14px") &&
   html.includes("function majCompteurVisibles()") &&
   html.includes('vueActive === "epoques"'));
 verifier("v0.3.5 : toggle sans vol de focus, clavier préservé",
@@ -578,8 +578,8 @@ verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
   html.includes('editerChampDirect(livre, "tier"') &&
   !html.includes("micro-etiquettes"));
 verifier("v0.5.12 : Regards inversé, filtre en haut, 3 onglets dessous",
-  html.includes(".segment-regards{top:calc(var(--bas-entete) + 8px)}") &&
-  html.includes("body.vue-regards .app{padding-top:calc(var(--bas-entete) + 66px)}") &&
+  html.includes(".segment-regards{top:calc(var(--bas-reserve) + 8px)}") &&
+  html.includes("body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 66px)}") &&
   html.includes("top:var(--haut-controles)") &&
   !html.includes("barres-masquees"));
 verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
@@ -777,8 +777,8 @@ verifier("stabilité : géométrie constante, aucun décalage ni transition de m
 verifier("v0.5.12 : géométrie mesurée, filtre entre boutons du haut",
   html.includes("--haut-entete:62px;--bas-entete:112px") &&
   html.includes("--gauche-entete:64px;--droite-entete:286px") &&
-  html.includes(".app{padding-top:calc(var(--bas-entete) + 8px)}") &&
-  html.includes("right:calc(100vw - var(--droite-entete) + 6px)") &&
+  html.includes(".app{padding-top:calc(var(--bas-reserve) + 8px)}") &&
+  html.includes("left:14px;right:auto;width:auto") &&
   html.includes("explorateur:geometrie") &&
   mainJs.includes("appliquerGeometrieHaut") &&
   mainJs.includes(".view-header-left") &&
@@ -790,7 +790,7 @@ const geoCaptures = internes.calculerGeometrieHaut(
     gaucheEntete: 64, droiteEntete: 286 });
 verifier("géométrie haut : captures iPhone, décalage complet compensé",
   geoCaptures.decalage === 228 && geoCaptures.basEntete === 120 &&
-  geoCaptures.zoneSure === 54 && geoCaptures.hautEntete === 62 &&
+  geoCaptures.zoneSure === 59 && geoCaptures.hautEntete === 62 &&
   geoCaptures.gaucheEntete === 64 && geoCaptures.droiteEntete === 286 &&
   geoCaptures.droiteEntete - geoCaptures.gaucheEntete === 222,
   JSON.stringify(geoCaptures));
@@ -821,8 +821,8 @@ verifier("v0.2.5 : bandeau opaque de fiche, fixité v0.2.9",
   !html.includes("body.barres-masquees .feuille{") &&
   html.includes(".feuille .poignee{display:none}") &&
   html.includes(".ajout-entete{position:sticky;top:-18px;z-index:2;") &&
-  geoCaptures.zoneSure + 4 === 58 &&
-  geoCaptures.zoneSure + 10 === 64);
+  geoCaptures.zoneSure + 4 === 63 &&
+  geoCaptures.zoneSure + 10 === 69);
 verifier("v0.2.5 : Époques clippé, renforcé v0.2.9 au début de frise",
   html.includes(".chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}") &&
   geoCaptures.basEntete + 112 === 232);
@@ -877,9 +877,9 @@ verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes(".bouton-rond.bouton-fermer{margin-left:auto;flex:0 0 auto;width:44px;height:44px}") &&
   html.includes(".entete-detail::before{content:\"\";position:absolute;left:-12px;right:-12px;") &&
   html.includes(".entete-detail{top:0;padding:6px 0}") &&
-  html.includes("max-height:calc(100dvh - var(--bas-entete) - 8px);") &&
+  html.includes("max-height:calc(100dvh - var(--bas-reserve) - 8px);") &&
   20 - 8 === 12 && 402 - 12 - 22 === 368 &&
-  geoCaptures.zoneSure + 4 === 58 &&
+  geoCaptures.zoneSure + 4 === 63 &&
   html.includes(".collection-couvertures{display:flex;gap:8px;height:108px;margin:12px 0 10px;overflow-x:auto;"));
 /* v0.2.8, captures du 22 déc. 2026 à 0 h 14 : le X et les
    boutons peuvent être montés plus haut. Fiche masquée,
@@ -895,22 +895,22 @@ verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
    vers x 194, loin des icônes dès x 290. Barres visibles,
    barre à y 124 et contrôles à y 134, inchangés. */
 verifier("v0.5.13 : fiche sous l'inset natif du haut, sans chevauchement",
-  html.includes("max-height:calc(100dvh - var(--bas-entete) - 8px);") &&
+  html.includes("max-height:calc(100dvh - var(--bas-reserve) - 8px);") &&
   !html.includes("body.barres-masquees .feuille{") &&
   html.includes(".entete-detail{top:0;padding:6px 0}") &&
   !html.includes(".entete-detail{top:calc(var(--bas-entete) - 48px);") &&
   !html.includes(".feuille{padding-top:calc(var(--zone-sure) + 18px);") &&
-  874 - (874 - geoCaptures.zoneSure - 4) === 58 &&
-  geoCaptures.zoneSure + 10 === 64);
+  874 - (874 - geoCaptures.zoneSure - 4) === 63 &&
+  geoCaptures.zoneSure + 10 === 69);
 verifier("v0.5.12 : rangée filtre centrée entre boutons, aucun chevauchement",
   geoCaptures.gaucheEntete + 6 === 70 &&
   geoCaptures.droiteEntete - 6 === 280 &&
   280 - 70 > 176);
 verifier("v0.5.13 : fiche fixe sous boutons natifs, en-tête web retiré",
-  html.includes(".feuille{max-height:calc(100dvh - var(--bas-entete) - 8px);") &&
+  html.includes(".feuille{max-height:calc(100dvh - var(--bas-reserve) - 8px);") &&
   mainJs.includes("explorateur-panneau-ouvert") &&
   stylesCss.includes("body.explorateur-panneau-ouvert") &&
-  geoCaptures.zoneSure + 4 === 58);
+  geoCaptures.zoneSure + 4 === 63);
 verifier("v0.5.12 : boutons filtre dans la bande d'en-tête",
   geoCaptures.hautEntete === 62 && geoCaptures.basEntete === 120);
 verifier("v0.5.12 : plafond citation retiré, filtre fixe en haut",
@@ -1010,9 +1010,25 @@ verifier("v0.5.14 : doc win, variables theme, menu natif, reduced",
 verifier("v0.5.15 : Dynamic Island, controles sous ilot central",
   html.includes("--zone-sure:59px") &&
   html.includes("--ilot-bas:calc(var(--zone-sure) - 11px)") &&
-  html.includes("--haut-controles:max(var(--haut-entete),calc(var(--ilot-bas) + 14px))") &&
-  html.includes("scroll-padding-top:calc(var(--bas-entete) + 8px)") &&
+  html.includes("--haut-controles:max(62px,var(--haut-entete),calc(var(--ilot-bas) + 14px))") &&
+  html.includes("scroll-padding-top:calc(var(--bas-reserve) + 8px)") &&
   59 - 11 + 14 === 62 && 62 > 48);
+const geoFausse = internes.calculerGeometrieHaut(
+  { hautVue: 0, hautEntete: 0, basEntete: 50, zoneSure: 0,
+    gaucheEntete: 56, droiteEntete: 286, chromeNative: true,
+    navNativeMasquee: true, insetHautNatif: 0,
+    hauteurBarreNative: 0, zoneSureBas: 0 });
+verifier("v0.5.16 : insets faux a zero, planchers Dynamic Island",
+  geoFausse.zoneSure === 59 && geoFausse.hautEntete === 62 &&
+  geoFausse.basEntete === 112 &&
+  html.includes("--haut-controles:max(62px") &&
+  html.includes("--bas-reserve:max(112px") &&
+  html.includes("top:var(--haut-controles);left:14px") &&
+  html.includes("body.pont-actif .navigation{left:14px;right:14px}") &&
+  !html.includes("body.pont-actif .navigation{right:112px}") &&
+  html.includes(".actions-explorateur{position:fixed;right:14px") &&
+  html.includes("top:var(--haut-controles);bottom:auto"),
+  JSON.stringify(geoFausse));
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));

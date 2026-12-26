@@ -2308,7 +2308,9 @@
      seuls les boutons en verre flottent sur le contenu. */
   /* Deux actions visibles, les memes que les commandes a
      mettre dans la barre native : fermer proprement, panneau
-     de droite Git. Au-dessus de l'inset bas natif reserve. */
+     de droite Git. Pilule fusionnee en haut a droite, sous
+     la Dynamic Island, dans la rangee reservee aux pilules,
+     pour laisser la navigation du bas pleine largeur. */
   var actionsExplorateur = document.createElement("div");
   actionsExplorateur.className = "actions-explorateur";
   actionsExplorateur.setAttribute("role", "group");
@@ -2380,10 +2382,19 @@
         "--zone-sure-bas": [e.data.zoneSureBas, 90],
         "--inset-bas-natif": [e.data.insetBasNatif, 180]
       };
+      /* Planchers Dynamic Island cote iframe aussi, defense
+         en profondeur si le parent transmet des zeros : sur
+         telephone, zone sure au moins 59, controles au moins
+         y 62, contenu reserve au moins jusqu'a y 112. */
+      var planchers = window.innerWidth < 760 ? {
+        "--haut-entete": 62, "--bas-entete": 112,
+        "--zone-sure": 59
+      } : {};
       Object.keys(variables).forEach(function(nom){
         var valeur = Number(variables[nom][0]);
         if(isFinite(valeur)){
-          valeur = Math.max(0, Math.min(variables[nom][1], valeur));
+          valeur = Math.max(planchers[nom] || 0,
+            Math.min(variables[nom][1], valeur));
           document.documentElement.style.setProperty(
             nom, valeur + "px");
         }

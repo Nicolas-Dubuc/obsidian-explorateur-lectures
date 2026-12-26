@@ -804,11 +804,19 @@ function calculerGeometrieHaut(mesures) {
     return isFinite(n) ? Math.max(0, Math.min(max, n)) : defaut;
   };
   const decalage = borner(mesures && mesures.hautVue, 320, 106);
-  const zoneSure = borner(mesures && mesures.zoneSure, 90, 59);
-  const basEntete = Math.max(zoneSure,
+  /* Planchers iPhone Dynamic Island, independants des insets
+     mesures : sur l'appareil, la sonde peut rendre zero et
+     l'en-tete natif masque un bas trop petit. Un zero mesure
+     n'est pas une verite, il ne doit jamais faire remonter
+     les controles sous l'ilot ni le contenu sous les pilules.
+     Ilot environ y 11 a 48, controles a partir de y 62,
+     contenu reserve jusqu'a y 112. */
+  const zoneSure = Math.max(59,
+    borner(mesures && mesures.zoneSure, 90, 59));
+  const basEntete = Math.max(112, zoneSure,
     borner(mesures && mesures.basEntete, 240, 112));
-  const hautEntete = Math.min(basEntete,
-    borner(mesures && mesures.hautEntete, 240, 62));
+  const hautEntete = Math.max(62, Math.min(basEntete,
+    borner(mesures && mesures.hautEntete, 240, 62)));
   /* Centre libre entre les boutons Obsidian du haut, titre
      masque : bord droit du groupe de gauche, bord gauche du
      groupe de droite. Defauts captures nouvel UI 402 px. */
