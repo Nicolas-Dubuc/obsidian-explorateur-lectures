@@ -2309,6 +2309,35 @@
   masqueHaut.className = "masque-haut";
   masqueHaut.setAttribute("aria-hidden", "true");
   document.body.appendChild(masqueHaut);
+  /* Deux actions visibles, les memes que les commandes a
+     mettre dans la barre native : fermer proprement, panneau
+     de droite Git. Au-dessus de l'inset bas natif reserve. */
+  var actionsExplorateur = document.createElement("div");
+  actionsExplorateur.className = "actions-explorateur";
+  actionsExplorateur.innerHTML =
+    '<button type="button" id="action-panneau-git" ' +
+    'aria-label="Panneau de droite, onglet Git" ' +
+    'title="Panneau de droite, onglet Git">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>' +
+    '<circle cx="18" cy="8" r="3"/>' +
+    '<path d="M6 9v6M18 11c0 4-5 3-8 5"/></svg></button>' +
+    '<button type="button" id="action-fermer-explorateur" ' +
+    'aria-label="Fermer l\'explorateur" ' +
+    'title="Fermer l\'explorateur">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round">' +
+    '<path d="M18 6 6 18M6 6l12 12"/></svg></button>';
+  document.body.appendChild(actionsExplorateur);
+  document.getElementById("action-fermer-explorateur")
+    .addEventListener("click", function(){
+      envoyer({type: "explorateur:fermer"});
+    });
+  document.getElementById("action-panneau-git")
+    .addEventListener("click", function(){
+      envoyer({type: "explorateur:panneau-droit-git"});
+    });
   /* En-tete Epoques : la scene a une perspective, qui piege le
      positionnement fixe de ses enfants et le decalait d'autant.
      On le sort vers body, ou fixe veut dire ecran, avec un
@@ -2348,7 +2377,9 @@
         "--bas-entete": [e.data.basEntete, 240],
         "--gauche-entete": [e.data.gaucheEntete, 200],
         "--droite-entete": [e.data.droiteEntete, 1200],
-        "--zone-sure": [e.data.zoneSureHaut, 90]
+        "--zone-sure": [e.data.zoneSureHaut, 90],
+        "--zone-sure-bas": [e.data.zoneSureBas, 90],
+        "--inset-bas-natif": [e.data.insetBasNatif, 180]
       };
       Object.keys(variables).forEach(function(nom){
         var valeur = Number(variables[nom][0]);
@@ -2360,6 +2391,8 @@
       });
       document.body.classList.toggle(
         "chrome-native", Boolean(e.data.chromeNative));
+      document.body.classList.toggle(
+        "nav-native-masquee", Boolean(e.data.navNativeMasquee));
       return;
     }
     if(e.data.type === "explorateur:recherche-etat" ||
@@ -2389,12 +2422,14 @@
 
   var ouvrirOriginal = ouvrirDetail;
   ouvrirDetail = function(livre, retour){
+    document.body.classList.add("detail-ouvert");
     ouvrirOriginal(livre, retour);
     installerPont(livre);
     envoyer({type: "explorateur:detail", fichier: livre.fichier});
   };
   var fermerOriginal = fermerDetail;
   fermerDetail = function(){
+    document.body.classList.remove("detail-ouvert");
     retirerBarreAjout();
     fermerOriginal();
     envoyer({type: "explorateur:detail", fichier: null});

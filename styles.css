@@ -56,6 +56,9 @@
 .workspace-leaf.explorateur-feuille .view-header {
   position: relative;
   z-index: 5;
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
 }
 
 /* Boutons du bas Obsidian toujours masques dans la vue,
@@ -66,10 +69,15 @@
    l'interface native rend les boutons hors webview,
    has-native-chrome, le CSS ne peut pas les masquer, le
    pont decale alors notre navigation au-dessus. */
-.mobile-navbar {
+/* Interface native 1.16 : boutons hors webview, ce CSS ne
+   les atteint pas, le plugin tente hideNavigation et sinon
+   reserve l'inset bas. Ce masquage ne vaut que pour la
+   barre web, interface native coupee ou ancien OS. */
+body.is-phone:not(.has-native-chrome) .mobile-navbar {
   transition: opacity 0.25s ease, visibility 0.25s ease;
 }
-body.explorateur-actif .mobile-navbar {
+body.is-phone:not(.has-native-chrome).explorateur-actif
+  .mobile-navbar {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;

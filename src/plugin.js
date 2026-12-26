@@ -15,7 +15,7 @@
  * Ce fichier est généré par build.py, ne pas éditer main.js directement.
  */
 const { Plugin, ItemView, PluginSettingTab, Setting, Notice, Modal,
-  requestUrl } =
+  Menu, requestUrl } =
   require("obsidian");
 
 const GABARIT = __GABARIT_JSON__;
@@ -803,8 +803,28 @@ function calculerGeometrieHaut(mesures) {
   const gaucheEntete = borner(mesures && mesures.gaucheEntete, 200, 64);
   const droiteEntete = Math.max(gaucheEntete + 120,
     borner(mesures && mesures.droiteEntete, 1200, 286));
-  return { decalage, basEntete, hautEntete, zoneSure,
-    gaucheEntete, droiteEntete };
+  /* Obsidian 1.16 native interface : les boutons natifs vivent
+     hors webview. On reserve leurs insets au lieu de les
+     combattre en CSS. --native-header-inset peut valoir la
+     hauteur de l'en-tete ou la distance jusqu'a son bas selon
+     la plateforme, on prend donc le maximum credible avec le
+     bas mesure. En bas, --navbar-height ne contient pas
+     toujours la zone sure : captures 402x874, boutons natifs
+     de y 797 a 852, soit 82 px reserves depuis le bas. Si le
+     masquage interne est verifie, inset bas tombe a zero. */
+  const insetHautNatif = borner(mesures && mesures.insetHautNatif, 240, 0);
+  const basReserve = Math.max(basEntete, insetHautNatif);
+  const zoneSureBas = borner(mesures && mesures.zoneSureBas, 90, 34);
+  const chromeNative = Boolean(mesures && mesures.chromeNative);
+  const navNativeMasquee = Boolean(mesures && mesures.navNativeMasquee);
+  const hauteurBarreNative = borner(
+    mesures && mesures.hauteurBarreNative, 160, 0);
+  const insetBasNatif = !chromeNative || navNativeMasquee ? 0
+    : Math.max(82, hauteurBarreNative,
+        hauteurBarreNative ? hauteurBarreNative + zoneSureBas : 0);
+  return { decalage, basEntete: basReserve, hautEntete, zoneSure,
+    gaucheEntete, droiteEntete, insetHautNatif, insetBasNatif,
+    zoneSureBas, chromeNative, navNativeMasquee };
 }
 
 
@@ -2407,7 +2427,18 @@ class ExplorateurView extends ItemView {
   getDisplayText() { return "Explorateur de lectures"; }
   getIcon() { return "book-open"; }
 
+  onPaneMenu(menu) {
+    this.plugin.remplirMenuExplorateur(menu, this.leaf);
+  }
+
   async onOpen() {
+    /* Actions natives : en 1.16 elles rejoignent le menu Plus
+       d'options, les memes commandes sont ajoutables a la barre
+       de navigation native par l'utilisateur. */
+    this.addAction("x", "Fermer l'explorateur",
+      () => this.plugin.fermerExplorateur(this.leaf));
+    this.addAction("git-branch", "Panneau de droite, onglet Git",
+      () => this.plugin.ouvrirPanneauDroitGit());
     const conteneur = this.contentEl;
     conteneur.empty();
     conteneur.addClass("explorateur-lectures-vue");
@@ -2432,6 +2463,7 @@ class ExplorateurView extends ItemView {
     }
     const feuille = conteneur.closest(".workspace-leaf");
     if (feuille) feuille.classList.add("explorateur-feuille");
+    this.plugin.majChrome();
     this.appliquerGeometrieHaut();
     await this.maj(true);
     this.plugin.majChrome();
@@ -2447,6 +2479,8 @@ class ExplorateurView extends ItemView {
     if (feuille) feuille.classList.remove("explorateur-feuille");
     document.body.classList.remove(CLASSE_ACTIF);
     document.body.classList.remove(CLASSE_PANNEAU_OUVERT);
+    this.plugin.restaurerNavigationNative();
+    this.plugin.majChrome();
   }
 
   async maj(force) {
@@ -2474,10 +2508,21 @@ class ExplorateurView extends ItemView {
     const sonde = document.createElement("div");
     sonde.style.cssText = "position:fixed;top:0;left:0;width:0;" +
       "visibility:hidden;pointer-events:none;" +
-      "padding-top:env(safe-area-inset-top, 0px)";
+      "padding-top:var(--safe-area-inset-top," +
+      "env(safe-area-inset-top, 0px));" +
+      "padding-bottom:var(--safe-area-inset-bottom," +
+      "env(safe-area-inset-bottom, 0px));" +
+      "margin-top:var(--native-header-inset, 0px);" +
+      "margin-bottom:var(--navbar-height, 0px);" +
+      "height:var(--mobile-toolbar-height, 0px)";
     document.body.appendChild(sonde);
-    const zoneSure = parseFloat(
-      getComputedStyle(sonde).paddingTop) || 0;
+    const styleSonde = getComputedStyle(sonde);
+    const zoneSure = parseFloat(styleSonde.paddingTop) || 0;
+    const zoneSureBas = parseFloat(styleSonde.paddingBottom) || 0;
+    const insetHautNatif = parseFloat(styleSonde.marginTop) || 0;
+    const hauteurBarreNative = Math.max(
+      parseFloat(styleSonde.marginBottom) || 0,
+      parseFloat(styleSonde.height) || 0);
     sonde.remove();
     const rectEntete = entete ? entete.getBoundingClientRect() : null;
     const groupeGauche = entete && entete.querySelector(
@@ -2492,7 +2537,10 @@ class ExplorateurView extends ItemView {
         ? groupeGauche.getBoundingClientRect().right : null,
       droiteEntete: groupeDroite
         ? groupeDroite.getBoundingClientRect().left : null,
-      zoneSure,
+      zoneSure, zoneSureBas, insetHautNatif, hauteurBarreNative,
+      chromeNative: document.body.classList
+        .contains("has-native-chrome"),
+      navNativeMasquee: this.plugin.navigationNativeMasquee(),
     });
     if (feuille) {
       feuille.style.setProperty("--decalage-haut-obsidian",
@@ -2508,8 +2556,10 @@ class ExplorateurView extends ItemView {
       gaucheEntete: this.geometrieHaut.gaucheEntete,
       droiteEntete: this.geometrieHaut.droiteEntete,
       zoneSureHaut: this.geometrieHaut.zoneSure,
-      chromeNative: document.body.classList
-        .contains("has-native-chrome") });
+      zoneSureBas: this.geometrieHaut.zoneSureBas,
+      insetBasNatif: this.geometrieHaut.insetBasNatif,
+      navNativeMasquee: this.geometrieHaut.navNativeMasquee,
+      chromeNative: this.geometrieHaut.chromeNative });
   }
 
   /* Géométrie clavier du document principal transmise à
@@ -2624,6 +2674,18 @@ class ExplorateurView extends ItemView {
          ouverte, voir majPanneauOuvert. */
       this.panneauOuvert = Boolean(data.fichier);
       this.plugin.majPanneauOuvert();
+    } else if (data.type === "explorateur:fermer") {
+      this.plugin.fermerExplorateur(this.leaf);
+    } else if (data.type === "explorateur:panneau-droit-git") {
+      this.plugin.ouvrirPanneauDroitGit();
+    } else if (data.type === "explorateur:menu") {
+      const rect = this.iframe.getBoundingClientRect();
+      const menu = new Menu();
+      this.plugin.remplirMenuExplorateur(menu, this.leaf);
+      menu.showAtPosition({
+        x: rect.left + (Number(data.x) || 0),
+        y: rect.top + (Number(data.y) || 0),
+      });
     } else if (data.type === "explorateur:ouvrir-note") {
       /* Sortie native : nouvel onglet, explorateur intact dessous,
          curseur à la section quand elle est nommée. Écriture
@@ -2830,6 +2892,8 @@ class ExplorateurPlugin extends Plugin {
     this.cacheCouvertures = new Map();
     this.dernieresDonnees = null;
     this.minuteur = null;
+    this.navMasqueeParNous = false;
+    this.navMasquageEchoue = false;
 
     this.registerView(VIEW_TYPE, (leaf) => new ExplorateurView(leaf, this));
     this.addRibbonIcon("book-open", "Ouvrir l'explorateur de lectures",
@@ -2837,7 +2901,28 @@ class ExplorateurPlugin extends Plugin {
     this.addCommand({
       id: "ouvrir",
       name: "Ouvrir l'explorateur de lectures",
+      icon: "book-open",
       callback: () => this.activerVue(),
+    });
+    /* Les deux commandes a mettre dans la barre de navigation
+       native, Reglages, Interface, Navigation, Ajouter une
+       commande : fermer proprement, panneau de droite Git. */
+    this.addCommand({
+      id: "fermer",
+      name: "Fermer l'explorateur",
+      icon: "x",
+      checkCallback: (verification) => {
+        const feuilles = this.app.workspace.getLeavesOfType(VIEW_TYPE);
+        if (!feuilles.length) return false;
+        if (!verification) this.fermerExplorateur(feuilles[0]);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "panneau-droit-git",
+      name: "Panneau de droite, onglet Git",
+      icon: "git-branch",
+      callback: () => this.ouvrirPanneauDroitGit(),
     });
     this.addSettingTab(new ReglagesTab(this.app, this));
 
@@ -2910,22 +2995,147 @@ class ExplorateurPlugin extends Plugin {
 
   majChrome() {
     this.majPanneauOuvert();
-    document.body.classList.toggle(CLASSE_ACTIF,
-      this.vueActiveEstExplorateur());
+    const actif = this.vueActiveEstExplorateur();
+    document.body.classList.toggle(CLASSE_ACTIF, actif);
+    if (actif) this.masquerNavigationNative();
+    else this.restaurerNavigationNative();
+  }
+
+  navigationNativeMasquee() {
+    return Boolean(this.navMasqueeParNous ||
+      document.body.classList.contains("is-hidden-nav"));
   }
 
   /*
-   * Une seule restauration défensive au chargement et au
-   * déchargement, pour défaire un masquage laissé par une
-   * ancienne version du plugin. Aucun masquage par API ici.
+   * Obsidian 1.16, interface native hors webview : aucune API
+   * publique pour masquer la barre du bas. Route interne
+   * mobileNavbar.hideNavigation, feature detectee, seulement
+   * quand notre vue est active, une tentative par activation,
+   * verifiee par la classe is-hidden-nav. Si ca ne prend pas,
+   * on n'insiste pas, aucun flash en boucle, et la geometrie
+   * reserve l'inset bas natif, notre navigation siege alors
+   * proprement au-dessus des boutons natifs. Restauration des
+   * que la vue n'est plus active, a la fermeture et au
+   * dechargement. A confirmer au doigt sur l'appareil, le
+   * comportement natif ne se prouve pas en emulation.
    */
+  masquerNavigationNative() {
+    if (!document.body.classList.contains("has-native-chrome")) return;
+    if (this.navMasqueeParNous || this.navMasquageEchoue) return;
+    if (document.body.classList.contains("is-hidden-nav")) return;
+    const barre = this.app.mobileNavbar;
+    if (!barre || typeof barre.hideNavigation !== "function") {
+      this.navMasquageEchoue = true;
+      return;
+    }
+    try {
+      barre.hideNavigation();
+    } catch (e) {
+      this.navMasquageEchoue = true;
+      return;
+    }
+    const verifier = () => {
+      if (!this.vueActiveEstExplorateur()) return;
+      if (document.body.classList.contains("is-hidden-nav")) {
+        this.navMasqueeParNous = true;
+        this.envoyerGeometrieToutesVues();
+      } else {
+        this.navMasquageEchoue = true;
+        this.envoyerGeometrieToutesVues();
+      }
+    };
+    if (document.body.classList.contains("is-hidden-nav")) verifier();
+    else window.setTimeout(verifier, 350);
+  }
+
+  envoyerGeometrieToutesVues() {
+    for (const feuille of
+        this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (feuille.view && feuille.view.appliquerGeometrieHaut) {
+        feuille.view.appliquerGeometrieHaut();
+        feuille.view.envoyerGeometrie();
+      }
+    }
+  }
+
   restaurerNavigationNative() {
+    this.navMasquageEchoue = false;
+    if (!this.navMasqueeParNous) return;
+    this.navMasqueeParNous = false;
     const barre = this.app.mobileNavbar;
     try {
       if (barre && typeof barre.restoreNavigation === "function") {
         barre.restoreNavigation();
       }
     } catch (e) { /* API interne absente ou changée, rien à faire. */ }
+  }
+
+  /* Quitter proprement : detach de la feuille, onClose fait le
+     menage et restaure la navigation native. Rouvrir par la
+     commande Ouvrir l'explorateur de lectures. */
+  fermerExplorateur(feuille) {
+    const cible = feuille ||
+      this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
+    this.restaurerNavigationNative();
+    if (cible && typeof cible.detach === "function") cible.detach();
+    this.majChrome();
+  }
+
+  remplirMenuExplorateur(menu, feuille) {
+    menu.addItem((item) => item
+      .setTitle("Fermer l'explorateur")
+      .setIcon("x")
+      .onClick(() => this.fermerExplorateur(feuille)));
+    menu.addItem((item) => item
+      .setTitle("Panneau de droite, onglet Git")
+      .setIcon("git-branch")
+      .onClick(() => this.ouvrirPanneauDroitGit()));
+  }
+
+  executerCommande(id) {
+    try {
+      const commandes = this.app.commands;
+      if (commandes &&
+          typeof commandes.executeCommandById === "function") {
+        return Boolean(commandes.executeCommandById(id));
+      }
+    } catch (e) { /* commande absente ou renommee. */ }
+    return false;
+  }
+
+  /*
+   * Panneau de droite sur l'onglet Git : feuille Git existante
+   * revelee si detectable, sinon commande du plugin Git si
+   * presente, sinon bascule du panneau de droite. Tout est
+   * feature detecte, aucun identifiant suppose obligatoire.
+   */
+  ouvrirPanneauDroitGit() {
+    const espace = this.app.workspace;
+    for (const type of ["git-view", "source-control",
+        "obsidian-git-view"]) {
+      const feuilles = espace.getLeavesOfType(type);
+      if (feuilles.length) {
+        const droite = espace.rightSplit;
+        if (droite && typeof droite.expand === "function") {
+          try { droite.expand(); } catch (e) { /* deja ouvert. */ }
+        }
+        espace.revealLeaf(feuilles[0]);
+        return;
+      }
+    }
+    for (const id of ["obsidian-git:open-git-view",
+        "obsidian-git:open-view", "git:open-view"]) {
+      if (this.executerCommande(id)) return;
+    }
+    const droite = espace.rightSplit;
+    if (droite && typeof droite.expand === "function" &&
+        droite.collapsed) {
+      try { droite.expand(); return; } catch (e) { /* repli. */ }
+    }
+    if (this.executerCommande("app:toggle-right-sidebar")) return;
+    if (droite && typeof droite.toggle === "function") {
+      try { droite.toggle(); } catch (e) { /* rien de plus. */ }
+    }
   }
 
   retirerBarres() {
@@ -3432,6 +3642,15 @@ class ReglagesTab extends PluginSettingTab {
           await this.plugin.sauverReglages();
         }));
     new Setting(containerEl)
+      .setName("Quitter et panneau Git")
+      .setDesc("Deux commandes a ajouter a la barre de " +
+        "navigation native, Reglages, Interface, Navigation, " +
+        "Ajouter une commande : Fermer l'explorateur, qui " +
+        "ferme proprement la vue et restaure les boutons " +
+        "natifs, et Panneau de droite, onglet Git. Elles sont " +
+        "aussi dans le menu Plus d'options de la vue et en " +
+        "boutons visibles dans l'explorateur.");
+    new Setting(containerEl)
       .setName("Diagnostic clavier")
       .setDesc("Rétrécissement clavier appris : " +
         (this.plugin.settings.clavierAppris
@@ -3446,8 +3665,9 @@ class ReglagesTab extends PluginSettingTab {
       .setDesc("Ajoute Google Books comme troisième source de " +
         "recherche et de couvertures, utile pour les éditions " +
         "françaises absentes d'Open Library. Ta clé personnelle, " +
-        "stockée seulement dans les réglages du plugin sur cet " +
-        "appareil, jamais dans le code. Vide : BnF et Open " +
+        "stockée en clair dans les réglages du plugin dans le " +
+        "vault, donc synchronisable, jamais dans le code. " +
+        "Vide : BnF et Open " +
         "Library seulement, comme avant. Création gratuite : " +
         "console.cloud.google.com, nouveau projet, activer " +
         "Books API, Identifiants, Créer une clé API, restreindre " +

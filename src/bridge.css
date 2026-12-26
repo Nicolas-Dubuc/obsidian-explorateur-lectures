@@ -16,12 +16,21 @@
    contenu defilant ne passe pas derriere les boutons.
    Heure et batterie natives au-dessus, jamais touchees. */
 :root{--haut-entete:62px;--bas-entete:112px;--zone-sure:54px;
-  --gauche-entete:64px;--droite-entete:286px}
+  --gauche-entete:64px;--droite-entete:286px;
+  --inset-bas-natif:82px;--zone-sure-bas:34px}
 .app{padding-top:calc(var(--bas-entete) + 8px)}
 body.vue-epoques .app{padding-top:0}
 .masque-haut{position:fixed;top:0;left:0;right:0;z-index:39;
-  height:calc(var(--bas-entete) + 4px);background:var(--fond);
+  height:calc(var(--bas-entete) + 4px);
+  background:rgba(35,38,41,.72);
+  backdrop-filter:blur(18px) saturate(1.2);
+  -webkit-backdrop-filter:blur(18px) saturate(1.2);
+  border-bottom:1px solid rgba(255,255,255,.06);
   pointer-events:none}
+@media (prefers-reduced-transparency:reduce){
+  .masque-haut{background:var(--fond);backdrop-filter:none;
+    -webkit-backdrop-filter:none}
+}
 @media (max-width:759px){
   .barre-outils{position:fixed;z-index:45;margin:0;padding:0;
     top:var(--haut-entete);
@@ -98,7 +107,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
   bottom:100%;height:18px;
   background:var(--carte);pointer-events:none}
 @media (max-width:759px){
-  .feuille{max-height:calc(100dvh - var(--zone-sure) - 4px);
+  .feuille{max-height:calc(100dvh - var(--bas-entete) - 8px);
     padding-top:6px;
     transition:transform .38s cubic-bezier(.2,.85,.25,1)}
   .entete-detail{top:0;padding:6px 0}
@@ -131,7 +140,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
    CSS : notre pilule siege alors au-dessus des boutons
    natifs. */
 @media (max-width:759px){
-  .app{padding-bottom:calc(var(--nav-bas) + 34px)}
+  .app{padding-bottom:calc(var(--nav-bas) + var(--inset-bas-natif) + 34px)}
   .navigation{left:14px;right:14px;
     bottom:calc(10px + env(safe-area-inset-bottom) * .45);
     padding:5px;border-radius:999px;
@@ -142,7 +151,9 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
     box-shadow:0 16px 40px rgba(0,0,0,.45)}
   .navigation button{min-height:52px;border-radius:999px}
   body.chrome-native .navigation{
-    bottom:calc(82px + env(safe-area-inset-bottom) * .45)}
+    bottom:calc(var(--inset-bas-natif) + 12px)}
+  body.chrome-native.nav-native-masquee .navigation{
+    bottom:calc(10px + env(safe-area-inset-bottom) * .45)}
 }
 .detail-couverture{position:relative}
 .couverture-cliquable{cursor:pointer;
@@ -272,7 +283,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
    68 px CSS, pastille Impressions d'environ 112 px, boîte
    grise séparée, placeholder enroulé et coupé sur deux
    lignes, flèche de 48 px. */
-.feuille{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.feuille{padding-bottom:calc(150px + var(--inset-bas-natif) + env(safe-area-inset-bottom))}
 .barre-ajout{position:fixed;left:10px;right:10px;z-index:75;
   will-change:transform;
   /* Monte au focus, jamais pendant le geste tactile, en
@@ -281,7 +292,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
      pointerdown deplacait la cible sous le doigt et cassait le
      premier toucher sur iOS, diagnostic v0.4.3. */
   transition:transform .25s cubic-bezier(.32,.72,0,1);
-  bottom:calc(8px + env(safe-area-inset-bottom));
+  bottom:calc(var(--inset-bas-natif) + 8px + env(safe-area-inset-bottom));
   background:var(--verre);border:1px solid var(--bord);
   border-radius:18px;padding:6px;
   backdrop-filter:blur(26px) saturate(1.08);
@@ -491,3 +502,35 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 /* Constellations v0.5.8 : hauteur calee sur l'en-tete reel pour
    finir au-dessus de la navigation, paragraphes juste dessous. */
 .constellation{height:clamp(420px,calc(100dvh - var(--bas-entete) - 236px),760px)}
+
+/* Obsidian 1.16 native : inset bas reserve, jamais de
+   chevauchement avec les boutons natifs hors webview. Si le
+   masquage interne est verifie, inset tombe a zero cote
+   plugin et tout redescend. L'inset natif inclut deja la
+   zone sure, on ne la rajoute pas. */
+body.chrome-native .barre-ajout{
+  bottom:calc(var(--inset-bas-natif) + 8px)}
+body.chrome-native .feuille{
+  padding-bottom:calc(150px + var(--inset-bas-natif))}
+body.chrome-native .ajout-panneau{
+  padding-bottom:calc(22px + var(--inset-bas-natif))}
+.actions-explorateur{position:fixed;right:14px;z-index:76;
+  bottom:calc(var(--inset-bas-natif) + 86px);
+  display:flex;flex-direction:column;gap:8px}
+body.detail-ouvert .actions-explorateur{
+  bottom:calc(var(--inset-bas-natif) + 142px)}
+body.retro-ouverte .actions-explorateur{display:none}
+.actions-explorateur button{width:44px;height:44px;padding:0;
+  border-radius:999px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(45,49,54,.68);color:var(--texte);
+  backdrop-filter:blur(30px) saturate(1.4);
+  -webkit-backdrop-filter:blur(30px) saturate(1.4);
+  box-shadow:0 12px 32px rgba(0,0,0,.42);cursor:pointer;
+  display:grid;place-items:center;
+  -webkit-tap-highlight-color:transparent}
+.actions-explorateur button:active{transform:scale(.94)}
+.actions-explorateur svg{width:20px;height:20px;display:block}
+@media (min-width:760px){
+  .actions-explorateur{bottom:24px}
+  body.detail-ouvert .actions-explorateur{bottom:24px}
+}

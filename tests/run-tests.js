@@ -33,10 +33,11 @@ class FauxOnglet {}
 class FauxSetting {}
 class FauxNotice {}
 class FauxModal { constructor(app){ this.app = app; } }
+class FauxMenu { addItem(){} showAtPosition(){} }
 const fauxObsidian = {
   Plugin: FauxPlugin, ItemView: FauxItemView,
   PluginSettingTab: FauxOnglet, Setting: FauxSetting, Notice: FauxNotice,
-  Modal: FauxModal,
+  Modal: FauxModal, Menu: FauxMenu,
   requestUrl: async () => ({
     status: 200, text: "", json: null, headers: {},
     arrayBuffer: new Uint8Array([
@@ -760,9 +761,10 @@ verifier("seul require : obsidian",
   requires.length === 1 && requires[0] === "obsidian",
   requires.join(", "));
 const stylesCss = fs.readFileSync(path.join(RACINE, "styles.css"), "utf-8");
-verifier("v0.5.12 : bas Obsidian toujours masqué, titre masqué, haut gardé",
+verifier("v0.5.13 : barre web masquée hors natif, titre masqué, haut gardé",
   mainJs.includes("explorateur-actif") &&
-  stylesCss.includes("body.explorateur-actif .mobile-navbar") &&
+  stylesCss.includes(
+    "body.is-phone:not(.has-native-chrome).explorateur-actif") &&
   stylesCss.includes(".view-header-title-container") &&
   !stylesCss.includes("body.explorateur-actif\n  .workspace-leaf.explorateur-feuille .view-header {") &&
   !mainJs.includes("pleinEcran"));
@@ -858,15 +860,17 @@ verifier("v0.5.12 : style compact permanent dans la rangée du haut",
   html.includes(".bouton-filtres{position:relative;min-height:34px") &&
   html.includes("justify-content:center") &&
   !html.includes("barres-masquees"));
-verifier("v0.5.12 : aucun flou dynamique, heure native intacte",
-  !html.includes("flou-haut") && !mainJs.includes("hideNavigation"));
+verifier("v0.5.13 : masque haut verre translucide, heure native intacte",
+  !html.includes("flou-haut") &&
+  html.includes("background:rgba(35,38,41,.72)") &&
+  html.includes("backdrop-filter:blur(18px) saturate(1.2)"));
 verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes("overflow-y:auto;overflow-x:hidden;max-width:100%") &&
   html.includes("gap:10px;margin:0 -8px 8px;padding:10px 0") &&
   html.includes(".bouton-rond.bouton-fermer{margin-left:auto;flex:0 0 auto;width:44px;height:44px}") &&
   html.includes(".entete-detail::before{content:\"\";position:absolute;left:-12px;right:-12px;") &&
   html.includes(".entete-detail{top:0;padding:6px 0}") &&
-  html.includes("max-height:calc(100dvh - var(--zone-sure) - 4px);") &&
+  html.includes("max-height:calc(100dvh - var(--bas-entete) - 8px);") &&
   20 - 8 === 12 && 402 - 12 - 22 === 368 &&
   geoCaptures.zoneSure + 4 === 58 &&
   html.includes(".collection-couvertures{display:flex;gap:8px;height:108px;margin:12px 0 10px;overflow-x:auto;"));
@@ -883,8 +887,8 @@ verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
    gauche dès x 18 environ, large d'environ 176 px, fin
    vers x 194, loin des icônes dès x 290. Barres visibles,
    barre à y 124 et contrôles à y 134, inchangés. */
-verifier("v0.2.8 : fiche montée juste sous la zone sûre, sans vide",
-  html.includes("max-height:calc(100dvh - var(--zone-sure) - 4px);") &&
+verifier("v0.5.13 : fiche sous l'inset natif du haut, sans chevauchement",
+  html.includes("max-height:calc(100dvh - var(--bas-entete) - 8px);") &&
   !html.includes("body.barres-masquees .feuille{") &&
   html.includes(".entete-detail{top:0;padding:6px 0}") &&
   !html.includes(".entete-detail{top:calc(var(--bas-entete) - 48px);") &&
@@ -895,8 +899,8 @@ verifier("v0.5.12 : rangée filtre centrée entre boutons, aucun chevauchement",
   geoCaptures.gaucheEntete + 6 === 70 &&
   geoCaptures.droiteEntete - 6 === 280 &&
   280 - 70 > 176);
-verifier("v0.5.12 : fiche fixe, en-tête retiré pendant le panneau",
-  html.includes(".feuille{max-height:calc(100dvh - var(--zone-sure) - 4px);") &&
+verifier("v0.5.13 : fiche fixe sous boutons natifs, en-tête web retiré",
+  html.includes(".feuille{max-height:calc(100dvh - var(--bas-entete) - 8px);") &&
   mainJs.includes("explorateur-panneau-ouvert") &&
   stylesCss.includes("body.explorateur-panneau-ouvert") &&
   geoCaptures.zoneSure + 4 === 58);
@@ -956,9 +960,37 @@ verifier("v0.5.12 : navigation pilule flottante verre, fixe en bas",
   html.includes("body.chrome-native .navigation") &&
   !html.includes("translateY(-78px)") &&
   mainJs.includes('type: "explorateur:geometrie"'));
-verifier("barre de statut préservée : aucun masquage natif de la navigation",
-  !mainJs.includes("hideNavigation") &&
-  mainJs.includes("restoreNavigation"));
+verifier("v0.5.13 : hideNavigation gardé, vérifié, restauré",
+  mainJs.includes("hideNavigation") &&
+  mainJs.includes("restoreNavigation") &&
+  mainJs.includes("is-hidden-nav") &&
+  mainJs.includes("has-native-chrome") &&
+  mainJs.includes("navMasquageEchoue"));
+const geoNative = internes.calculerGeometrieHaut(
+  { hautVue: 228, hautEntete: 62, basEntete: 112, zoneSure: 54,
+    gaucheEntete: 64, droiteEntete: 286, chromeNative: true,
+    insetHautNatif: 112, hauteurBarreNative: 52, zoneSureBas: 34 });
+const geoNativeMasquee = internes.calculerGeometrieHaut(
+  { basEntete: 112, chromeNative: true, navNativeMasquee: true });
+verifier("v0.5.13 : insets natifs réservés, zéro si masquage vérifié",
+  geoNative.basEntete === 112 && geoNative.insetBasNatif === 86 &&
+  geoNativeMasquee.insetBasNatif === 0 &&
+  html.includes("--inset-bas-natif:82px") &&
+  html.includes("body.chrome-native .navigation") &&
+  html.includes("bottom:calc(var(--inset-bas-natif) + 12px)") &&
+  html.includes("body.chrome-native .barre-ajout") &&
+  html.includes("bottom:calc(var(--inset-bas-natif) + 8px)"),
+  JSON.stringify(geoNative));
+verifier("v0.5.13 : deux commandes, fermer et panneau droit Git",
+  mainJs.includes('id: "fermer"') &&
+  mainJs.includes('name: "Fermer l\'explorateur"') &&
+  mainJs.includes('id: "panneau-droit-git"') &&
+  mainJs.includes('icon: "git-branch"') &&
+  mainJs.includes("onPaneMenu") &&
+  mainJs.includes("cible.detach()") &&
+  mainJs.includes("rightSplit") &&
+  html.includes("action-fermer-explorateur") &&
+  html.includes("action-panneau-git"));
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));

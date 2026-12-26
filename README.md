@@ -483,26 +483,40 @@ changement est bloqué avec explication. La fiche et les autres
 vues montrent la nouvelle couverture tout de suite, sans
 rechargement.
 
-## Chrome Obsidian, nouvel UI flottant
+## Chrome Obsidian 1.16, interface native
 
-Géométrie fixe, plus aucune logique monter descendre cacher
-selon le défilement. Quand l'explorateur est la vue active,
-les boutons du bas d'Obsidian sont toujours masqués et
-restaurés à la sortie, le titre Explorateur de lectures est
-masqué, et les boutons du haut d'Obsidian restent visibles.
-Les boutons filtre, livres et réinitialisation sont
-incorporés dans la rangée du haut, entre les deux groupes
-de boutons Obsidian, centre mesuré dans l'interface. Dans
-Regards, les 3 onglets Constellations, Époques et Tiers
-sont juste sous cette rangée. La navigation du bas de
-l'explorateur est une pilule flottante en verre dépoli, à
-l'image des boutons Obsidian. La fiche d'un livre reste à
-position fixe juste sous la barre de statut, l'en-tête
-Obsidian se retire pendant qu'elle est ouverte. Heure et
-batterie, natives, jamais masquées. La rétrospective passe
-en plein écran bord à bord. Si l'interface native rend les
-boutons hors de la webview, le CSS ne peut pas les masquer,
-la pilule de navigation siège alors au-dessus.
+Depuis Obsidian 1.16, les boutons du haut et du bas sont
+rendus nativement, hors de la webview : aucun CSS de plugin
+ne peut les masquer ni les restyler. Le plugin réserve donc
+leurs insets, lus depuis les variables Obsidian
+`--native-header-inset`, `--safe-area-inset-top`,
+`--safe-area-inset-bottom`, `--navbar-height` et
+`--mobile-toolbar-height`, et place son contenu, sa fiche,
+sa barre d'ajout et sa navigation hors de ces zones. Le
+haut est une bande de verre anthracite translucide, les
+boutons filtre siègent entre les groupes natifs du haut,
+et dans Regards les 3 onglets Constellations, Époques et
+Tiers sont juste sous cette rangée.
+
+Quand l'explorateur est la vue active, le plugin tente de
+masquer la barre native du bas par la route interne
+`mobileNavbar.hideNavigation`, vérifiée par la classe
+`is-hidden-nav` et toujours restaurée à la sortie, à la
+fermeture et au déchargement. Si le masquage ne prend pas,
+aucune insistance : l'inset bas reste réservé et la
+navigation de l'explorateur siège proprement au-dessus des
+boutons natifs. Heure et batterie, natives, jamais
+masquées. Ce comportement natif se confirme sur l'appareil,
+pas en émulation.
+
+Deux commandes sont pensées pour la barre de navigation
+native, Réglages, Interface, Navigation, Ajouter une
+commande : « Fermer l'explorateur », qui ferme proprement
+la vue et restaure les boutons natifs, et « Panneau de
+droite, onglet Git », qui révèle la feuille Git si elle
+existe, sinon bascule le panneau de droite. Elles sont
+aussi dans le menu Plus d'options de la vue et en boutons
+visibles en verre dans l'explorateur.
 
 ## Installation
 
