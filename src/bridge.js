@@ -2317,9 +2317,9 @@
      seuls les boutons en verre flottent sur le contenu. */
   /* Deux actions visibles, les memes que les commandes a
      mettre dans la barre native : fermer proprement, panneau
-     de droite Git. Pilule fusionnee en haut a droite, sous
-     la Dynamic Island, dans la rangee reservee aux pilules,
-     pour laisser la navigation du bas pleine largeur. */
+     de droite Git. Pilule fusionnee a droite du dock pouce,
+     meme rangee utilitaire que les filtres, au-dessus de la
+     zone native du bas, navigation pleine largeur dessous. */
   var actionsExplorateur = document.createElement("div");
   actionsExplorateur.className = "actions-explorateur";
   actionsExplorateur.setAttribute("role", "group");
@@ -2349,12 +2349,12 @@
       envoyer({type: "explorateur:panneau-droit-git"});
     });
 
-  /* Chrome UI, v0.5.20. Tap dans le vide quand les boutons
-     sont caches : ils apparaissent. Defilement : ils
-     disparaissent en fondu. Tap vide quand ils sont deja
-     affiches : rien, pour ne pas creer la fenetre ou le
-     tap suivant, vise sur X ou Git, revele et heurte les
-     boutons natifs Obsidian (video du 26 dec. 2026).
+  /* Chrome UI, v0.5.21 dock pouce. Tap dans le vide bascule
+     les boutons, defilement les masque en fondu. Aucun
+     controle essentiel ne vit dans les zones natives haut
+     ou bas, donc l'apparition des boutons Obsidian ne peut
+     plus intercepter le tap suivant (video du 26 dec. 2026,
+     boutons du haut pas cliquables malgre la v0.5.20).
      Cartes, liens, boutons, champs, constellation, fiche,
      panneaux et clavier ne declenchent jamais le
      basculement. Le chat de fiche reste toujours visible.
@@ -2453,8 +2453,8 @@
       if(cibleVideChrome(geste.cible)) fermerPanneauFiltres();
       return;
     }
-    if(cibleVideChrome(geste.cible) && !chromeUiVisible){
-      definirChromeUi(true);
+    if(cibleVideChrome(geste.cible)){
+      definirChromeUi(!chromeUiVisible);
     }
   }, true);
   document.addEventListener("pointercancel", function(){

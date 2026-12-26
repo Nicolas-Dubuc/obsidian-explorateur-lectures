@@ -487,26 +487,27 @@ rechargement.
 
 Depuis Obsidian 1.16, les boutons du haut et du bas sont
 rendus nativement, hors de la webview : aucun CSS de plugin
-ne peut les masquer ni les restyler. L'explorateur garde
-son positionnement bas, pilules sous la Dynamic Island et
-navigation près du bas, avec seulement une marge de coin
-de 18 px en bas et 14 px sur les côtés pour dégager la
-courbure des coins de l'iPhone. Aucune réserve complète
-pour les boutons natifs ne remonte le chat de fiche ni la
-navigation. Dans Regards, les 3 onglets Constellations,
-Époques et Tiers sont juste sous la rangée des pilules.
-Le chrome de l'explorateur apparaît au tap dans le vide
-quand il est caché et disparaît au défilement, en fondu.
-Un tap dans le vide quand il est déjà affiché ne fait rien,
-pour que le tap suivant sur Git ou Fermer passe au premier
-coup,
-sans toucher aux cartes, aux liens, à la fiche ni au
-clavier.
+ne peut les masquer ni les restyler, et un tap peut les
+révéler par-dessus la vue. Après plusieurs correctifs de
+positionnement en haut, le redesign v0.5.21 sort donc tout
+contrôle essentiel des zones natives : un dock au pouce,
+au-dessus de la zone native du bas, porte la navigation,
+la pilule filtres à gauche avec ses badges, la pilule Git
+et Fermer à droite, et dans Regards le segment
+Constellations, Époques, Tiers juste au-dessus. Le haut ne
+garde que le contenu, sous la Dynamic Island. Les clics du
+dock passent au premier tap, que les boutons Obsidian
+soient masqués ou révélés. Un tap dans le vide bascule le
+dock, le défilement le masque, en fondu, sans toucher aux
+cartes, aux liens, à la fiche ni au clavier. Le chat de
+fiche garde sa marge de coin de 18 px en bas et 14 px sur
+les côtés, pour dégager la courbure des coins de l'iPhone.
 
 Quand l'explorateur est la vue active, le plugin masque
-les boutons natifs par la route interne
+aussi les boutons natifs par la route interne
 `mobileNavbar.hideNavigation`, vérifiée par la classe
-`is-hidden-nav`. Si un tap les révèle, ils sont remasqués
+`is-hidden-nav`, en meilleur effort seulement : le dock
+n'en dépend plus. Si un tap les révèle, ils sont remasqués
 après un court délai, avec un plafond de tentatives par
 fenêtre pour ne jamais clignoter en boucle. Tout est
 restauré à la sortie, à la fermeture et au déchargement.
@@ -514,22 +515,11 @@ Heure et batterie, natives, jamais masquées. Ce
 comportement natif se confirme sur l'appareil, pas en
 émulation.
 
-La bande du haut est 100 % transparente, sans fond, bordure
-ni flou de bande : seuls les boutons en verre flottent sur le
-contenu qui défile dessous. À gauche, filtres, compte de
-livres et réinitialisation forment une seule pilule, chiffres
-en petites pastilles au coin comme les badges iOS, badge de
-filtres masqué à zéro. À droite, Git et Fermer forment une
-seule pilule dans la même rangée que les filtres, sous
-les boutons natifs du haut. Les variables de
-thème Obsidian, fond, texte, accent et modale, teintent le
-verre, les menus et notices restent natifs, le document et
-la fenêtre de chaque élément sont utilisés, et la
-transparence ou le mouvement réduits du système sont
-respectés. La zone sûre du haut tient compte de la Dynamic
-Island : les contrôles siègent sous l'îlot central,
-pilule filtres à gauche, actions
-à droite, aucun bouton ni texte important sous l'îlot.
+Les variables de thème Obsidian, fond, texte, accent et
+modale, teintent le verre, les menus et notices restent
+natifs, le document et la fenêtre de chaque élément sont
+utilisés, et la transparence ou le mouvement réduits du
+système sont respectés.
 
 Deux commandes sont pensées pour la barre de navigation
 native, Réglages, Interface, Navigation, Ajouter une
@@ -538,7 +528,7 @@ la vue et restaure les boutons natifs, et « Panneau de
 droite, onglet Git », qui révèle la feuille Git si elle
 existe, sinon bascule le panneau de droite. Elles sont
 aussi dans le menu Plus d'options de la vue et en boutons
-visibles en verre dans l'explorateur.
+visibles en verre dans le dock.
 
 ## Installation
 

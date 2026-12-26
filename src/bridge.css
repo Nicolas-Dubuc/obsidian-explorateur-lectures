@@ -30,38 +30,66 @@
      remonter le chat ni la navigation. */
   --haut-chrome-ui:var(--haut-controles);
   --marge-coin:18px;
-  --bas-chrome-ui:var(--marge-coin)}
-.app{padding-top:calc(var(--bas-reserve) + 62px)}
-html{scroll-padding-top:calc(var(--bas-reserve) + 62px)}
-.app section,.app article{scroll-margin-top:calc(var(--bas-reserve) + 62px)}
+  --bas-chrome-ui:var(--marge-coin);
+  /* Redesign v0.5.21, dock pouce : aucun controle essentiel
+     dans les zones natives haut y62-114 et bas y795-852.
+     Le dock vit au-dessus de la zone native du bas, reserve
+     88 px, donc clics independants de l'apparition native.
+     Navigation bas du dock, pilules utilitaires au-dessus,
+     segment Regards au-dessus des pilules. Le haut ne garde
+     que le contenu sous la Dynamic Island. */
+  --reserve-natif-bas:88px;
+  --dock-bas:var(--reserve-natif-bas);
+  --dock-utilitaire-bas:calc(var(--dock-bas) + 74px);
+  --dock-segment-bas:calc(var(--dock-utilitaire-bas) + 56px)}
+.app{padding-top:calc(var(--bas-reserve) + 8px)}
+html{scroll-padding-top:calc(var(--bas-reserve) + 8px)}
+.app section,.app article{scroll-margin-top:calc(var(--bas-reserve) + 8px)}
 body.vue-epoques .app{padding-top:0}
 @media (max-width:759px){
   /* Pilule filtres ancree au bord gauche de l'ecran, sous
      l'ilot, jamais au groupe natif mesure : sa position ne
      depend plus d'insets possiblement faux. */
-  .barre-outils{position:fixed;z-index:45;margin:0;padding:0;
-    top:var(--haut-chrome-ui);left:14px;right:auto;width:auto;
+  .barre-outils{position:fixed;z-index:60;margin:0;padding:0;
+    top:auto;bottom:var(--dock-utilitaire-bas);
+    left:14px;right:auto;width:auto;
     height:46px;
     display:flex;align-items:flex-start;justify-content:flex-start;
     pointer-events:none}
   .barre-outils .barre-permanente{height:auto;justify-content:flex-start}
   .barre-outils .actions-filtres{pointer-events:auto}
-  .barre-outils .panneau-filtres{position:absolute;top:calc(100% + 10px);
+  .barre-outils .panneau-filtres{position:absolute;top:auto;
+    bottom:calc(100% + 10px);
     left:0;transform:none;
     width:min(374px,calc(100vw - 28px));pointer-events:none}
   .barre-outils .panneau-filtres.ouvert{pointer-events:auto}
   .barre-outils .panneau-contenu{margin-top:0;
-    max-height:calc(100dvh - var(--haut-chrome-ui) - 56px -
-      var(--bas-chrome-ui) - 76px);
+    max-height:calc(100dvh - var(--dock-utilitaire-bas) -
+      var(--bas-reserve) - 76px);
     overflow-y:auto}
   /* Regards : le gabarit place sa barre a y62 pleine largeur,
      on la remet dans la rangee sous les boutons natifs. */
-  body.vue-regards .barre-outils{top:var(--haut-chrome-ui);
-    left:14px;width:auto}
+  body.vue-regards .barre-outils{top:auto;
+    bottom:var(--dock-utilitaire-bas);left:14px;width:auto}
   body.vue-regards .panneau-contenu{
-    max-height:calc(100dvh - var(--haut-chrome-ui) - 56px -
-      var(--bas-chrome-ui) - 76px)}
+    max-height:calc(100dvh - var(--dock-utilitaire-bas) -
+      var(--bas-reserve) - 76px)}
   body.vue-encours .barre-outils{display:none}
+  /* Panneau filtres du dock : carte verre qui s'ouvre vers
+     le haut, recherche lisible, icone a taille normale. */
+  .barre-outils .panneau-contenu{background:var(--verre);
+    border:1px solid rgba(255,255,255,.14);border-radius:20px;
+    padding:14px;backdrop-filter:blur(30px) saturate(1.35);
+    -webkit-backdrop-filter:blur(30px) saturate(1.35);
+    box-shadow:0 18px 45px rgba(0,0,0,.52)}
+  .champ-recherche{display:flex;align-items:center;gap:8px;
+    border:1px solid var(--bord);border-radius:12px;
+    background:rgba(29,32,35,.92);padding:0 12px;margin-bottom:12px}
+  .champ-recherche svg{width:18px;height:18px;flex:0 0 auto;
+    color:var(--turq-pale)}
+  .champ-recherche input{flex:1;min-width:0;border:0;
+    background:transparent;color:var(--texte);font:inherit;
+    font-size:16px;min-height:45px;outline:none}
 }
 @media (min-width:760px){
   .barre-outils{top:calc(var(--bas-reserve) + 4px)}
@@ -71,16 +99,22 @@ body.vue-epoques .app{padding-top:0}
    Constellations Epoques Tiers juste en dessous, contenu
    sous les onglets, aucun controle derriere un autre. */
 .segment-regards{top:calc(var(--haut-chrome-ui) + 58px)}
-body.vue-regards .app{padding-top:calc(var(--haut-chrome-ui) + 116px)}
+body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 8px)}
 body.vue-epoques .app{padding-top:0}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
-  top:calc(var(--haut-chrome-ui) + 116px);height:74px;padding-top:14px}
+  top:calc(var(--bas-reserve) + 8px);height:74px;padding-top:14px}
+@media (max-width:759px){
+  .segment-regards{top:auto;bottom:var(--dock-segment-bas);
+    left:14px;right:14px;z-index:60}
+  body.vue-regards .app{padding-bottom:calc(var(--dock-segment-bas) + 84px)}
+}
 .chrono-entete-place{position:static;height:74px;
   visibility:hidden;pointer-events:none}
 .chrono-scene{scroll-padding-top:74px}
-#vue-epoques.active{margin-top:calc(var(--haut-chrome-ui) + 190px);
-  height:calc(100dvh - var(--haut-chrome-ui) - 286px)}
+#vue-epoques.active{margin-top:calc(var(--bas-reserve) + 82px);
+  height:calc(100dvh - var(--bas-reserve) -
+    var(--dock-segment-bas) - 126px)}
 
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
@@ -151,9 +185,9 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
    boutons Obsidian sont masques et remasques cote plugin,
    aucune reserve native ne la remonte. */
 @media (max-width:759px){
-  .app{padding-bottom:calc(var(--nav-bas) + var(--bas-chrome-ui) + 34px)}
-  .navigation{left:14px;right:14px;
-    bottom:var(--bas-chrome-ui);
+  .app{padding-bottom:calc(var(--dock-utilitaire-bas) + 80px)}
+  .navigation{left:14px;right:14px;z-index:60;
+    bottom:var(--dock-bas);
     padding:5px;border-radius:999px;
     border:1px solid rgba(255,255,255,.14);
     background:color-mix(in srgb,var(--obsidian-modal-background,#2d3136) 72%,transparent);
@@ -163,9 +197,9 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
   .navigation button{min-height:52px;border-radius:999px}
   body.chrome-native .navigation,
   body.chrome-native.nav-native-masquee .navigation{
-    bottom:var(--bas-chrome-ui)}
-  /* Navigation pleine largeur, cinq labels lisibles :
-     Git et Fermer vivent en haut a droite, plus ici. */
+    bottom:var(--dock-bas)}
+  /* Navigation pleine largeur, cinq labels lisibles,
+     au-dessus de la zone native du bas. */
   body.pont-actif .navigation{left:14px;right:14px}
   body.pont-actif .navigation button{font-size:10.5px;
     letter-spacing:-.02em;padding-left:0;padding-right:0;
@@ -517,7 +551,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 
 /* Constellations v0.5.8 : hauteur calee sur l'en-tete reel pour
    finir au-dessus de la navigation, paragraphes juste dessous. */
-.constellation{height:clamp(420px,calc(100dvh - var(--haut-chrome-ui) - 186px),760px)}
+.constellation{height:clamp(360px,calc(100dvh - var(--bas-reserve) - var(--dock-segment-bas) - 120px),760px)}
 
 /* Obsidian 1.16 native : pas de reserve d'inset, Nicolas
    ne veut pas voir les boutons natifs, le plugin les
@@ -528,11 +562,11 @@ body.chrome-native .feuille{
   padding-bottom:calc(172px + var(--marge-coin))}
 body.chrome-native .ajout-panneau{
   padding-bottom:calc(42px + var(--marge-coin))}
-/* Git et Fermer fusionnes en haut a droite, sous l'ilot,
-   meme rangee v0.5.16 que les filtres, la navigation du
-   bas garde toute la largeur. */
-.actions-explorateur{position:fixed;right:14px;z-index:76;
-  top:var(--haut-chrome-ui);bottom:auto;
+/* Git et Fermer fusionnes a droite du dock pouce, meme
+   rangee utilitaire que les filtres a gauche, navigation
+   pleine largeur juste en dessous. */
+.actions-explorateur{position:fixed;right:14px;z-index:60;
+  top:auto;bottom:var(--dock-utilitaire-bas);
   display:flex;flex-direction:row;gap:0;padding:3px;
   border-radius:999px;border:1px solid rgba(255,255,255,.14);
   background:color-mix(in srgb,var(--obsidian-modal-background,#2d3136) 72%,transparent);color:var(--obsidian-text-normal,var(--texte));
@@ -553,10 +587,10 @@ body.retro-ouverte .actions-explorateur{display:none}
 .actions-explorateur button:active{transform:scale(.94);
   background:rgba(255,255,255,.08)}
 .actions-explorateur svg{width:20px;height:20px;display:block}
-/* Chrome UI, v0.5.20 : tap dans le vide pour montrer
-   filtres, Git, Fermer, segment Regards et navigation
-   quand ils sont caches, defilement pour les masquer.
-   Tap vide quand ils sont affiches : rien.
+/* Chrome UI, v0.5.21 dock pouce : tap dans le vide bascule
+   filtres, Git, Fermer, segment Regards et navigation,
+   defilement les masque. Aucun controle essentiel dans
+   les zones natives, clics independants de leur apparition.
    Fondu et glissement doux, aucun saut de contenu, les
    zones haut et bas restent reservees dans les deux etats.
    Le chat de fiche ne fait pas partie de ce chrome. */
@@ -568,25 +602,13 @@ body.retro-ouverte .actions-explorateur{display:none}
   body.chrome-ui-cachee .actions-explorateur,
   body.chrome-ui-cachee .segment-regards{
     opacity:0;visibility:hidden;pointer-events:none;
-    transform:translateY(-14px)}
+    transform:translateY(14px)}
   body.chrome-ui-cachee .barre-outils .actions-filtres,
   body.chrome-ui-cachee .barre-outils .panneau-filtres{
     pointer-events:none}
   body.chrome-ui-cachee .navigation{
     opacity:0;visibility:hidden;pointer-events:none;
     transform:translateY(18px)}
-  /* Boutons Obsidian visibles : pilules et segment
-     descendent tout de suite sous leur zone, y 62 a 114,
-     donc cliquables au premier tap, et reviennent des le
-     remasquage confirme par is-hidden-nav. */
-  body.nav-native-bloquante .barre-outils,
-  body.nav-native-bloquante .actions-explorateur,
-  body.nav-native-bloquante .segment-regards{
-    transform:translateY(58px)}
-  body.nav-native-bloquante.chrome-ui-cachee .barre-outils,
-  body.nav-native-bloquante.chrome-ui-cachee .actions-explorateur,
-  body.nav-native-bloquante.chrome-ui-cachee .segment-regards{
-    transform:translateY(44px)}
 }
 @media (prefers-reduced-transparency:reduce){
   .navigation,.actions-explorateur{background:var(--carte);

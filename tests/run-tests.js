@@ -456,10 +456,10 @@ verifier("v0.3.6 : placeholder suit le toggle, focus préservé",
   html.includes('["pointerdown", "mousedown"]') &&
   !html.includes("majDestination();\n        champ.focus();") &&
   !html.includes("majDestination();\n        champ.blur();"));
-verifier("v0.5.12 : Époques filtrable, filtre dans la rangée du haut",
+verifier("v0.5.21 : Époques filtrable, filtre dans le dock pouce",
   html.includes("chronologie(liste)") &&
   !html.includes("chronologie(LIVRES)") &&
-  html.includes("top:var(--haut-chrome-ui);left:14px") &&
+  html.includes("bottom:var(--dock-utilitaire-bas)") &&
   html.includes("function majCompteurVisibles()") &&
   html.includes('vueActive === "epoques"'));
 verifier("v0.3.5 : toggle sans vol de focus, clavier préservé",
@@ -577,10 +577,10 @@ verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
   html.includes("data-relire=") && !html.includes("micro-toggle") &&
   html.includes('editerChampDirect(livre, "tier"') &&
   !html.includes("micro-etiquettes"));
-verifier("v0.5.12 : Regards inversé, filtre en haut, 3 onglets dessous",
-  html.includes(".segment-regards{top:calc(var(--haut-chrome-ui) + 58px)}") &&
-  html.includes("body.vue-regards .app{padding-top:calc(var(--haut-chrome-ui) + 116px)}") &&
-  html.includes("top:var(--haut-chrome-ui)") &&
+verifier("v0.5.21 : Regards dans le dock, segment au-dessus des pilules",
+  html.includes(".segment-regards{top:auto;bottom:var(--dock-segment-bas)") &&
+  html.includes("body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 8px)}") &&
+  html.includes("bottom:var(--dock-utilitaire-bas)") &&
   !html.includes("barres-masquees"));
 verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
   html.includes("body.vue-regards .citation-entete{display:none}") &&
@@ -774,10 +774,10 @@ verifier("stabilité : géométrie constante, aucun décalage ni transition de m
   !stylesCss.includes("display: none") &&
   stylesCss.includes("opacity: 0 !important") &&
   stylesCss.includes("visibility: hidden !important"));
-verifier("v0.5.12 : géométrie mesurée, filtre entre boutons du haut",
+verifier("v0.5.21 : géométrie mesurée, contenu sous ilot, dock bas",
   html.includes("--haut-entete:62px;--bas-entete:112px") &&
   html.includes("--gauche-entete:64px;--droite-entete:286px") &&
-  html.includes(".app{padding-top:calc(var(--bas-reserve) + 62px)}") &&
+  html.includes(".app{padding-top:calc(var(--bas-reserve) + 8px)}") &&
   html.includes("left:14px;right:auto;width:auto") &&
   html.includes("explorateur:geometrie") &&
   mainJs.includes("appliquerGeometrieHaut") &&
@@ -916,7 +916,7 @@ verifier("v0.5.12 : boutons filtre dans la bande d'en-tête",
 verifier("v0.5.12 : plafond citation retiré, filtre fixe en haut",
   !html.includes("cap-citation") &&
   !html.includes("calculerCapCitation") &&
-  html.includes("top:var(--haut-chrome-ui)"));
+  html.includes("bottom:var(--dock-utilitaire-bas)"));
 verifier("v0.3.1 : couverture entiere cliquable, crayon sans cercle",
   html.includes("couverture-cliquable") &&
   html.includes('zoneCouverture.setAttribute("role", "button")') &&
@@ -1011,7 +1011,7 @@ verifier("v0.5.15 : Dynamic Island, controles sous ilot central",
   html.includes("--zone-sure:59px") &&
   html.includes("--ilot-bas:calc(var(--zone-sure) - 11px)") &&
   html.includes("--haut-controles:max(62px,var(--haut-entete),calc(var(--ilot-bas) + 14px))") &&
-  html.includes("scroll-padding-top:calc(var(--bas-reserve) + 62px)") &&
+  html.includes("scroll-padding-top:calc(var(--bas-reserve) + 8px)") &&
   59 - 11 + 14 === 62 && 62 > 48);
 const geoFausse = internes.calculerGeometrieHaut(
   { hautVue: 0, hautEntete: 0, basEntete: 50, zoneSure: 0,
@@ -1023,11 +1023,11 @@ verifier("v0.5.16 : insets faux a zero, planchers Dynamic Island",
   geoFausse.basEntete === 112 &&
   html.includes("--haut-controles:max(62px") &&
   html.includes("--bas-reserve:max(112px") &&
-  html.includes("top:var(--haut-chrome-ui);left:14px") &&
+  html.includes("bottom:var(--dock-utilitaire-bas)") &&
   html.includes("body.pont-actif .navigation{left:14px;right:14px}") &&
   !html.includes("body.pont-actif .navigation{right:112px}") &&
   html.includes(".actions-explorateur{position:fixed;right:14px") &&
-  html.includes("top:var(--haut-chrome-ui);bottom:auto"),
+  html.includes("top:auto;bottom:var(--dock-utilitaire-bas)"),
   JSON.stringify(geoFausse));
 verifier("v0.5.17 : chrome UI tap vide, scroll masque",
   html.includes("function definirChromeUi(visible)") &&
@@ -1053,13 +1053,19 @@ verifier("v0.5.18 : positions v0.5.16, coins, remasquage natif",
   mainJs.includes("annulerRemasquageNavigation") &&
   geoNative.insetBasNatif === 0 &&
   874 - 18 === 856 && 62 + 46 === 108);
-verifier("v0.5.20 : deux frames, reprises, repli pilules",
+verifier("v0.5.21 : deux frames, reprises, dock hors zones natives",
   mainJs.includes("planifierMasquageDeuxFrames") &&
   mainJs.includes("executerMasquageNavigation") &&
   mainJs.includes("navNativeBloquante") &&
   !mainJs.includes("planifierMasquageNavigation(300)") &&
-  html.includes("nav-native-bloquante") &&
-  html.includes("body.nav-native-bloquante .barre-outils"));
+  html.includes("--reserve-natif-bas:88px") &&
+  html.includes("--dock-utilitaire-bas:calc(var(--dock-bas) + 74px)") &&
+  html.includes("--dock-segment-bas:calc(var(--dock-utilitaire-bas) + 56px)") &&
+  !html.includes("body.nav-native-bloquante .barre-outils") &&
+  !html.includes("transform:translateY(58px)") &&
+  874 - 88 - 62 === 724 && 724 < 795 &&
+  874 - 162 - 46 === 666 && 666 > 114 &&
+  874 - 218 - 44 === 612 && 612 > 114);
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));
@@ -1918,9 +1924,8 @@ async function testChromeNatif() {
   verifier("v0.5.20 : aucun doublon natif Git X",
     !mainJs.includes('addAction("x"') &&
     !mainJs.includes('addAction("git-branch"'));
-  verifier("v0.5.20 : tap vide affiche seulement",
-    html.includes("cibleVideChrome(geste.cible) && !chromeUiVisible") &&
-    !html.includes("definirChromeUi(!chromeUiVisible)"));
+  verifier("v0.5.21 : tap vide bascule le dock",
+    html.includes("definirChromeUi(!chromeUiVisible)"));
 }
 
 testsAjout().then(testChromeNatif).then(() => {
