@@ -143,8 +143,11 @@ fermer le clavier. La barre se place au-dessus du clavier selon la
 géométrie mesurée par le plugin dans le document principal, car
 l'iframe ne voit pas le clavier iOS. Taper, envoyer, le paragraphe s'ajoute en fin de la
 section visée, avant le titre suivant, sans jamais réécrire le
-texte existant. Le fichier est relu au moment d'écrire, une
-citation reçoit le préfixe de bloc Markdown à chaque ligne, une
+texte existant. Le fichier est relu au moment d'écrire. En
+destination Citations, une seule ligne est le texte exact cité
+et reçoit le préfixe de bloc Markdown. Un commentaire séparé du
+texte cité par Entrée ou une ligne vide reste en texte normal,
+seul le texte cité reçoit le préfixe, une
 section absente est créée, le brouillon reste dans le champ si
 l'envoi échoue, et un bouton Annuler retire le bloc exact inséré
 pendant quelques secondes, seulement s'il est inchangé.
@@ -224,14 +227,19 @@ insère le wikilien exact sans fermer le clavier. Échap ferme les
 suggestions.
 
 Dans la boîte rapide, Entrée envoie, comme la touche retour
-iOS et le bouton flèche. Maj+Entrée insère un saut de ligne,
-pour une citation multiligne. Quand l'autocomplete est ouvert,
+iOS et le bouton flèche, sauf en destination Citations : là,
+Entrée sépare le commentaire du texte exact cité, le bouton
+flèche envoie, et un double Entrée à la fin envoie aussi une
+fois le commentaire et la citation présents. Maj+Entrée insère
+toujours un saut de ligne. Quand l'autocomplete est ouvert,
 Entrée choisit la suggestion au lieu d'envoyer.
 
 Dans Constellations, un toggle compact bascule entre Thèmes
 et Livres, sous le titre de la vue. Aucun cadre autour du ciel :
 les ronds tournent constamment et lentement, comme des planètes
-en orbite. Les nœuds les plus liés restent près du centre, les
+en orbite. Seuls les nœuds avec au moins un lien réel orbitent,
+les liens forts restent turquoise et le rouge est réservé à la
+sélection. Les nœuds les plus liés restent près du centre, les
 autres sortent parfois de l'écran puis reviennent. Chaque nœud
 à l'écran montre son étiquette, avec un fondu aux bords. Aucun
 pincement ni déplacement manuel, le défilement vertical reste

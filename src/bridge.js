@@ -914,6 +914,9 @@
           : "Réponse quand la question arrivera")
         : edition.destination === "Citations"
           ? "Écris ta citation" : "Écris ton impression";
+      champ.setAttribute("enterkeyhint",
+        !termine && !aVenir && edition.destination === "Citations"
+          ? "enter" : "send");
       champ.disabled = termine && !intro;
       champ.setAttribute("aria-label", champ.placeholder);
     }
@@ -940,14 +943,29 @@
     });
     champ.addEventListener("input", majChamp);
     installerAutocomplete(champ, barre, livre);
-    /* Entree envoie, comme le bouton fleche et la touche retour
-       iOS. Maj+Entree garde le saut de ligne, pour une citation
-       multiligne. Autocomplete ouvert : son handler, installe
+    /* Entree envoie, sauf en destination Citations ou elle separe
+       le commentaire du texte cite : commentaire, Entree, texte
+       exact, puis bouton fleche ou double Entree a la fin envoie.
+       Une ligne vide entre les deux marche aussi, le double Entree
+       n'envoie qu'une fois le commentaire et la citation presents,
+       ou apres une ligne vide finale. Maj+Entree garde toujours le
+       saut de ligne. Autocomplete ouvert : son handler, installe
        avant celui-ci, choisit la suggestion et preventDefault,
        on ne fait rien. Composition IME : jamais d'envoi. */
     champ.addEventListener("keydown", function(e){
       if(e.key !== "Enter" || e.shiftKey || e.isComposing ||
          e.keyCode === 229 || e.defaultPrevented) return;
+      var citation = !termine && !aVenir &&
+        edition.destination === "Citations";
+      if(citation){
+        var aLaFin = champ.selectionStart === champ.value.length &&
+          champ.selectionEnd === champ.value.length;
+        var lignesPleines = champ.value.split("\n")
+          .filter(function(l){ return l.trim(); }).length;
+        var doubleEntree = aLaFin && champ.value.endsWith("\n") &&
+          (lignesPleines >= 2 || champ.value.endsWith("\n\n"));
+        if(!doubleEntree) return;
+      }
       e.preventDefault();
       if(!envoyerBouton.disabled) envoyerBouton.click();
     });

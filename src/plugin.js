@@ -498,8 +498,9 @@ function appliquerEditionCorps(contenu, sections) {
  * ou une citation, jamais réécrire. L'ajout relit le fichier au
  * moment d'écrire, trouve la fin actuelle de la section visée,
  * avant le titre suivant, et n'ajoute que le nouveau paragraphe.
- * Une citation reçoit le préfixe de bloc Markdown à chaque ligne,
- * convention des Good quotes. Section absente : elle est créée à
+ * Une citation seule reçoit le préfixe de bloc Markdown. Avec un
+ * commentaire séparé par Entrée ou une ligne vide, le commentaire
+ * reste en texte normal et seul le texte cité reçoit le préfixe. Section absente : elle est créée à
  * la fin. Le bloc exact inséré est retourné pour l'annulation,
  * qui ne retire que ce bloc, seulement s'il est encore là tel quel.
  */
@@ -541,8 +542,27 @@ function blocAjout(texte, citation) {
     throw erreur;
   }
   if (!citation) return propre;
-  return propre.split("\n")
+  /* Citation de la boite rapide, convention confirmee par Nicolas :
+     une seule ligne, c'est le texte exact cite, prefixe >.
+     Deux parties separees par Entree ou une ligne vide, la premiere
+     est son commentaire en texte normal, la deuxieme le texte exact
+     cite, chaque ligne prefixee >. Exemples :
+       Vraiment bonne citation sur le plaisir
+       Texte exact cite
+     devient commentaire plain, puis > Texte exact cite. */
+  const prefixer = (bloc) => bloc.split("\n")
     .map((ligne) => ligne.trim() ? "> " + ligne : ">").join("\n");
+  const paragraphes = propre.split(/\n[ \t]*\n+/);
+  if (paragraphes.length >= 2) {
+    return paragraphes[0].trim() + "\n" +
+      prefixer(paragraphes.slice(1).join("\n\n").trim());
+  }
+  const lignes = propre.split("\n");
+  if (lignes.length >= 2) {
+    return lignes[0].trim() + "\n" +
+      prefixer(lignes.slice(1).join("\n").trim());
+  }
+  return prefixer(propre);
 }
 
 function ajouterASection(contenu, nom, texte, citation, instantane) {

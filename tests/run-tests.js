@@ -299,12 +299,28 @@ verifier("ajout : texte existant jamais réécrit",
   ajoutImp.contenu.endsWith(
     noteInventee.slice(noteInventee.indexOf("## Good quotes"))));
 const ajoutCit = internes.ajouterASection(
-  noteInventee, "Good quotes", "Ligne une.\nLigne deux.", true);
-verifier("ajout : citation préfixée bloc Markdown à chaque ligne",
-  ajoutCit.bloc === "> Ligne une.\n> Ligne deux." &&
+  noteInventee, "Good quotes",
+  "Vraiment bonne citation sur le plaisir\nTexte exact cité", true);
+verifier("ajout citation : commentaire plain, texte exact préfixé",
+  ajoutCit.bloc ===
+    "Vraiment bonne citation sur le plaisir\n> Texte exact cité" &&
   ajoutCit.contenu.includes(
-    "> Citation inventée assez longue.\n\n> Ligne une.\n" +
-    "> Ligne deux.\n\n## Final note"));
+    "> Citation inventée assez longue.\n\n" +
+    "Vraiment bonne citation sur le plaisir\n> Texte exact cité" +
+    "\n\n## Final note"));
+verifier("ajout citation : ligne vide sépare aussi commentaire et cité",
+  internes.ajouterASection(noteInventee, "Good quotes",
+    "Vraiment bonne citation sur le plaisir\n\nTexte exact cité",
+    true).bloc ===
+    "Vraiment bonne citation sur le plaisir\n> Texte exact cité");
+verifier("ajout citation : une seule ligne, texte exact préfixé",
+  internes.ajouterASection(noteInventee, "Good quotes",
+    "Texte exact cité", true).bloc === "> Texte exact cité");
+verifier("ajout citation : cité multiligne, chaque ligne préfixée",
+  internes.ajouterASection(noteInventee, "Good quotes",
+    "Commentaire inventé\nLigne citée une.\nLigne citée deux.",
+    true).bloc ===
+    "Commentaire inventé\n> Ligne citée une.\n> Ligne citée deux.");
 const sansSection = "---\ntitle: X\n---\n\n## Contexte\n\nY\n";
 const ajoutCree = internes.ajouterASection(
   sansSection, "Impressions", "Nouvelle impression.", false);
@@ -1256,12 +1272,25 @@ function httpSimule(routes) {
     html.includes("data-livre-noeud") &&
     html.includes("constellationLivre") &&
     html.includes("liensEntrants"));
-  verifier("v0.5.10 boîte rapide : Entrée envoie, Maj+Entrée ligne",
+  verifier("v0.5.11 citations : Entrée sépare, double Entrée envoie",
     html.includes('enterkeyhint="send"') &&
+    html.includes('edition.destination === "Citations"') &&
+    html.includes('? "enter" : "send"') &&
+    html.includes("var doubleEntree = aLaFin") &&
+    html.includes("lignesPleines >= 2") &&
     html.includes('e.key !== "Enter" || e.shiftKey') &&
     html.includes("e.isComposing") &&
     html.includes("e.defaultPrevented") &&
     html.includes("envoyerBouton.click()"));
+  verifier("v0.5.11 constellation : liens réels, rouge à la sélection",
+    html.includes("entreesLiees") &&
+    html.includes("degres.get(e.id) > 0") &&
+    html.includes(
+      ".constellation .lien-theme.fort{stroke:rgba(69,214,208,.58)}") &&
+    html.includes(
+      ".constellation .lien-theme.selection{stroke:rgba(229,138,168,.88)}") &&
+    !html.includes(".lien-theme.fort{stroke:rgba(229,138,168") &&
+    !html.includes('class="halo"'));
   verifier("v0.5.7 autocomplete : nouveau thème dès le déclencheur",
     html.includes('action: "nouveau-theme"') &&
     html.includes("Nouveau thème…") &&
