@@ -804,7 +804,7 @@ function calculerGeometrieHaut(mesures) {
     return isFinite(n) ? Math.max(0, Math.min(max, n)) : defaut;
   };
   const decalage = borner(mesures && mesures.hautVue, 320, 106);
-  const zoneSure = borner(mesures && mesures.zoneSure, 90, 54);
+  const zoneSure = borner(mesures && mesures.zoneSure, 90, 59);
   const basEntete = Math.max(zoneSure,
     borner(mesures && mesures.basEntete, 240, 112));
   const hautEntete = Math.min(basEntete,

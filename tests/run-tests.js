@@ -580,7 +580,7 @@ verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
 verifier("v0.5.12 : Regards inversé, filtre en haut, 3 onglets dessous",
   html.includes(".segment-regards{top:calc(var(--bas-entete) + 8px)}") &&
   html.includes("body.vue-regards .app{padding-top:calc(var(--bas-entete) + 66px)}") &&
-  html.includes("top:var(--haut-entete)") &&
+  html.includes("top:var(--haut-controles)") &&
   !html.includes("barres-masquees"));
 verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
   html.includes("body.vue-regards .citation-entete{display:none}") &&
@@ -801,7 +801,7 @@ verifier("géométrie haut : bornes et défauts sans mesure",
   geoBornes.decalage === 320 && geoBornes.basEntete === 240 &&
   geoBornes.zoneSure === 90 && geoBornes.gaucheEntete === 64 &&
   geoDefauts.decalage === 106 && geoDefauts.basEntete === 112 &&
-  geoDefauts.hautEntete === 62 && geoDefauts.zoneSure === 54);
+  geoDefauts.hautEntete === 62 && geoDefauts.zoneSure === 59);
 /* Captures du 21 déc. 2026 au soir : fiche, en-tête vers y 125
    barres visibles, texte sale au-dessus jusqu'à la feuille vers
    y 55 ; Époques, livre flottant y 105 à 175, frise sous y 194
@@ -916,7 +916,7 @@ verifier("v0.5.12 : boutons filtre dans la bande d'en-tête",
 verifier("v0.5.12 : plafond citation retiré, filtre fixe en haut",
   !html.includes("cap-citation") &&
   !html.includes("calculerCapCitation") &&
-  html.includes("top:var(--haut-entete)"));
+  html.includes("top:var(--haut-controles)"));
 verifier("v0.3.1 : couverture entiere cliquable, crayon sans cercle",
   html.includes("couverture-cliquable") &&
   html.includes('zoneCouverture.setAttribute("role", "button")') &&
@@ -1007,6 +1007,12 @@ verifier("v0.5.14 : doc win, variables theme, menu natif, reduced",
   html.includes("prefers-reduced-transparency:reduce") &&
   html.includes("prefers-reduced-motion:reduce") &&
   html.includes("color-mix(in srgb,var(--obsidian-modal-background"));
+verifier("v0.5.15 : Dynamic Island, controles sous ilot central",
+  html.includes("--zone-sure:59px") &&
+  html.includes("--ilot-bas:calc(var(--zone-sure) - 11px)") &&
+  html.includes("--haut-controles:max(var(--haut-entete),calc(var(--ilot-bas) + 14px))") &&
+  html.includes("scroll-padding-top:calc(var(--bas-entete) + 8px)") &&
+  59 - 11 + 14 === 62 && 62 > 48);
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));

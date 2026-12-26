@@ -519,7 +519,10 @@ thème Obsidian, fond, texte, accent et modale, teintent le
 verre, les menus et notices restent natifs, le document et
 la fenêtre de chaque élément sont utilisés, et la
 transparence ou le mouvement réduits du système sont
-respectés.
+respectés. La zone sûre du haut tient compte de la Dynamic
+Island : les contrôles siègent sous l'îlot central, pilule
+filtres à gauche, actions à droite en bas, aucun bouton ni
+texte important sous l'îlot.
 
 Deux commandes sont pensées pour la barre de navigation
 native, Réglages, Interface, Navigation, Ajouter une

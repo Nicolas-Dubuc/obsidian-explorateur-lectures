@@ -16,17 +16,21 @@
    bordure, aucun flou de bande, le contenu defile dessous
    et seuls les boutons en verre portent leur lisibilite.
    Heure et batterie natives au-dessus, jamais touchees. */
-:root{--haut-entete:62px;--bas-entete:112px;--zone-sure:54px;
+:root{--haut-entete:62px;--bas-entete:112px;--zone-sure:59px;
+  --ilot-bas:calc(var(--zone-sure) - 11px);
+  --haut-controles:max(var(--haut-entete),calc(var(--ilot-bas) + 14px));
   --gauche-entete:64px;--droite-entete:286px;
   --inset-bas-natif:82px;--zone-sure-bas:34px}
 .app{padding-top:calc(var(--bas-entete) + 8px)}
+html{scroll-padding-top:calc(var(--bas-entete) + 8px)}
+.app section,.app article{scroll-margin-top:calc(var(--bas-entete) + 8px)}
 body.vue-epoques .app{padding-top:0}
 @media (max-width:759px){
   .barre-outils{position:fixed;z-index:45;margin:0;padding:0;
-    top:var(--haut-entete);
+    top:var(--haut-controles);
     left:calc(var(--gauche-entete) + 6px);
     right:calc(100vw - var(--droite-entete) + 6px);
-    height:calc(var(--bas-entete) - var(--haut-entete));
+    height:calc(var(--bas-entete) - var(--haut-controles));
     display:flex;align-items:center;justify-content:flex-start;
     pointer-events:none}
   .barre-outils .barre-permanente{height:auto;justify-content:flex-start}
