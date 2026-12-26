@@ -1053,9 +1053,9 @@ verifier("v0.5.18 : positions v0.5.16, coins, remasquage natif",
   mainJs.includes("annulerRemasquageNavigation") &&
   geoNative.insetBasNatif === 0 &&
   874 - 18 === 856 && 62 + 46 === 108);
-verifier("v0.5.19 : remasquage natif immediat, repli pilules",
-  mainJs.includes("remasquerNavigationImmediate") &&
-  mainJs.includes("planifierDeplacementPilules") &&
+verifier("v0.5.20 : deux frames, reprises, repli pilules",
+  mainJs.includes("planifierMasquageDeuxFrames") &&
+  mainJs.includes("executerMasquageNavigation") &&
   mainJs.includes("navNativeBloquante") &&
   !mainJs.includes("planifierMasquageNavigation(300)") &&
   html.includes("nav-native-bloquante") &&
@@ -1843,11 +1843,12 @@ async function testsAjout() {
 }
 
 
-/* Timeline chrome natif v0.5.19 : un tap revele les boutons
-   Obsidian a la hauteur de nos pilules. Le remasquage doit
-   partir dans le callback de l'observateur, sans minuteur,
-   sinon le tap suivant est intercepte. Repli : si le natif
-   reste visible, les pilules descendent sous sa zone. */
+/* Timeline chrome natif v0.5.20, video du 26 dec. 2026 :
+   tap vide masque nos boutons et revele les natifs, tap
+   suivant sur X intercepte. Pattern Dynamic Views : delai
+   de deux frames, verification is-hidden-nav, reprises
+   bornees, pilules deplacees tout de suite, liberation a
+   la sortie. Tap vide affiche seulement, scroll masque. */
 async function testChromeNatif() {
   const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
   function fauxChrome(auMasquage) {
@@ -1864,7 +1865,8 @@ async function testChromeNatif() {
       restoreNavigation() {},
     } };
     instance.vueActiveEstExplorateur = () => true;
-    instance.documentPrincipal = () => ({ body });
+    instance.documentPrincipal = () => ({ body,
+      querySelector: () => null });
     instance.envoyerGeometrieToutesVues = () => {};
     instance.navMasqueeParNous = true;
     globalThis.MutationObserver = class {
@@ -1880,39 +1882,45 @@ async function testChromeNatif() {
   }
   {
     const f = fauxChrome((classes) => classes.add("is-hidden-nav"));
-    const t0 = Date.now();
     f.reveler();
-    const delai = f.appels.length ? f.appels[0] - t0 : -1;
-    verifier("v0.5.19 timeline : remasquage immediat au tap",
-      f.appels.length === 1 && delai >= 0 && delai < 50 &&
-      f.classes.has("is-hidden-nav") &&
-      !f.instance.navNativeBloquante,
-      "delai " + delai + " ms, avant 300 ms");
+    verifier("v0.5.20 timeline : pilules deplacees tout de suite",
+      f.instance.navNativeBloquante === true && f.appels.length === 0);
+    await attendre(80);
+    verifier("v0.5.20 timeline : masquage apres deux frames",
+      f.appels.length === 1 && f.classes.has("is-hidden-nav"));
+    await attendre(220);
+    verifier("v0.5.20 timeline : retour des pilules au remasquage",
+      f.instance.navNativeBloquante === false);
+    f.instance.restaurerNavigationNative();
+  }
+  {
+    let essais = 0;
+    const f = fauxChrome((classes) => {
+      essais += 1;
+      if (essais >= 2) classes.add("is-hidden-nav");
+    });
+    f.reveler();
+    await attendre(900);
+    verifier("v0.5.20 timeline : reprise si appel ignore",
+      f.appels.length >= 2 && f.classes.has("is-hidden-nav") &&
+      f.instance.navNativeBloquante === false,
+      f.appels.length + " appels");
     f.instance.restaurerNavigationNative();
   }
   {
     const f = fauxChrome(() => {});
     f.reveler();
-    await attendre(220);
-    verifier("v0.5.19 timeline : natif bloque, pilules deplacees",
-      f.instance.navNativeBloquante === true);
-    f.classes.add("is-hidden-nav");
-    f.instance.observateurChromeNatif.cb();
-    verifier("v0.5.19 timeline : retour des pilules au remasquage",
-      f.instance.navNativeBloquante === false);
     f.instance.restaurerNavigationNative();
-    await attendre(250);
+    await attendre(120);
+    verifier("v0.5.20 timeline : liberation a la sortie",
+      f.appels.length === 0);
   }
-  {
-    const f = fauxChrome((classes) => classes.add("is-hidden-nav"));
-    f.instance.navTentativesMasquage =
-      Array.from({ length: 12 }, () => Date.now());
-    f.reveler();
-    verifier("v0.5.19 timeline : plafond anti-boucle",
-      f.appels.length === 0 &&
-      Boolean(f.instance.navRemasquageMinuteur));
-    f.instance.restaurerNavigationNative();
-  }
+  verifier("v0.5.20 : aucun doublon natif Git X",
+    !mainJs.includes('addAction("x"') &&
+    !mainJs.includes('addAction("git-branch"'));
+  verifier("v0.5.20 : tap vide affiche seulement",
+    html.includes("cibleVideChrome(geste.cible) && !chromeUiVisible") &&
+    !html.includes("definirChromeUi(!chromeUiVisible)"));
 }
 
 testsAjout().then(testChromeNatif).then(() => {

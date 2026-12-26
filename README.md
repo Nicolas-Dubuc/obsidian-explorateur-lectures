@@ -496,7 +496,10 @@ pour les boutons natifs ne remonte le chat de fiche ni la
 navigation. Dans Regards, les 3 onglets Constellations,
 Époques et Tiers sont juste sous la rangée des pilules.
 Le chrome de l'explorateur apparaît au tap dans le vide
-et disparaît à un autre tap ou au défilement, en fondu,
+quand il est caché et disparaît au défilement, en fondu.
+Un tap dans le vide quand il est déjà affiché ne fait rien,
+pour que le tap suivant sur Git ou Fermer passe au premier
+coup,
 sans toucher aux cartes, aux liens, à la fiche ni au
 clavier.
 

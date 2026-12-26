@@ -2447,13 +2447,12 @@ class ExplorateurView extends ItemView {
   }
 
   async onOpen() {
-    /* Actions natives : en 1.16 elles rejoignent le menu Plus
-       d'options, les memes commandes sont ajoutables a la barre
-       de navigation native par l'utilisateur. */
-    this.addAction("x", "Fermer l'explorateur",
-      () => this.plugin.fermerExplorateur(this.leaf));
-    this.addAction("git-branch", "Panneau de droite, onglet Git",
-      () => this.plugin.ouvrirPanneauDroitGit());
+    /* Pas d'addAction Git/X : en 1.16, Obsidian les affiche
+       dans sa pilule native du haut, en double de nos boutons
+       en verre, et le X natif intercepte le tap destine au
+       notre (video du 26 dec. 2026). Les commandes restent
+       disponibles et ajoutables a la barre native par
+       l'utilisateur, le menu Plus d'options les porte aussi. */
     const conteneur = this.contentEl;
     conteneur.empty();
     conteneur.addClass("explorateur-lectures-vue");
@@ -3070,16 +3069,17 @@ class ExplorateurPlugin extends Plugin {
       } else if (this.navMasqueeParNous ||
           this.navReveleeParUtilisateur) {
         /* Tap qui revele les boutons Obsidian : ils vivent a
-           la meme hauteur que nos pilules du haut, y 62, et
-           interceptent les taps tant qu'ils sont visibles.
-           Le delai de 300 ms de la v0.5.18 bloquait donc le
-           tap suivant. Remasquage immediat, dans ce callback
-           d'observateur, avant le prochain tap humain, avec
-           plafond anti-boucle. Si le natif reste visible
-           malgre tout, les pilules descendent sous sa zone
-           apres 140 ms pour rester cliquables. */
+           la meme hauteur que nos pilules du haut, y 62.
+           Video du 26 dec. 2026 : le remasquage immediat de
+           la v0.5.19 etait ignore pendant le toucher, la
+           barre native restait plus d'une seconde. Pattern
+           Dynamic Views : delai de deux frames, verification
+           is-hidden-nav, reprises bornees, liberation a la
+           sortie. En attendant, pilules deplacees tout de
+           suite sous la zone native, cliquables au premier
+           tap, aucun fenetre d'interception. */
         this.navReveleeParUtilisateur = true;
-        this.planifierDeplacementPilules();
+        this.navNativeBloquante = true;
         this.remasquerNavigationImmediate();
       } else {
         return;
@@ -3091,84 +3091,79 @@ class ExplorateurPlugin extends Plugin {
   }
 
   annulerRemasquageNavigation() {
-    if (!this.navRemasquageMinuteur) return;
-    winDe(this.documentPrincipal().body)
-      .clearTimeout(this.navRemasquageMinuteur);
-    this.navRemasquageMinuteur = null;
-  }
-
-  /*
-   * Remasquage immediat, sans minuteur : le callback de
-   * l'observateur tourne en micro-tache apres le changement
-   * de classe, donc avant le prochain tap. Anti-boucle : au
-   * plus 12 tentatives par fenetre de 10 s en immediat, ce
-   * qui couvre des taps repetes mais arrete un cycle
-   * revele-remasque automatique. Au-dela, tentative espacee
-   * et pilules deplacees sous la zone native, cliquables.
-   */
-  remasquerNavigationImmediate() {
-    const maintenant = Date.now();
-    this.navTentativesMasquage = (this.navTentativesMasquage || [])
-      .filter((t) => maintenant - t < 10000);
-    if (this.navTentativesMasquage.length >= 12) {
-      this.planifierMasquageNavigation(0);
-      return;
-    }
-    this.annulerRemasquageNavigation();
-    this.masquerNavigationNative();
-  }
-
-  /*
-   * Repli si le remasquage immediat ne prend pas : apres
-   * 140 ms de natif encore visible, les pilules du haut
-   * descendent sous la zone des boutons Obsidian, classe
-   * nav-native-bloquante cote iframe, et reviennent des
-   * que le natif se remasque. Dans le cas normal, remasque
-   * en une frame, le minuteur est annule avant de tirer et
-   * rien ne bouge.
-   */
-  planifierDeplacementPilules() {
-    if (this.navDeplacementMinuteur || this.navNativeBloquante) return;
+    this.navGenerationMasquage =
+      (this.navGenerationMasquage || 0) + 1;
     const win = winDe(this.documentPrincipal().body);
-    this.navDeplacementMinuteur = win.setTimeout(() => {
-      this.navDeplacementMinuteur = null;
-      if (!this.vueActiveEstExplorateur() ||
-          this.navigationNativeMasquee()) return;
-      this.navNativeBloquante = true;
-      this.envoyerGeometrieToutesVues();
-    }, 140);
+    for (const minuteur of this.navMinuteursMasquage || []) {
+      win.clearTimeout(minuteur);
+    }
+    this.navMinuteursMasquage = [];
+    this.navRemasquageMinuteur = null;
+    this.navDeplacementMinuteur = null;
+  }
+
+  /*
+   * Interruptions a ne pas combattre : modale, menu, tiroir
+   * lateral ou clavier ouvert. On garde les pilules deplacees
+   * et on re-verifie plus tard, seulement si la vue reste
+   * active. holdNavigation et onScroll sont ecartes : le
+   * premier suspend le masquage au defilement jusqu'au
+   * prochain toucher, le second rendrait la main au
+   * defilement natif, contraire a l'absence visee.
+   */
+  interruptionChromeNative() {
+    const doc = this.documentPrincipal();
+    if (doc.querySelector &&
+        doc.querySelector(".modal-container, .menu, " +
+          ".workspace-drawer.is-open")) return true;
+    const win = winDe(doc.body);
+    const vv = win && win.visualViewport;
+    return Boolean(vv && win.innerHeight &&
+      win.innerHeight - vv.height > 120);
+  }
+
+  planifierMasquageNavigation(delai, tentative) {
+    const generation = this.navGenerationMasquage || 0;
+    const win = winDe(this.documentPrincipal().body);
+    const minuteur = win.setTimeout(() => {
+      this.navMinuteursMasquage =
+        (this.navMinuteursMasquage || [])
+          .filter((m) => m !== minuteur);
+      if (generation !== (this.navGenerationMasquage || 0)) return;
+      this.executerMasquageNavigation(tentative || 0);
+    }, Math.max(0, delai || 0));
+    this.navMinuteursMasquage = this.navMinuteursMasquage || [];
+    this.navMinuteursMasquage.push(minuteur);
+    this.navRemasquageMinuteur = minuteur;
+  }
+
+  /*
+   * Deux frames avant hideNavigation, comme Dynamic Views :
+   * appeler pendant le toucher ou le changement de classe
+   * coute un recalcul et peut etre ignore par Obsidian.
+   */
+  planifierMasquageDeuxFrames(tentative) {
+    const generation = this.navGenerationMasquage || 0;
+    const win = winDe(this.documentPrincipal().body);
+    const partir = () => {
+      if (generation !== (this.navGenerationMasquage || 0)) return;
+      this.executerMasquageNavigation(tentative || 0);
+    };
+    if (win && typeof win.requestAnimationFrame === "function") {
+      win.requestAnimationFrame(() =>
+        win.requestAnimationFrame(partir));
+    } else {
+      this.planifierMasquageNavigation(32, tentative);
+    }
+  }
+
+  remasquerNavigationImmediate() {
+    this.navNativeBloquante = true;
+    this.planifierMasquageDeuxFrames(0);
   }
 
   annulerDeplacementPilules() {
-    if (this.navDeplacementMinuteur) {
-      winDe(this.documentPrincipal().body)
-        .clearTimeout(this.navDeplacementMinuteur);
-      this.navDeplacementMinuteur = null;
-    }
     this.navNativeBloquante = false;
-  }
-
-  /*
-   * Anti-boucle des tentatives espacees : au plus 12 par
-   * fenetre de 10 s. Si Obsidian re-revele immediatement
-   * apres chaque masquage, on espace la suivante au lieu de
-   * clignoter, et les pilules deplacees restent cliquables.
-   */
-  planifierMasquageNavigation(delai) {
-    if (this.navRemasquageMinuteur) return;
-    const win = winDe(this.documentPrincipal().body);
-    const maintenant = Date.now();
-    this.navTentativesMasquage = (this.navTentativesMasquage || [])
-      .filter((t) => maintenant - t < 10000);
-    let attente = delai || 0;
-    if (this.navTentativesMasquage.length >= 12) {
-      attente = Math.max(attente,
-        10000 - (maintenant - this.navTentativesMasquage[0]));
-    }
-    this.navRemasquageMinuteur = win.setTimeout(() => {
-      this.navRemasquageMinuteur = null;
-      this.masquerNavigationNative();
-    }, attente);
   }
 
   /*
@@ -3176,49 +3171,98 @@ class ExplorateurPlugin extends Plugin {
    * publique pour masquer les boutons. Route interne
    * mobileNavbar.hideNavigation, feature detectee, seulement
    * quand notre vue est active, verifiee par is-hidden-nav.
-   * Toujours masques dans la vue : si un tap les revele,
-   * l'observateur remasque immediatement, plafond
-   * anti-boucle, jamais un flash en boucle. Restauration des que la vue n'est plus
-   * active, a la fermeture et au dechargement.
+   * Absence complete autant que possible : delai de deux
+   * frames, verification, reprises a 250, 600 et 1200 ms si
+   * Obsidian ignore l'appel pendant un toucher, plafond
+   * anti-boucle, liberation des minuteurs a la sortie.
+   * Restauration des que la vue n'est plus active, a la
+   * fermeture et au dechargement.
    */
   masquerNavigationNative() {
     if (!this.vueActiveEstExplorateur()) return;
-    if (!this.documentPrincipal().body.classList.contains("has-native-chrome")) return;
+    if (!this.documentPrincipal().body.classList
+        .contains("has-native-chrome")) return;
     if (this.navigationNativeMasquee()) {
       this.navMasqueeParNous = true;
       this.navReveleeParUtilisateur = false;
       this.navMasquageEchoue = false;
       this.annulerRemasquageNavigation();
+      this.annulerDeplacementPilules();
+      return;
+    }
+    this.navNativeBloquante = true;
+    this.planifierMasquageDeuxFrames(0);
+  }
+
+  executerMasquageNavigation(tentative) {
+    if (!this.vueActiveEstExplorateur()) return;
+    if (!this.documentPrincipal().body.classList
+        .contains("has-native-chrome")) return;
+    if (this.navigationNativeMasquee()) {
+      this.navMasqueeParNous = true;
+      this.navReveleeParUtilisateur = false;
+      this.navMasquageEchoue = false;
+      this.annulerDeplacementPilules();
+      this.envoyerGeometrieToutesVues();
+      return;
+    }
+    if (this.interruptionChromeNative()) {
+      this.navNativeBloquante = true;
+      this.planifierMasquageNavigation(700, tentative);
+      this.envoyerGeometrieToutesVues();
+      return;
+    }
+    const maintenant = Date.now();
+    this.navTentativesMasquage = (this.navTentativesMasquage || [])
+      .filter((t) => maintenant - t < 10000);
+    if (this.navTentativesMasquage.length >= 12) {
+      this.navNativeBloquante = true;
+      this.planifierMasquageNavigation(
+        Math.max(250, 10000 - (maintenant -
+          this.navTentativesMasquage[0])), 0);
+      this.envoyerGeometrieToutesVues();
       return;
     }
     const barre = this.app.mobileNavbar;
     if (!barre || typeof barre.hideNavigation !== "function") {
       this.navMasquageEchoue = true;
+      this.navNativeBloquante = true;
+      this.envoyerGeometrieToutesVues();
       return;
     }
-    this.navTentativesMasquage = this.navTentativesMasquage || [];
-    this.navTentativesMasquage.push(Date.now());
+    this.navTentativesMasquage.push(maintenant);
     try {
       barre.hideNavigation();
     } catch (e) {
       this.navMasquageEchoue = true;
-      this.planifierMasquageNavigation(150);
-      return;
     }
-    const verifier = () => {
-      if (!this.vueActiveEstExplorateur()) return;
+    const generation = this.navGenerationMasquage || 0;
+    const win = winDe(this.documentPrincipal().body);
+    const minuteur = win.setTimeout(() => {
+      this.navMinuteursMasquage =
+        (this.navMinuteursMasquage || [])
+          .filter((m) => m !== minuteur);
+      if (generation !== (this.navGenerationMasquage || 0) ||
+          !this.vueActiveEstExplorateur()) return;
       if (this.navigationNativeMasquee()) {
         this.navMasqueeParNous = true;
         this.navReveleeParUtilisateur = false;
         this.navMasquageEchoue = false;
+        this.annulerDeplacementPilules();
       } else {
         this.navMasquageEchoue = true;
-        this.planifierMasquageNavigation(150);
+        this.navNativeBloquante = true;
+        const delais = [250, 600, 1200];
+        if (tentative < delais.length) {
+          this.planifierMasquageNavigation(
+            delais[tentative], tentative + 1);
+        }
       }
       this.envoyerGeometrieToutesVues();
-    };
-    if (this.navigationNativeMasquee()) verifier();
-    else winDe(this.documentPrincipal().body).setTimeout(verifier, 140);
+    }, 180);
+    this.navMinuteursMasquage = this.navMinuteursMasquage || [];
+    this.navMinuteursMasquage.push(minuteur);
+    this.envoyerGeometrieToutesVues();
   }
 
   envoyerGeometrieToutesVues() {

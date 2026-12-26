@@ -2349,13 +2349,16 @@
       envoyer({type: "explorateur:panneau-droit-git"});
     });
 
-  /* Chrome UI a la logique native, v0.5.17. Tap dans le
-     vide sans rien activer : filtres, Git, Fermer, segment
-     Regards et navigation apparaissent. Autre tap vide ou
-     defilement : ils disparaissent en fondu. Cartes, liens,
-     boutons, champs, constellation, fiche, panneaux et
-     clavier ne declenchent jamais le basculement. Le chat
-     de fiche reste toujours visible. Mobile seulement. */
+  /* Chrome UI, v0.5.20. Tap dans le vide quand les boutons
+     sont caches : ils apparaissent. Defilement : ils
+     disparaissent en fondu. Tap vide quand ils sont deja
+     affiches : rien, pour ne pas creer la fenetre ou le
+     tap suivant, vise sur X ou Git, revele et heurte les
+     boutons natifs Obsidian (video du 26 dec. 2026).
+     Cartes, liens, boutons, champs, constellation, fiche,
+     panneaux et clavier ne declenchent jamais le
+     basculement. Le chat de fiche reste toujours visible.
+     Mobile seulement. */
   var chromeUiVisible = true;
   function conteneursChromeUi(){
     return [document.querySelector(".barre-outils"),
@@ -2450,8 +2453,8 @@
       if(cibleVideChrome(geste.cible)) fermerPanneauFiltres();
       return;
     }
-    if(cibleVideChrome(geste.cible)){
-      definirChromeUi(!chromeUiVisible);
+    if(cibleVideChrome(geste.cible) && !chromeUiVisible){
+      definirChromeUi(true);
     }
   }, true);
   document.addEventListener("pointercancel", function(){
