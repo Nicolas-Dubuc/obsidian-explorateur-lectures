@@ -2304,16 +2304,15 @@
      gabarit en tête de « Ensuite dans tes notes », visible seulement
      quand le pont est là. Délégation, car la liste est re-rendue. */
   document.body.classList.add("pont-actif");
-  /* Masque de la bande d'en-tete, voir bridge.css. */
-  var masqueHaut = document.createElement("div");
-  masqueHaut.className = "masque-haut";
-  masqueHaut.setAttribute("aria-hidden", "true");
-  document.body.appendChild(masqueHaut);
+  /* Bande du haut 100 % transparente : aucun element de fond,
+     seuls les boutons en verre flottent sur le contenu. */
   /* Deux actions visibles, les memes que les commandes a
      mettre dans la barre native : fermer proprement, panneau
      de droite Git. Au-dessus de l'inset bas natif reserve. */
   var actionsExplorateur = document.createElement("div");
   actionsExplorateur.className = "actions-explorateur";
+  actionsExplorateur.setAttribute("role", "group");
+  actionsExplorateur.setAttribute("aria-label", "Actions de l\'explorateur");
   actionsExplorateur.innerHTML =
     '<button type="button" id="action-panneau-git" ' +
     'aria-label="Panneau de droite, onglet Git" ' +
@@ -2389,6 +2388,16 @@
             nom, valeur + "px");
         }
       });
+      if(e.data.variablesTheme){
+        Object.keys(e.data.variablesTheme).forEach(function(nom){
+          var valeur = e.data.variablesTheme[nom];
+          if(typeof valeur === "string" && valeur.length <= 80 &&
+             /^[#a-zA-Z0-9(),. %+-]+$/.test(valeur)){
+            document.documentElement.style.setProperty(
+              "--obsidian-" + nom, valeur);
+          }
+        });
+      }
       document.body.classList.toggle(
         "chrome-native", Boolean(e.data.chromeNative));
       document.body.classList.toggle(

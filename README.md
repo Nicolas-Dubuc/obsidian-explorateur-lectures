@@ -492,8 +492,7 @@ leurs insets, lus depuis les variables Obsidian
 `--native-header-inset`, `--safe-area-inset-top`,
 `--safe-area-inset-bottom`, `--navbar-height` et
 `--mobile-toolbar-height`, et place son contenu, sa fiche,
-sa barre d'ajout et sa navigation hors de ces zones. Le
-haut est une bande de verre anthracite translucide, les
+sa barre d'ajout et sa navigation hors de ces zones. Les
 boutons filtre siègent entre les groupes natifs du haut,
 et dans Regards les 3 onglets Constellations, Époques et
 Tiers sont juste sous cette rangée.
@@ -508,6 +507,19 @@ navigation de l'explorateur siège proprement au-dessus des
 boutons natifs. Heure et batterie, natives, jamais
 masquées. Ce comportement natif se confirme sur l'appareil,
 pas en émulation.
+
+La bande du haut est 100 % transparente, sans fond, bordure
+ni flou de bande : seuls les boutons en verre flottent sur le
+contenu qui défile dessous. À gauche, filtres, compte de
+livres et réinitialisation forment une seule pilule, chiffres
+en petites pastilles au coin comme les badges iOS, badge de
+filtres masqué à zéro. À droite, Git et Fermer forment une
+seule pilule au-dessus de la navigation. Les variables de
+thème Obsidian, fond, texte, accent et modale, teintent le
+verre, les menus et notices restent natifs, le document et
+la fenêtre de chaque élément sont utilisés, et la
+transparence ou le mouvement réduits du système sont
+respectés.
 
 Deux commandes sont pensées pour la barre de navigation
 native, Réglages, Interface, Navigation, Ajouter une

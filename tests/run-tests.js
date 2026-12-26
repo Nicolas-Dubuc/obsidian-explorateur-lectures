@@ -840,8 +840,10 @@ verifier("v0.2.5 : Époques clippé, renforcé v0.2.9 au début de frise",
    centres x 34 et 368, Terminé à x 12, X rond de 44 px fini
    à x 390, centre 368, en-tête à y 124 visible et 58 masqué,
    bandeau de 12 px jusqu'aux bords, débordement nul. */
-verifier("v0.5.12 : masque jusqu'au bas de l'en-tête fixe",
-  html.includes("height:calc(var(--bas-entete) + 4px)"));
+verifier("v0.5.14 : bande haut 100 % transparente, aucun masque",
+  !html.includes("masque-haut") &&
+  !html.includes("background:rgba(35,38,41,.72)") &&
+  !html.includes("backdrop-filter:blur(18px)"));
 verifier("v0.2.7 : ordre filtre, livres, reset, alignés à gauche",
   html.indexOf('id="bascule-filtres"') <
     html.indexOf('id="compte-visibles"') &&
@@ -856,14 +858,19 @@ verifier("v0.2.7 : compteur icône livre plus nombre, sans le mot",
   !html.includes('class="compte-suffixe"') &&
   !html.includes('class="texte-filtres"') &&
   !html.includes(">Filtres</span>"));
-verifier("v0.5.12 : style compact permanent dans la rangée du haut",
-  html.includes(".bouton-filtres{position:relative;min-height:34px") &&
-  html.includes("justify-content:center") &&
+verifier("v0.5.14 : filtres pilule unique a gauche, badges coin",
+  html.includes(".actions-filtres{display:flex;align-items:center;gap:0") &&
+  html.includes(".actions-filtres .compteur,.actions-filtres #compte-nombre") &&
+  html.includes("top:-5px;right:-3px") &&
+  html.includes('id="compteur-filtres" hidden') &&
+  html.includes("compteurFiltres.hidden = nombreFiltres === 0") &&
+  html.includes("justify-content:flex-start") &&
   !html.includes("barres-masquees"));
-verifier("v0.5.13 : masque haut verre translucide, heure native intacte",
-  !html.includes("flou-haut") &&
-  html.includes("background:rgba(35,38,41,.72)") &&
-  html.includes("backdrop-filter:blur(18px) saturate(1.2)"));
+verifier("v0.5.14 : actions droite pilule unique Git et Fermer",
+  html.includes(".actions-explorateur{position:fixed;right:14px") &&
+  html.includes("flex-direction:row;gap:0;padding:3px") &&
+  html.includes(".actions-explorateur button+button::before") &&
+  html.includes("Actions de l"));
 verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes("overflow-y:auto;overflow-x:hidden;max-width:100%") &&
   html.includes("gap:10px;margin:0 -8px 8px;padding:10px 0") &&
@@ -930,7 +937,7 @@ verifier("v0.2.9 : Époques clippé au début de la frise, sans reste",
   geoCaptures.basEntete + 112 === 232 &&
   232 > 180);
 verifier("v0.5.12 : haut fixe, contrôles en verre, aucun panneau gris",
-  html.includes(".compte-visibles{display:inline-flex") &&
+  html.includes(".compte-visibles{color:var(--turq-pale);font-size:0}") &&
   html.includes(".chrono-entete{position:fixed") &&
   !html.includes("barres-masquees"));
 verifier("récap plein espace : plein écran plugin, segments sous le statut",
@@ -991,6 +998,15 @@ verifier("v0.5.13 : deux commandes, fermer et panneau droit Git",
   mainJs.includes("rightSplit") &&
   html.includes("action-fermer-explorateur") &&
   html.includes("action-panneau-git"));
+verifier("v0.5.14 : doc win, variables theme, menu natif, reduced",
+  mainJs.includes("function docDe(element)") &&
+  mainJs.includes("element.doc") && mainJs.includes("element.win") &&
+  mainJs.includes("variablesTheme") &&
+  mainJs.includes("--modal-background") &&
+  mainJs.includes("setUseNativeMenu(true)") &&
+  html.includes("prefers-reduced-transparency:reduce") &&
+  html.includes("prefers-reduced-motion:reduce") &&
+  html.includes("color-mix(in srgb,var(--obsidian-modal-background"));
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));

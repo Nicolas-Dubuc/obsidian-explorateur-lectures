@@ -27,6 +27,18 @@ const CLASSE_ACTIF = "explorateur-actif";
 const CLASSE_PANNEAU_OUVERT = "explorateur-panneau-ouvert";
 const SECTIONS_EDITABLES = ["Contexte", "Impressions", "Good quotes", "Final note"];
 
+/* Obsidian 1.16 : reglages et barres laterales peuvent vivre
+   dans un document separe, toujours passer par el.doc et
+   el.win de l'element concerne, jamais les globaux. */
+function docDe(element) {
+  return (element && element.doc) ||
+    (element && element.ownerDocument) || document;
+}
+function winDe(element) {
+  const doc = docDe(element);
+  return (element && element.win) || doc.defaultView || window;
+}
+
 /* ---------- Normalisation, miroir du générateur Python ---------- */
 
 function chaine(valeur) {
@@ -2446,19 +2458,20 @@ class ExplorateurView extends ItemView {
       cls: "explorateur-lectures-cadre",
       attr: { sandbox: "allow-scripts", title: "Explorateur de lectures" },
     });
-    this.registerDomEvent(window, "message", (e) => this.surMessage(e));
-    this.registerDomEvent(window, "resize", () => {
+    const win = winDe(conteneur);
+    this.registerDomEvent(win, "message", (e) => this.surMessage(e));
+    this.registerDomEvent(win, "resize", () => {
       this.appliquerGeometrieHaut();
       this.envoyerGeometrie();
       this.envoyerGeometrieClavier("resize-parent");
     });
     /* Le parent voit le clavier, l'iframe non, v0.4.8. */
-    if (window.visualViewport) {
+    if (win.visualViewport) {
       const surViewportParent = () =>
         this.envoyerGeometrieClavier("viewport-parent");
-      this.registerDomEvent(window.visualViewport, "resize",
+      this.registerDomEvent(win.visualViewport, "resize",
         surViewportParent);
-      this.registerDomEvent(window.visualViewport, "scroll",
+      this.registerDomEvent(win.visualViewport, "scroll",
         surViewportParent);
     }
     const feuille = conteneur.closest(".workspace-leaf");
@@ -2477,8 +2490,8 @@ class ExplorateurView extends ItemView {
     }
     const feuille = this.contentEl.closest(".workspace-leaf");
     if (feuille) feuille.classList.remove("explorateur-feuille");
-    document.body.classList.remove(CLASSE_ACTIF);
-    document.body.classList.remove(CLASSE_PANNEAU_OUVERT);
+    docDe(this.contentEl).body.classList.remove(CLASSE_ACTIF);
+    docDe(this.contentEl).body.classList.remove(CLASSE_PANNEAU_OUVERT);
     this.plugin.restaurerNavigationNative();
     this.plugin.majChrome();
   }
@@ -2505,7 +2518,8 @@ class ExplorateurView extends ItemView {
   appliquerGeometrieHaut() {
     const feuille = this.contentEl.closest(".workspace-leaf");
     const entete = feuille && feuille.querySelector(".view-header");
-    const sonde = document.createElement("div");
+    const doc = docDe(this.contentEl);
+    const sonde = doc.createElement("div");
     sonde.style.cssText = "position:fixed;top:0;left:0;width:0;" +
       "visibility:hidden;pointer-events:none;" +
       "padding-top:var(--safe-area-inset-top," +
@@ -2515,14 +2529,24 @@ class ExplorateurView extends ItemView {
       "margin-top:var(--native-header-inset, 0px);" +
       "margin-bottom:var(--navbar-height, 0px);" +
       "height:var(--mobile-toolbar-height, 0px)";
-    document.body.appendChild(sonde);
-    const styleSonde = getComputedStyle(sonde);
+    doc.body.appendChild(sonde);
+    const styleSonde = winDe(this.contentEl).getComputedStyle(sonde);
     const zoneSure = parseFloat(styleSonde.paddingTop) || 0;
     const zoneSureBas = parseFloat(styleSonde.paddingBottom) || 0;
     const insetHautNatif = parseFloat(styleSonde.marginTop) || 0;
     const hauteurBarreNative = Math.max(
       parseFloat(styleSonde.marginBottom) || 0,
       parseFloat(styleSonde.height) || 0);
+    const styleTheme = winDe(this.contentEl).getComputedStyle(doc.body);
+    this.variablesTheme = {};
+    for (const [cle, variable] of [
+        ["background-primary", "--background-primary"],
+        ["text-normal", "--text-normal"],
+        ["interactive-accent", "--interactive-accent"],
+        ["modal-background", "--modal-background"]]) {
+      const valeur = styleTheme.getPropertyValue(variable).trim();
+      if (valeur) this.variablesTheme[cle] = valeur;
+    }
     sonde.remove();
     const rectEntete = entete ? entete.getBoundingClientRect() : null;
     const groupeGauche = entete && entete.querySelector(
@@ -2538,7 +2562,7 @@ class ExplorateurView extends ItemView {
       droiteEntete: groupeDroite
         ? groupeDroite.getBoundingClientRect().left : null,
       zoneSure, zoneSureBas, insetHautNatif, hauteurBarreNative,
-      chromeNative: document.body.classList
+      chromeNative: doc.body.classList
         .contains("has-native-chrome"),
       navNativeMasquee: this.plugin.navigationNativeMasquee(),
     });
@@ -2559,7 +2583,8 @@ class ExplorateurView extends ItemView {
       zoneSureBas: this.geometrieHaut.zoneSureBas,
       insetBasNatif: this.geometrieHaut.insetBasNatif,
       navNativeMasquee: this.geometrieHaut.navNativeMasquee,
-      chromeNative: this.geometrieHaut.chromeNative });
+      chromeNative: this.geometrieHaut.chromeNative,
+      variablesTheme: this.variablesTheme || {} });
   }
 
   /* Géométrie clavier du document principal transmise à
@@ -2568,10 +2593,11 @@ class ExplorateurView extends ItemView {
   geometrieClavierParent() {
     const rect = this.iframe
       ? this.iframe.getBoundingClientRect() : null;
-    const vv = window.visualViewport;
+    const win = winDe(this.contentEl);
+    const vv = win.visualViewport;
     return calculerGeometrieClavier({
-      innerHeight: window.innerHeight,
-      innerWidth: window.innerWidth,
+      innerHeight: win.innerHeight,
+      innerWidth: win.innerWidth,
       vvHeight: vv ? vv.height : null,
       vvOffsetTop: vv ? vv.offsetTop : null,
       vvScale: vv ? vv.scale : null,
@@ -2600,12 +2626,12 @@ class ExplorateurView extends ItemView {
     const pas = () => {
       this.envoyerGeometrieClavier("sondage");
       if (performance.now() - debut < 1000) {
-        this.sondageClavier = window.requestAnimationFrame(pas);
+        this.sondageClavier = winDe(this.contentEl).requestAnimationFrame(pas);
       } else {
         this.sondageClavier = null;
       }
     };
-    this.sondageClavier = window.requestAnimationFrame(pas);
+    this.sondageClavier = winDe(this.contentEl).requestAnimationFrame(pas);
   }
 
   repondre(message) {
@@ -2681,11 +2707,14 @@ class ExplorateurView extends ItemView {
     } else if (data.type === "explorateur:menu") {
       const rect = this.iframe.getBoundingClientRect();
       const menu = new Menu();
+      if (typeof menu.setUseNativeMenu === "function") {
+        try { menu.setUseNativeMenu(true); } catch (e) { /* natif par defaut. */ }
+      }
       this.plugin.remplirMenuExplorateur(menu, this.leaf);
       menu.showAtPosition({
         x: rect.left + (Number(data.x) || 0),
         y: rect.top + (Number(data.y) || 0),
-      });
+      }, docDe(this.contentEl));
     } else if (data.type === "explorateur:ouvrir-note") {
       /* Sortie native : nouvel onglet, explorateur intact dessous,
          curseur à la section quand elle est nommée. Écriture
@@ -2975,6 +3004,13 @@ class ExplorateurPlugin extends Plugin {
    * la batterie, barre de statut native, ne sont jamais
    * touchees.
    */
+  documentPrincipal() {
+    const feuille = this.app.workspace.activeLeaf;
+    const element = feuille && feuille.view && feuille.view.contentEl;
+    return docDe(element ||
+      (this.app.workspace.containerEl || null));
+  }
+
   panneauOuvert() {
     for (const feuille of
         this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
@@ -2990,20 +3026,20 @@ class ExplorateurPlugin extends Plugin {
   majPanneauOuvert() {
     const actif = Boolean(this.vueActiveEstExplorateur() &&
       this.panneauOuvert());
-    document.body.classList.toggle(CLASSE_PANNEAU_OUVERT, actif);
+    this.documentPrincipal().body.classList.toggle(CLASSE_PANNEAU_OUVERT, actif);
   }
 
   majChrome() {
     this.majPanneauOuvert();
     const actif = this.vueActiveEstExplorateur();
-    document.body.classList.toggle(CLASSE_ACTIF, actif);
+    this.documentPrincipal().body.classList.toggle(CLASSE_ACTIF, actif);
     if (actif) this.masquerNavigationNative();
     else this.restaurerNavigationNative();
   }
 
   navigationNativeMasquee() {
     return Boolean(this.navMasqueeParNous ||
-      document.body.classList.contains("is-hidden-nav"));
+      this.documentPrincipal().body.classList.contains("is-hidden-nav"));
   }
 
   /*
@@ -3020,9 +3056,9 @@ class ExplorateurPlugin extends Plugin {
    * comportement natif ne se prouve pas en emulation.
    */
   masquerNavigationNative() {
-    if (!document.body.classList.contains("has-native-chrome")) return;
+    if (!this.documentPrincipal().body.classList.contains("has-native-chrome")) return;
     if (this.navMasqueeParNous || this.navMasquageEchoue) return;
-    if (document.body.classList.contains("is-hidden-nav")) return;
+    if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) return;
     const barre = this.app.mobileNavbar;
     if (!barre || typeof barre.hideNavigation !== "function") {
       this.navMasquageEchoue = true;
@@ -3036,7 +3072,7 @@ class ExplorateurPlugin extends Plugin {
     }
     const verifier = () => {
       if (!this.vueActiveEstExplorateur()) return;
-      if (document.body.classList.contains("is-hidden-nav")) {
+      if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) {
         this.navMasqueeParNous = true;
         this.envoyerGeometrieToutesVues();
       } else {
@@ -3044,8 +3080,8 @@ class ExplorateurPlugin extends Plugin {
         this.envoyerGeometrieToutesVues();
       }
     };
-    if (document.body.classList.contains("is-hidden-nav")) verifier();
-    else window.setTimeout(verifier, 350);
+    if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) verifier();
+    else winDe(this.documentPrincipal().body).setTimeout(verifier, 350);
   }
 
   envoyerGeometrieToutesVues() {
@@ -3140,8 +3176,8 @@ class ExplorateurPlugin extends Plugin {
 
   retirerBarres() {
     this.restaurerNavigationNative();
-    document.body.classList.remove(CLASSE_ACTIF);
-    document.body.classList.remove(CLASSE_PANNEAU_OUVERT);
+    this.documentPrincipal().body.classList.remove(CLASSE_ACTIF);
+    this.documentPrincipal().body.classList.remove(CLASSE_PANNEAU_OUVERT);
   }
 
   async activerVue() {
