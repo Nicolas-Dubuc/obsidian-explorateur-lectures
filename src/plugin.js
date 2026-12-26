@@ -20,10 +20,10 @@ const { Plugin, ItemView, PluginSettingTab, Setting, Notice, Modal,
 
 const GABARIT = __GABARIT_JSON__;
 const VIEW_TYPE = "explorateur-lectures-vue";
-const DEFAUTS = { ecriture: false, dossierNotes: "", pleinEcran: true,
+const DEFAUTS = { ecriture: false, dossierNotes: "",
   hauteurClavier: 0, clavierAppris: false, diagnosticClavier: "",
   cleGoogleBooks: "" };
-const CLASSE_BARRES_MASQUEES = "explorateur-barres-masquees";
+const CLASSE_ACTIF = "explorateur-actif";
 const CLASSE_PANNEAU_OUVERT = "explorateur-panneau-ouvert";
 const SECTIONS_EDITABLES = ["Contexte", "Impressions", "Good quotes", "Final note"];
 
@@ -767,27 +767,7 @@ function editerChampGarde(contenu, cle, valeur, instantane) {
 }
 
 
-/* ---------- Barres dynamiques selon le défilement ---------- */
-
-/*
- * Comme les notes Obsidian : barres visibles en haut de la vue,
- * masquées quand on descend, réaffichées quand on remonte.
- * Hystérésis par accumulation : il faut descendre de 48 px de suite
- * (et être à plus de 120 px du haut) pour masquer, remonter de
- * 32 px de suite pour réafficher, et revenir à 80 px ou moins du
- * haut réaffiche toujours. Aucun refroidissement : depuis la
- * v0.1.4 le basculement ne déplace plus rien à l'écran, donc il
- * n'y a aucun saut de mise en page à absorber. Retourne vrai si
- * l'état a changé.
- */
-const BARRES_HAUT_VISIBLE = 80;
-const BARRES_HAUT_MASQUAGE = 120;
-const BARRES_SEUIL_DESCENTE = 48;
-const BARRES_SEUIL_MONTEE = 32;
-
-function creerEtatBarres() {
-  return { masquees: false, accumule: 0 };
-}
+/* ---------- Chrome Obsidian fixe ---------- */
 
 /*
  * Géométrie du haut, mesurée dans le DOM, jamais supposée.
@@ -814,36 +794,19 @@ function calculerGeometrieHaut(mesures) {
   const decalage = borner(mesures && mesures.hautVue, 320, 106);
   const zoneSure = borner(mesures && mesures.zoneSure, 90, 54);
   const basEntete = Math.max(zoneSure,
-    borner(mesures && mesures.basEntete, 240, 106));
-  return { decalage, basEntete, zoneSure,
-    translation: basEntete - zoneSure };
+    borner(mesures && mesures.basEntete, 240, 112));
+  const hautEntete = Math.min(basEntete,
+    borner(mesures && mesures.hautEntete, 240, 62));
+  /* Centre libre entre les boutons Obsidian du haut, titre
+     masque : bord droit du groupe de gauche, bord gauche du
+     groupe de droite. Defauts captures nouvel UI 402 px. */
+  const gaucheEntete = borner(mesures && mesures.gaucheEntete, 200, 64);
+  const droiteEntete = Math.max(gaucheEntete + 120,
+    borner(mesures && mesures.droiteEntete, 1200, 286));
+  return { decalage, basEntete, hautEntete, zoneSure,
+    gaucheEntete, droiteEntete };
 }
 
-function majEtatBarres(etat, haut, delta) {
-  if (haut <= BARRES_HAUT_VISIBLE) {
-    etat.accumule = 0;
-    if (etat.masquees) {
-      etat.masquees = false;
-      return true;
-    }
-    return false;
-  }
-  if (!delta) return false;
-  if ((delta > 0) !== (etat.accumule > 0)) etat.accumule = 0;
-  etat.accumule += delta;
-  if (!etat.masquees && haut > BARRES_HAUT_MASQUAGE &&
-      etat.accumule >= BARRES_SEUIL_DESCENTE) {
-    etat.masquees = true;
-    etat.accumule = 0;
-    return true;
-  }
-  if (etat.masquees && etat.accumule <= -BARRES_SEUIL_MONTEE) {
-    etat.masquees = false;
-    etat.accumule = 0;
-    return true;
-  }
-  return false;
-}
 
 /* ---------- HTML de l'iframe ---------- */
 
@@ -2455,7 +2418,7 @@ class ExplorateurView extends ItemView {
     this.registerDomEvent(window, "message", (e) => this.surMessage(e));
     this.registerDomEvent(window, "resize", () => {
       this.appliquerGeometrieHaut();
-      this.envoyerBarres(this.plugin.barresMasquees);
+      this.envoyerGeometrie();
       this.envoyerGeometrieClavier("resize-parent");
     });
     /* Le parent voit le clavier, l'iframe non, v0.4.8. */
@@ -2471,7 +2434,7 @@ class ExplorateurView extends ItemView {
     if (feuille) feuille.classList.add("explorateur-feuille");
     this.appliquerGeometrieHaut();
     await this.maj(true);
-    this.plugin.majBarres();
+    this.plugin.majChrome();
   }
 
   async onClose() {
@@ -2482,8 +2445,8 @@ class ExplorateurView extends ItemView {
     }
     const feuille = this.contentEl.closest(".workspace-leaf");
     if (feuille) feuille.classList.remove("explorateur-feuille");
-    this.plugin.reinitialiserBarres();
-    this.plugin.majBarres();
+    document.body.classList.remove(CLASSE_ACTIF);
+    document.body.classList.remove(CLASSE_PANNEAU_OUVERT);
   }
 
   async maj(force) {
@@ -2495,9 +2458,8 @@ class ExplorateurView extends ItemView {
       this.plugin.settings.clavierAppris);
     if (!force && html === this.dernierHtml) return;
     this.dernierHtml = html;
-    this.plugin.reinitialiserBarres();
     this.iframe.srcdoc = html;
-    this.plugin.majBarres();
+    this.plugin.majChrome();
   }
 
   /* Géométrie réelle du haut, mesurée dans le DOM : haut de la
@@ -2517,10 +2479,19 @@ class ExplorateurView extends ItemView {
     const zoneSure = parseFloat(
       getComputedStyle(sonde).paddingTop) || 0;
     sonde.remove();
+    const rectEntete = entete ? entete.getBoundingClientRect() : null;
+    const groupeGauche = entete && entete.querySelector(
+      ".view-header-left");
+    const groupeDroite = entete && entete.querySelector(
+      ".view-actions");
     this.geometrieHaut = calculerGeometrieHaut({
       hautVue: this.contentEl.getBoundingClientRect().top,
-      basEntete: entete
-        ? entete.getBoundingClientRect().bottom : null,
+      hautEntete: rectEntete ? rectEntete.top : null,
+      basEntete: rectEntete ? rectEntete.bottom : null,
+      gaucheEntete: groupeGauche
+        ? groupeGauche.getBoundingClientRect().right : null,
+      droiteEntete: groupeDroite
+        ? groupeDroite.getBoundingClientRect().left : null,
       zoneSure,
     });
     if (feuille) {
@@ -2530,10 +2501,15 @@ class ExplorateurView extends ItemView {
     return this.geometrieHaut;
   }
 
-  envoyerBarres(masquees) {
-    this.repondre({ type: "explorateur:barres", masquees,
+  envoyerGeometrie() {
+    this.repondre({ type: "explorateur:geometrie",
+      hautEntete: this.geometrieHaut.hautEntete,
       basEntete: this.geometrieHaut.basEntete,
-      zoneSureHaut: this.geometrieHaut.zoneSure });
+      gaucheEntete: this.geometrieHaut.gaucheEntete,
+      droiteEntete: this.geometrieHaut.droiteEntete,
+      zoneSureHaut: this.geometrieHaut.zoneSure,
+      chromeNative: document.body.classList
+        .contains("has-native-chrome") });
   }
 
   /* Géométrie clavier du document principal transmise à
@@ -2608,7 +2584,7 @@ class ExplorateurView extends ItemView {
     const data = e.data || {};
     if (data.type === "explorateur:pret") {
       this.appliquerGeometrieHaut();
-      this.envoyerBarres(this.plugin.barresMasquees);
+      this.envoyerGeometrie();
       this.derniereGeometrieClavier = null;
       this.envoyerGeometrieClavier("pret");
     } else if (data.type === "explorateur:clavier-focus") {
@@ -2641,10 +2617,6 @@ class ExplorateurView extends ItemView {
           String(data.diagnostic).slice(0, 2000);
       }
       await this.plugin.saveData(this.plugin.settings);
-    } else if (data.type === "explorateur:defilement") {
-      this.plugin.surDefilement(data.haut, data.delta);
-    } else if (data.type === "explorateur:defilement-reset") {
-      this.plugin.etatBarres.accumule = 0;
     } else if (data.type === "explorateur:detail") {
       this.detailOuvert = data.fichier || null;
       /* Fiche a position fixe, juste sous la zone sure : le
@@ -2858,8 +2830,6 @@ class ExplorateurPlugin extends Plugin {
     this.cacheCouvertures = new Map();
     this.dernieresDonnees = null;
     this.minuteur = null;
-    this.barresMasquees = false;
-    this.etatBarres = creerEtatBarres();
 
     this.registerView(VIEW_TYPE, (leaf) => new ExplorateurView(leaf, this));
     this.addRibbonIcon("book-open", "Ouvrir l'explorateur de lectures",
@@ -2883,19 +2853,19 @@ class ExplorateurPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("rename", planifier));
     this.registerEvent(this.app.metadataCache.on("changed", planifier));
     this.registerEvent(this.app.workspace.on("active-leaf-change",
-      () => this.majBarres()));
+      () => this.majChrome()));
     this.registerEvent(this.app.workspace.on("layout-change", () => {
       for (const feuille of
           this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
         if (feuille.view && feuille.view.appliquerGeometrieHaut) {
           feuille.view.appliquerGeometrieHaut();
-          feuille.view.envoyerBarres(this.barresMasquees);
+          feuille.view.envoyerGeometrie();
         }
       }
-      this.majBarres();
+      this.majChrome();
     }));
     this.restaurerNavigationNative();
-    this.app.workspace.onLayoutReady(() => this.majBarres());
+    this.app.workspace.onLayoutReady(() => this.majChrome());
   }
 
   onunload() {
@@ -2910,35 +2880,16 @@ class ExplorateurPlugin extends Plugin {
   }
 
   /*
-   * Barres dynamiques, stabilité d'abord. Le pont dans l'iframe
-   * rapporte le défilement, la machine à états décide, et une
-   * classe sur body fait fondre l'en-tête de la feuille et la
-   * barre de navigation mobile en CSS seulement (styles.css).
-   * L'iframe garde une géométrie constante en tout temps, aucun
-   * redimensionnement, aucun décalage, donc aucun flash et aucun
-   * saut au basculement. On n'appelle plus l'API interne de
-   * masquage de la navigation : sur iPhone elle masquait aussi
-   * la barre de statut iOS, heure et batterie comprises. La
-   * barre de statut reste visible, sur le fond anthracite de
-   * l'interface, et le contenu utile reste sous la zone sûre
-   * grâce au padding interne constant de l'iframe (bridge.css).
-   * Tout est restauré dès que la feuille active change, que la
-   * vue se ferme, que le réglage est coupé ou que le plugin se
-   * décharge. En haut de la vue, barres toujours visibles, donc
-   * jamais prisonnier.
+   * Chrome Obsidian fixe, nouvel UI flottant. Quand
+   * l'explorateur est la feuille active, une classe sur body
+   * masque toujours les boutons du bas d'Obsidian et le titre
+   * de l'en-tete, styles.css, et garde les boutons du haut.
+   * Aucune logique de defilement, rien ne monte ni descend.
+   * Tout est restaure des que la feuille active change, que
+   * la vue se ferme ou que le plugin se decharge. L'heure et
+   * la batterie, barre de statut native, ne sont jamais
+   * touchees.
    */
-  surDefilement(haut, delta) {
-    if (!this.settings || !this.settings.pleinEcran) return;
-    if (!this.vueActiveEstExplorateur()) return;
-    /* Panneau ouvert, fiche ou ajout : etat des barres gele,
-       le defilement dans la fiche ne fait rien basculer sous
-       elle, donc rien ne saute a la fermeture. */
-    if (this.panneauOuvert()) return;
-    const change = majEtatBarres(
-      this.etatBarres, Number(haut) || 0, Number(delta) || 0);
-    if (change) this.majBarres();
-  }
-
   panneauOuvert() {
     for (const feuille of
         this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
@@ -2947,45 +2898,20 @@ class ExplorateurPlugin extends Plugin {
     return false;
   }
 
-  /*
-   * Fiche et ajout a position fixe, juste sous la zone sure,
-   * dans les deux etats des barres. Choix : l'en-tete Obsidian
-   * et sa barre du bas se retirent en fondu pendant qu'un
-   * panneau est ouvert, classe sur body dans styles.css,
-   * plutot que de passer l'iframe au-dessus d'eux. La
-   * geometrie de l'iframe ne change jamais, donc aucun saut a
-   * l'ouverture ni a la fermeture, l'en-tete ne recouvre ni le
-   * X ni la feuille, et ses boutons ne se battent pas avec
-   * elle. A la fermeture, tout revient en fondu, et l'etat des
-   * barres, gele pendant le panneau, est celui d'avant.
-   */
+  /* Fiche et ajout a position fixe, juste sous la zone sure.
+     Pendant le panneau, l'en-tete Obsidian se retire en fondu
+     pour ne pas recouvrir le X, geometrie inchangee. Les
+     boutons du bas restent masques comme toujours ici. */
   majPanneauOuvert() {
     const actif = Boolean(this.vueActiveEstExplorateur() &&
       this.panneauOuvert());
     document.body.classList.toggle(CLASSE_PANNEAU_OUVERT, actif);
   }
 
-  reinitialiserBarres() {
-    this.etatBarres = creerEtatBarres();
-  }
-
-  majBarres() {
+  majChrome() {
     this.majPanneauOuvert();
-    const chezNous = this.vueActiveEstExplorateur();
-    if (!chezNous) this.reinitialiserBarres();
-    const actif = Boolean(this.settings && this.settings.pleinEcran &&
-      chezNous && this.etatBarres.masquees);
-    if (actif === this.barresMasquees) return;
-    this.barresMasquees = actif;
-    document.body.classList.toggle(CLASSE_BARRES_MASQUEES, actif);
-    /* La navigation du bas de l'explorateur s'ajuste à la
-       présence des barres Obsidian, translation douce dans
-       l'iframe, synchronisée avec ce fondu. */
-    for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-      if (feuille.view && feuille.view.envoyerBarres) {
-        feuille.view.envoyerBarres(actif);
-      }
-    }
+    document.body.classList.toggle(CLASSE_ACTIF,
+      this.vueActiveEstExplorateur());
   }
 
   /*
@@ -3003,12 +2929,9 @@ class ExplorateurPlugin extends Plugin {
   }
 
   retirerBarres() {
-    this.reinitialiserBarres();
-    this.majBarres();
     this.restaurerNavigationNative();
-    document.body.classList.remove(CLASSE_BARRES_MASQUEES);
+    document.body.classList.remove(CLASSE_ACTIF);
     document.body.classList.remove(CLASSE_PANNEAU_OUVERT);
-    this.barresMasquees = false;
   }
 
   async activerVue() {
@@ -3480,8 +3403,7 @@ class ExplorateurPlugin extends Plugin {
 
   async sauverReglages() {
     await this.saveData(this.settings);
-    if (!this.settings.pleinEcran) this.reinitialiserBarres();
-    this.majBarres();
+    this.majChrome();
     for (const feuille of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (feuille.view && feuille.view.maj) feuille.view.maj(true);
     }
@@ -3507,18 +3429,6 @@ class ReglagesTab extends PluginSettingTab {
         .setValue(this.plugin.settings.ecriture)
         .onChange(async (valeur) => {
           this.plugin.settings.ecriture = valeur;
-          await this.plugin.sauverReglages();
-        }));
-    new Setting(containerEl)
-      .setName("Plein écran")
-      .setDesc("Comme les notes : quand tu descends dans " +
-        "l'explorateur, l'en-tête et la barre de navigation " +
-        "d'Obsidian disparaissent, quand tu remontes ou reviens " +
-        "en haut, elles réapparaissent.")
-      .addToggle((bascule) => bascule
-        .setValue(this.plugin.settings.pleinEcran)
-        .onChange(async (valeur) => {
-          this.plugin.settings.pleinEcran = valeur;
           await this.plugin.sauverReglages();
         }));
     new Setting(containerEl)
@@ -3587,8 +3497,6 @@ module.exports._internes = {
   extraireCorps,
   slugCouverture,
   serieDe,
-  creerEtatBarres,
-  majEtatBarres,
   calculerGeometrieHaut,
   calculerGeometrieClavier,
   cibleBarreClavier,

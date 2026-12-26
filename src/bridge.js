@@ -2309,11 +2309,6 @@
   masqueHaut.className = "masque-haut";
   masqueHaut.setAttribute("aria-hidden", "true");
   document.body.appendChild(masqueHaut);
-  /* Flou progressif du haut compact, voir bridge.css. */
-  var flouHaut = document.createElement("div");
-  flouHaut.className = "flou-haut";
-  flouHaut.setAttribute("aria-hidden", "true");
-  document.body.appendChild(flouHaut);
   /* En-tete Epoques : la scene a une perspective, qui piege le
      positionnement fixe de ses enfants et le decalait d'autant.
      On le sort vers body, ou fixe veut dire ecran, avec un
@@ -2345,110 +2340,26 @@
   });
 
 
-  /* Plafond citation : quand la citation d'ouverture est
-     longue, le basculement des barres masquees appliquait la
-     translation complete a la rangee de boutons alors qu'elle
-     etait encore dans le flux sous la citation, et la rangee
-     venait se poser sur l'attribution, capture du 22 dec.
-     2026. La translation est donc plafonnee : la barre reste
-     au moins 8 px sous le bas de la citation tant que
-     celle-ci n'est pas entierement passee au-dessus de sa
-     position haute. Avant le collage, le plafond vaut a peu
-     pres zero, la rangee suit le flux. Apres le collage, le
-     plafond suit le bas de la citation qui remonte, la barre
-     monte avec elle, puis le plafond se relache exactement
-     quand la position haute est atteinte : aucun saut, la
-     transition est coupee pendant le cap pour suivre le
-     defilement au pixel, et retablie au relachement, valeur
-     inchangee. Vaut pour toute longueur de citation et ne
-     change rien une fois la citation passee. */
-  var barreOutils = document.querySelector(".barre-outils");
-  var citationEntete = document.querySelector(".citation-entete");
-  var capFrame = false;
-  function calculerCapCitation(desiree, basCitation, hautNaturel){
-    var plafond = basCitation + 8 - hautNaturel;
-    return Math.max(desiree, Math.min(0, plafond));
-  }
-  function majCapCitation(){
-    capFrame = false;
-    if(!barreOutils || !citationEntete) return;
-    if(document.body.classList.contains("vue-encours")){
-      barreOutils.style.transform = "translateY(0px)";
-      barreOutils.classList.remove("cap-citation");
-      return;
-    }
-    if(document.body.classList.contains("vue-regards")){
-      /* Pastilles Regards, trois modes, sous le segmenté fixe :
-         elles montent avec lui quand les barres disparaissent,
-         meme translation zone sure moins bas d'en-tete. */
-      var racineE = getComputedStyle(document.documentElement);
-      var basE = parseFloat(racineE.getPropertyValue("--bas-entete")) || 106;
-      var zoneE = parseFloat(racineE.getPropertyValue("--zone-sure")) || 54;
-      var tyE = document.body.classList.contains("barres-masquees")
-        ? zoneE - basE : 0;
-      barreOutils.style.transform = "translateY(" + tyE + "px)";
-      barreOutils.classList.remove("cap-citation");
-      return;
-    }
-    var racine = getComputedStyle(document.documentElement);
-    var bas = parseFloat(racine.getPropertyValue("--bas-entete")) || 106;
-    var zone = parseFloat(racine.getPropertyValue("--zone-sure")) || 54;
-    var masquees = document.body.classList.contains("barres-masquees");
-    var telephone = window.matchMedia("(max-width:759px)").matches;
-    var desiree = !masquees ? 0 :
-      (telephone ? zone - 15 - bas : zone - bas);
-    var matrice = getComputedStyle(barreOutils).transform;
-    var actuelle = 0;
-    if(matrice && matrice.indexOf("matrix") === 0){
-      var parts = matrice.slice(matrice.indexOf("(") + 1,
-        matrice.lastIndexOf(")")).split(",");
-      actuelle = parseFloat(parts[parts.length - 1]) || 0;
-    }
-    var hautNaturel = barreOutils.getBoundingClientRect().top - actuelle;
-    var basCitation = citationEntete.getBoundingClientRect().bottom;
-    var ty = calculerCapCitation(desiree, basCitation, hautNaturel);
-    var plafonnee = ty > desiree + 0.5;
-    barreOutils.classList.toggle("cap-citation", plafonnee);
-    /* Toujours un transform explicite, 0 compris : effacer le
-       style en ligne laissait la regle CSS des barres masquees
-       appliquer la translation complete par-dessus le
-       plafond, la rangee remontait sur la citation longue
-       avant le collage. La regle CSS a aussi ete retiree,
-       ce code est seul proprietaire de la translation. */
-    barreOutils.style.transform = "translateY(" + ty + "px)";
-  }
-  function planifierCapCitation(){
-    if(capFrame) return;
-    capFrame = true;
-    window.requestAnimationFrame(majCapCitation);
-  }
-  window.addEventListener("resize", planifierCapCitation);
-  document.addEventListener("click", function(e){
-    if(e.target.closest && e.target.closest("#citation-autre")){
-      planifierCapCitation();
-      window.setTimeout(planifierCapCitation, 60);
-    }
-  });
-  planifierCapCitation();
-
   window.addEventListener("message", function(e){
     if(e.source !== window.parent || !e.data) return;
-    if(e.data.type === "explorateur:barres"){
+    if(e.data.type === "explorateur:geometrie"){
+      var variables = {
+        "--haut-entete": [e.data.hautEntete, 240],
+        "--bas-entete": [e.data.basEntete, 240],
+        "--gauche-entete": [e.data.gaucheEntete, 200],
+        "--droite-entete": [e.data.droiteEntete, 1200],
+        "--zone-sure": [e.data.zoneSureHaut, 90]
+      };
+      Object.keys(variables).forEach(function(nom){
+        var valeur = Number(variables[nom][0]);
+        if(isFinite(valeur)){
+          valeur = Math.max(0, Math.min(variables[nom][1], valeur));
+          document.documentElement.style.setProperty(
+            nom, valeur + "px");
+        }
+      });
       document.body.classList.toggle(
-        "barres-masquees", Boolean(e.data.masquees));
-      var bas = Number(e.data.basEntete);
-      var zone = Number(e.data.zoneSureHaut);
-      if(isFinite(bas)){
-        bas = Math.max(0, Math.min(240, bas));
-        document.documentElement.style.setProperty(
-          "--bas-entete", bas + "px");
-      }
-      if(isFinite(zone)){
-        zone = Math.max(0, Math.min(90, zone));
-        document.documentElement.style.setProperty(
-          "--zone-sure", zone + "px");
-      }
-      majCapCitation();
+        "chrome-native", Boolean(e.data.chromeNative));
       return;
     }
     if(e.data.type === "explorateur:recherche-etat" ||
@@ -2476,68 +2387,16 @@
   });
 
 
-  /* Défilement rapporté au plugin pour les barres dynamiques.
-     Capture sur le document pour attraper le défilement de la page
-     et celui des conteneurs internes (fiche, scène Époques).
-     Les bandeaux horizontaux sont ignorés. Les positions sont
-     suivies par conteneur, les deltas sont regroupés et envoyés
-     au plus une fois par frame. */
-  var positions = new WeakMap();
-  var enAttente = new Map();
-  var frameDemandee = false;
-
-  function envoyerDefilements(){
-    frameDemandee = false;
-    enAttente.forEach(function(mesure){
-      envoyer({type: "explorateur:defilement",
-               haut: mesure.haut, delta: mesure.delta});
-    });
-    enAttente.clear();
-  }
-
-  document.addEventListener("scroll", function(e){
-    /* Synchrone, avant la peinture : un rAF de retard pendant
-       un defilement rapide laisserait la rangee toucher
-       l'attribution une frame. Deux rectangles lus, pas cher. */
-    majCapCitation();
-    var cible = e.target;
-    var haut;
-    if(cible === document || cible === document.documentElement ||
-       cible === document.body){
-      cible = document.scrollingElement || document.documentElement;
-      haut = window.scrollY || cible.scrollTop || 0;
-    } else {
-      if(!cible || typeof cible.scrollTop !== "number") return;
-      if(cible.scrollHeight <= cible.clientHeight + 4) return;
-      haut = cible.scrollTop;
-    }
-    var avant = positions.get(cible);
-    positions.set(cible, haut);
-    if(avant === undefined) return;
-    var delta = haut - avant;
-    if(!delta) return;
-    var mesure = enAttente.get(cible) || {haut: haut, delta: 0};
-    mesure.haut = haut;
-    mesure.delta += delta;
-    enAttente.set(cible, mesure);
-    if(!frameDemandee){
-      frameDemandee = true;
-      window.requestAnimationFrame(envoyerDefilements);
-    }
-  }, {capture: true, passive: true});
-
   var ouvrirOriginal = ouvrirDetail;
   ouvrirDetail = function(livre, retour){
     ouvrirOriginal(livre, retour);
     installerPont(livre);
-    envoyer({type: "explorateur:defilement-reset"});
     envoyer({type: "explorateur:detail", fichier: livre.fichier});
   };
   var fermerOriginal = fermerDetail;
   fermerDetail = function(){
     retirerBarreAjout();
     fermerOriginal();
-    envoyer({type: "explorateur:defilement-reset"});
     envoyer({type: "explorateur:detail", fichier: null});
   };
 

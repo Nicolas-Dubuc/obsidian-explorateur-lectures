@@ -483,47 +483,26 @@ changement est bloqué avec explication. La fiche et les autres
 vues montrent la nouvelle couverture tout de suite, sans
 rechargement.
 
-## Plein écran dynamique
+## Chrome Obsidian, nouvel UI flottant
 
-Comme les notes Obsidian : en haut de l'explorateur, l'en-tête
-et la barre de navigation d'Obsidian sont visibles. Quand tu
-descends, elles disparaissent en fondu, sans que le contenu
-bouge d'un pixel, et quand tu remontes ou reviens en haut,
-elles réapparaissent. La navigation du bas de l'explorateur
-s'ajuste : elle siège au-dessus de la barre Obsidian quand
-celle-ci est là, étiquettes visibles, et descend à sa place
-basse quand elle disparaît, en douceur et en synchronie avec
-le fondu. La barre de statut du téléphone, heure et batterie
-comprises, reste toujours visible, sur le fond anthracite de
-l'interface, et le contenu commence juste sous elle, sans
-grande bande vide. Même logique en haut : la barre Filtres,
-transparente, et l'en-tête Époques siègent juste sous l'en-tête
-Obsidian, montent tranquillement juste sous la barre de statut
-quand il disparaît, et redescendent quand il réapparaît, le
-contenu défilant dessous sans panneau gris. La fiche d'un
-livre, elle, est à position fixe juste sous la barre de
-statut, dans les deux états : pendant qu'elle est ouverte,
-l'en-tête et la barre du bas d'Obsidian se retirent en fondu
-et l'état des barres est gelé, donc rien ne saute à
-l'ouverture, au défilement ni à la fermeture. Même fixité
-pour le panneau d'ajout de livre. Les boutons du haut
-sont petits et subtils en tout temps, alignés à gauche dans
-l'ordre filtre, livres et réinitialisation, compteur en icône
-livre plus nombre. Quand les barres sont masquées, la rangée
-remonte dans une petite bande de flou de contenu
-progressif vers le bord supérieur, sans changer de taille,
-et un plafond l'empêche de monter sur la citation
-d'ouverture tant que celle-ci n'est pas entièrement passée.
-L'heure et la batterie restent celles du téléphone, natives,
-jamais masquées par le plugin. Les positions sont
-mesurées dans l'interface d'Obsidian à l'ouverture et aux
-changements de mise en page, jamais supposées, parce que la
-vue peut commencer bien plus bas que l'en-tête selon l'appareil. La rétrospective de l'année passe en plein
-écran bord à bord, segments juste sous la barre de statut et
-mur de couvertures qui remplit tout le fond. L'interface
-normale revient aussi dès
-qu'on change de vue. Le réglage « Plein écran », activé par
-défaut, permet de couper ce comportement.
+Géométrie fixe, plus aucune logique monter descendre cacher
+selon le défilement. Quand l'explorateur est la vue active,
+les boutons du bas d'Obsidian sont toujours masqués et
+restaurés à la sortie, le titre Explorateur de lectures est
+masqué, et les boutons du haut d'Obsidian restent visibles.
+Les boutons filtre, livres et réinitialisation sont
+incorporés dans la rangée du haut, entre les deux groupes
+de boutons Obsidian, centre mesuré dans l'interface. Dans
+Regards, les 3 onglets Constellations, Époques et Tiers
+sont juste sous cette rangée. La navigation du bas de
+l'explorateur est une pilule flottante en verre dépoli, à
+l'image des boutons Obsidian. La fiche d'un livre reste à
+position fixe juste sous la barre de statut, l'en-tête
+Obsidian se retire pendant qu'elle est ouverte. Heure et
+batterie, natives, jamais masquées. La rétrospective passe
+en plein écran bord à bord. Si l'interface native rend les
+boutons hors de la webview, le CSS ne peut pas les masquer,
+la pilule de navigation siège alors au-dessus.
 
 ## Installation
 

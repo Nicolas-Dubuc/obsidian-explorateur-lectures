@@ -1,18 +1,16 @@
-/* Explorateur de lectures : stabilite d'abord.
+/* Explorateur de lectures, nouvel UI Obsidian flottant.
+   Geometrie fixe, plus aucune logique monter descendre.
    L'iframe remonte de tout le haut reel de la vue, mesure par
-   le plugin dans le DOM et pose en variable sur la feuille,
-   jusqu'en haut de l'ecran : sur iPhone la vue commence bien
-   plus bas que le bas de l'en-tete Obsidian, environ 108 px
-   de vide entre les deux, et compenser seulement la hauteur
-   d'en-tete laissait tout le haut trop bas. L'en-tete reste
-   au-dessus de l'iframe dans l'empilement, ses boutons
-   restent cliquables quand elle est visible. Quand elle
-   disparait en fondu, les elements collants du haut montent
-   juste sous la zone sure, translation seulement, comme la
-   navigation du bas descend. Aucun redimensionnement au
-   basculement, aucun flash, barre de statut iOS toujours
-   visible au-dessus. Decalage borne a 320 px par le plugin,
-   106 px par defaut avant la premiere mesure. */
+   le plugin, jusqu'en haut de l'ecran. L'en-tete Obsidian
+   reste au-dessus dans l'empilement : ses boutons du haut,
+   pertinents, restent visibles et cliquables, le titre
+   Explorateur de lectures est masque, et les boutons filtre
+   de l'explorateur siegent dans l'iframe entre les deux
+   groupes de boutons, centre mesure dans le DOM. Les
+   boutons du bas d'Obsidian, inutiles ici, sont toujours
+   masques quand l'explorateur est la feuille active, classe
+   explorateur-actif sur body, et restaures a la sortie.
+   Heure et batterie, barre de statut native, jamais touchees. */
 .explorateur-lectures-vue {
   position: relative;
   height: 100%;
@@ -35,8 +33,7 @@
 }
 
 /* Recap ouvert : l'iframe passe en plein ecran par-dessus
-   l'en-tete et la barre de navigation du bas, le recap remplit
-   tout l'espace disponible, aucune bande grise. La barre de
+   l'en-tete, le recap remplit tout l'espace. La barre de
    statut iOS, native, reste visible au-dessus. */
 .explorateur-lectures-cadre.explorateur-retro-plein {
   position: fixed;
@@ -46,11 +43,6 @@
   z-index: 999;
 }
 
-/* La feuille de l'explorateur et ses conteneurs portent le fond
-   anthracite en permanence, barres visibles ou non, pour qu'aucune
-   bande grise n'apparaisse au basculement. Le contenu de la vue
-   laisse l'iframe deborder vers le haut, dans la zone de
-   l'en-tete, qui reste au-dessus dans l'empilement. */
 .workspace-leaf.explorateur-feuille,
 .workspace-leaf.explorateur-feuille .workspace-leaf-content,
 .workspace-leaf.explorateur-feuille .view-content {
@@ -66,38 +58,41 @@
   z-index: 5;
 }
 
-/* Barres dynamiques, comme les notes, mais en fondu seulement :
-   opacite et visibilite, jamais display, jamais de changement de
-   geometrie. Le contenu ne bouge pas d'un pixel quand les barres
-   disparaissent ou reapparaissent, donc aucun flash. La classe
-   est sur body seulement quand l'explorateur est la feuille
-   active, que le reglage est active et que le defilement vers
-   le bas a demande le masquage. Remonter ou revenir en haut
-   retire la classe et les barres reviennent en fondu. */
-.workspace-leaf.explorateur-feuille .view-header,
+/* Boutons du bas Obsidian toujours masques dans la vue,
+   titre de l'en-tete masque, boutons du haut gardes.
+   Selecteurs du nouvel UI flottant et replis robustes :
+   mobile-navbar et ses actions, titre et breadcrumb.
+   Fondu seulement, aucune geometrie ne change. Si
+   l'interface native rend les boutons hors webview,
+   has-native-chrome, le CSS ne peut pas les masquer, le
+   pont decale alors notre navigation au-dessus. */
 .mobile-navbar {
   transition: opacity 0.25s ease, visibility 0.25s ease;
 }
-body.explorateur-barres-masquees
-  .workspace-leaf.explorateur-feuille .view-header,
-body.explorateur-barres-masquees .mobile-navbar {
+body.explorateur-actif .mobile-navbar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.explorateur-actif
+  .workspace-leaf.explorateur-feuille .view-header-title-container,
+body.explorateur-actif
+  .workspace-leaf.explorateur-feuille .view-header-title,
+body.explorateur-actif
+  .workspace-leaf.explorateur-feuille .view-header-breadcrumb {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
 
-/* Panneau ouvert, fiche livre ou ajout : la feuille est a
-   position fixe juste sous la zone sure, dans les deux etats
-   des barres, pour que rien ne saute quand elles basculent.
-   L'en-tete Obsidian et sa barre du bas se retirent donc en
-   fondu pendant le panneau, meme fondu que les barres
-   masquees, geometrie de l'iframe inchangee : l'en-tete ne
-   recouvre ni le X ni la feuille, et a la fermeture tout
-   revient en fondu. L'etat des barres est gele pendant le
-   panneau, cote plugin. */
+/* Panneau ouvert, fiche livre ou ajout : l'en-tete Obsidian
+   se retire en fondu pour ne pas recouvrir le X de la
+   feuille fixe sous la zone sure, geometrie inchangee. */
+.workspace-leaf.explorateur-feuille .view-header {
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
 body.explorateur-panneau-ouvert
-  .workspace-leaf.explorateur-feuille .view-header,
-body.explorateur-panneau-ouvert .mobile-navbar {
+  .workspace-leaf.explorateur-feuille .view-header {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;

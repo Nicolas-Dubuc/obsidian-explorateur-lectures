@@ -2,126 +2,64 @@
    la fiche livre. Réutilise les variables du gabarit (anthracite,
    bordeaux, turquoise). Aucun encadré autour des actions. */
 
-/* Haut adaptatif, meme logique que le bas. L'iframe du plugin
-   remonte jusqu'en haut de l'ecran, par-dessus la zone de
-   l'en-tete Obsidian, qui reste au-dessus d'elle dans
-   l'empilement : en-tete visible, elle couvre sa bande et ses
-   boutons restent cliquables, et un masque anthracite dans
-   l'iframe, du haut de l'ecran a 8 px sous le bas reel de
-   l'en-tete, pour ne pas couper le bas de ses boutons ronds,
-   empeche le contenu defilant de passer derriere eux. Quand
-   l'en-tete disparait en fondu, le masque fond avec elle et
-   la barre Filtres, transparente, monte tranquillement juste
-   sous la zone sure, translation seulement, meme duree que le
-   fondu des barres et la descente de la navigation du bas.
-   Quand l'en-tete reapparait, tout redescend sous son bas
-   reel. Aucune geometrie du contenu ne change, aucun flash,
-   heure et batterie toujours visibles au-dessus. Le bas reel
-   de l'en-tete et la zone sure sont mesures par le plugin
-   dans le DOM et recus par message, bornes, defauts avant la
-   premiere mesure. */
-:root{--bas-entete:106px;--zone-sure:54px}
+/* Nouvel UI Obsidian flottant, geometrie fixe. Plus aucune
+   logique monter descendre cacher selon le defilement.
+   Boutons du haut Obsidian gardes, titre masque cote plugin,
+   boutons filtre livres reset incorpores dans la rangee du
+   haut, entre les deux groupes de boutons Obsidian, centre
+   mesure dans le DOM parent et recu par message : haut et
+   bas de l'en-tete, bord droit du groupe de gauche, bord
+   gauche du groupe de droite. Defauts captures 402 px :
+   en-tete de 62 a 112, gauche finit a 64, droite commence
+   a 286, centre libre de 222 px pour la rangee de 176.
+   Masque anthracite jusqu'au bas de l'en-tete pour que le
+   contenu defilant ne passe pas derriere les boutons.
+   Heure et batterie natives au-dessus, jamais touchees. */
+:root{--haut-entete:62px;--bas-entete:112px;--zone-sure:54px;
+  --gauche-entete:64px;--droite-entete:286px}
 .app{padding-top:calc(var(--bas-entete) + 8px)}
 body.vue-epoques .app{padding-top:0}
 .masque-haut{position:fixed;top:0;left:0;right:0;z-index:39;
-  height:calc(var(--bas-entete) + 8px);background:var(--fond);
-  pointer-events:none;transition:opacity .25s ease}
-body.barres-masquees .masque-haut{opacity:0}
-.barre-outils{top:calc(var(--bas-entete) + 4px);
-  transition:transform .25s ease}
-/* Aucune regle CSS de translation pour la barre : bridge.js
-   est seul proprietaire de son transform, plafond citation
-   compris. En v0.2.9, le plafond valait 0 avant le collage,
-   le style en ligne etait efface, et la regle CSS
-   body.barres-masquees appliquait alors la translation
-   complete : la rangee remontait sur la citation longue,
-   reproduit en Chrome, chevauchement de 54 px. */
-
-/* Boutons compacts permanents : le petit style subtil du haut
-   compact de la v0.2.6 est maintenant l'etat normal, barres
-   visibles ou masquees, sans changement de taille ni de style
-   entre les etats. Rangee alignee a gauche, ordre filtre,
-   livres, reset, compteur en icone livre plus nombre, definie
-   dans le gabarit. Ici seulement le positionnement dynamique :
-   juste sous l'en-tete Obsidian quand il est visible, montee
-   dans le bas de la bande de flou quand il disparait. Le flou de contenu
-   progressif vers le bord superieur reste, aucun degrade de
-   couleur, fond anthracite. L'heure et la batterie sont la
-   barre de statut native iOS, jamais touchees : la rangee
-   masquee siege dans le bas de la bande de flou, sous
-   l'heure, jamais derriere elle ni sous les boutons de
-   l'en-tete. Geometrie captures : bas d'en-tete 120, zone
-   sure 54, flou jusqu'a 76, heure vers y 25 a 47, icones a
-   droite des x 290. Barres visibles, barre a y 124,
-   controles de 34 px a y 134. Masquees, montee encore un
-   peu dans la bande libre du haut, translation zone sure
-   moins 15 moins bas d'en-tete, barre a y 43, controles
-   a y 52, marge de 5 px sous l'heure qui finit vers y 47,
-   loin des icones, alignement a gauche inchange des x 18
-   environ, rangee large d'environ 176 px donc fin vers
-   x 194, ilot dynamique fini vers y 37 donc degage.
-   Plafond citation, voir bridge.js : tant que la citation
-   d'ouverture n'est pas entierement passee au-dessus de la
-   rangee, la translation est plafonnee pour que la barre
-   reste 8 px sous le bas de la citation, jamais sur son
-   attribution, et le plafond se relache en douceur au
-   defilement, sans saut, transition coupee pendant le cap.
-   Hauteur de rangee constante, aucun
-   saut de geometrie du contenu, transition 0,25 s synchronisee
-   avec le haut et le bas dynamiques. */
-.flou-haut{position:fixed;top:0;left:0;right:0;z-index:38;
-  height:calc(var(--zone-sure) + 22px);pointer-events:none;
-  opacity:0;transition:opacity .25s ease;
-  backdrop-filter:blur(14px) saturate(1.05);
-  -webkit-backdrop-filter:blur(14px) saturate(1.05);
-  mask-image:linear-gradient(to bottom,#000 45%,transparent 100%);
-  -webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent 100%)}
-body.barres-masquees .flou-haut{opacity:1}
-body.vue-epoques .flou-haut{opacity:0}
-.barre-outils.cap-citation{transition:none}
-/* En-tete Epoques : fixe sous l'en-tete Obsidian, transparente,
-   elle monte juste sous la zone sure comme la barre Filtres. */
-.chrono-entete{position:fixed;left:0;right:0;z-index:40;
-  top:calc(var(--bas-entete) + 102px);height:74px;padding-top:14px;
-  transition:transform .25s ease}
-/* Regards : en-tete fixe identique dans les trois modes,
-   modele Epoques reproduit dans Themes et Tiers, demande de
-   Nicolas le 23 dec. 2026. Segmenté fixe juste sous l'en-tete
-   Obsidian, pastilles juste en dessous, contenu decale sous
-   l'en-tete, tout monte ensemble quand les barres
-   disparaissent, aucun controle derriere un autre. */
-.segment-regards{top:calc(var(--bas-entete) + 4px)}
-body.barres-masquees.vue-regards .segment-regards{
-  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
-body.vue-regards .app{padding-top:calc(var(--bas-entete) + 110px)}
+  height:calc(var(--bas-entete) + 4px);background:var(--fond);
+  pointer-events:none}
+@media (max-width:759px){
+  .barre-outils{position:fixed;z-index:45;margin:0;padding:0;
+    top:var(--haut-entete);
+    left:calc(var(--gauche-entete) + 6px);
+    right:calc(100vw - var(--droite-entete) + 6px);
+    height:calc(var(--bas-entete) - var(--haut-entete));
+    display:flex;align-items:center;justify-content:center;
+    pointer-events:none}
+  .barre-outils .barre-permanente{height:auto;justify-content:center}
+  .barre-outils .actions-filtres{pointer-events:auto}
+  .barre-outils .panneau-filtres{position:absolute;top:calc(100% + 10px);
+    left:50%;transform:translateX(-50%);
+    width:min(382px,calc(100vw - 20px));pointer-events:none}
+  .barre-outils .panneau-filtres.ouvert{pointer-events:auto}
+  .barre-outils .panneau-contenu{margin-top:0;
+    max-height:calc(100dvh - var(--bas-entete) - 130px);
+    overflow-y:auto}
+  body.vue-encours .barre-outils{display:none}
+}
+@media (min-width:760px){
+  .barre-outils{top:calc(var(--bas-entete) + 4px)}
+}
+/* Regards inverse selon le nouvel ordre du haut : filtre
+   dans la rangee de l'en-tete comme partout, les 3 onglets
+   Constellations Epoques Tiers juste en dessous, contenu
+   sous les onglets, aucun controle derriere un autre. */
+.segment-regards{top:calc(var(--bas-entete) + 8px)}
+body.vue-regards .app{padding-top:calc(var(--bas-entete) + 66px)}
 body.vue-epoques .app{padding-top:0}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
+.chrono-entete{position:fixed;left:0;right:0;z-index:40;
+  top:calc(var(--bas-entete) + 62px);height:74px;padding-top:14px}
 .chrono-entete-place{position:static;height:74px;
   visibility:hidden;pointer-events:none}
-body.barres-masquees .chrono-entete{
-  transform:translateY(calc(var(--zone-sure) - var(--bas-entete)))}
 .chrono-scene{scroll-padding-top:74px}
-#vue-epoques.active{margin-top:calc(var(--bas-entete) + 102px);
-  height:calc(100dvh - var(--bas-entete) - 192px)}
-/* Pastilles de filtre Epoques : rangee classique filtre,
-   livres, reset, posee juste sous l'en-tete chrono fixe,
-   hauteur 74, donc top bas d'en-tete plus 74, controles de
-   34 dans une rangee de 38 qui finit exactement au clip du
-   rouleau a 112 sous le haut de la scene. Ni le mot Epoques
-   ni l'odometre, au-dessus, ni la frise, en dessous, ne sont
-   touches. Translation par bridge.js, synchronisee avec
-   l'en-tete quand les barres disparaissent. Panneau ouvert
-   en surimpression verre depoli, defilant si besoin. */
-body.vue-regards .barre-outils{position:fixed;left:10px;
-  top:calc(var(--bas-entete) + 56px);z-index:45;margin:0;
-  padding:0;width:min(382px,calc(100vw - 20px));
-  pointer-events:none}
-body.vue-regards .barre-outils .actions-filtres,
-body.vue-regards .barre-outils .panneau-filtres.ouvert{
-  pointer-events:auto}
-body.vue-regards .panneau-contenu{
-  max-height:calc(100dvh - var(--bas-entete) - 210px);
-  overflow-y:auto}
+#vue-epoques.active{margin-top:calc(var(--bas-entete) + 136px);
+  height:calc(100dvh - var(--bas-entete) - 232px)}
+
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
    basculent faisait tout sauter. La feuille et sa rangee
@@ -185,19 +123,26 @@ body.vue-regards .panneau-contenu{
   .chrono-scene{clip-path:inset(126px 0 0 0)}
 }
 
-/* Navigation du bas adaptative, mobile seulement : quand les
-   barres Obsidian sont visibles, notre navigation siège 78 px
-   plus haut, au-dessus de la barre Obsidian, étiquettes
-   visibles. Quand elles disparaissent en fondu, elle descend à
-   sa place basse, même durée de transition, synchronisée.
-   Translation seulement, aucune géométrie du contenu ne change.
-   Le bas de page garde une marge constante suffisante pour que
-   la navigation relevée ne cache jamais la fin du contenu. */
+/* Navigation du bas a l'image des boutons Obsidian du
+   nouvel UI : pilule flottante en verre depoli, fixe, les
+   boutons du bas Obsidian sont masques cote plugin donc
+   aucun chevauchement, rien ne monte ni descend. Repli
+   interface native hors webview, impossible a masquer en
+   CSS : notre pilule siege alors au-dessus des boutons
+   natifs. */
 @media (max-width:759px){
-  .app{padding-bottom:calc(var(--nav-bas) + 112px)}
-  .navigation{transform:translateY(-78px);
-    transition:transform .25s ease}
-  body.barres-masquees .navigation{transform:translateY(0)}
+  .app{padding-bottom:calc(var(--nav-bas) + 34px)}
+  .navigation{left:14px;right:14px;
+    bottom:calc(10px + env(safe-area-inset-bottom) * .45);
+    padding:5px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.14);
+    background:rgba(45,49,54,.68);
+    backdrop-filter:blur(30px) saturate(1.4);
+    -webkit-backdrop-filter:blur(30px) saturate(1.4);
+    box-shadow:0 16px 40px rgba(0,0,0,.45)}
+  .navigation button{min-height:52px;border-radius:999px}
+  body.chrome-native .navigation{
+    bottom:calc(82px + env(safe-area-inset-bottom) * .45)}
 }
 .detail-couverture{position:relative}
 .couverture-cliquable{cursor:pointer;
@@ -545,4 +490,4 @@ body.vue-regards .panneau-contenu{
 
 /* Constellations v0.5.8 : hauteur calee sur l'en-tete reel pour
    finir au-dessus de la navigation, paragraphes juste dessous. */
-.constellation{height:clamp(470px,calc(100dvh - var(--bas-entete) - 252px),760px)}
+.constellation{height:clamp(420px,calc(100dvh - var(--bas-entete) - 236px),760px)}

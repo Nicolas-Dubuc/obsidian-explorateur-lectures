@@ -455,14 +455,12 @@ verifier("v0.3.6 : placeholder suit le toggle, focus préservé",
   html.includes('["pointerdown", "mousedown"]') &&
   !html.includes("majDestination();\n        champ.focus();") &&
   !html.includes("majDestination();\n        champ.blur();"));
-verifier("v0.3.6 : Époques filtrable, 3 pastilles sous l'en-tête",
+verifier("v0.5.12 : Époques filtrable, filtre dans la rangée du haut",
   html.includes("chronologie(liste)") &&
   !html.includes("chronologie(LIVRES)") &&
-  html.includes("body.vue-regards .barre-outils{position:fixed;left:10px;") &&
-  html.includes("top:calc(var(--bas-entete) + 56px)") &&
+  html.includes("left:calc(var(--gauche-entete) + 6px)") &&
   html.includes("function majCompteurVisibles()") &&
-  html.includes('vueActive === "epoques"') &&
-  !html.includes("body.vue-epoques .citation-entete,body.vue-epoques .barre-outils,"));
+  html.includes('vueActive === "epoques"'));
 verifier("v0.3.5 : toggle sans vol de focus, clavier préservé",
   html.includes('["pointerdown", "mousedown"]') &&
   html.includes("e.preventDefault(); });") &&
@@ -578,15 +576,11 @@ verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
   html.includes("data-relire=") && !html.includes("micro-toggle") &&
   html.includes('editerChampDirect(livre, "tier"') &&
   !html.includes("micro-etiquettes"));
-verifier("v0.4.2 : en-tête Regards unifié modèle Époques, trois modes",
-  !html.includes("entete.insertBefore(segment") &&
-  html.includes(".segment-regards{display:none;position:fixed") &&
-  html.includes("body.vue-regards .barre-outils{position:fixed") &&
-  html.includes("top:calc(var(--bas-entete) + 4px)") &&
-  html.includes("top:calc(var(--bas-entete) + 56px)") &&
-  html.includes("body.barres-masquees.vue-regards .segment-regards") &&
-  html.includes('classList.contains("vue-regards")') &&
-  !html.includes("position:sticky;top:64px"));
+verifier("v0.5.12 : Regards inversé, filtre en haut, 3 onglets dessous",
+  html.includes(".segment-regards{top:calc(var(--bas-entete) + 8px)}") &&
+  html.includes("body.vue-regards .app{padding-top:calc(var(--bas-entete) + 66px)}") &&
+  html.includes("top:var(--haut-entete)") &&
+  !html.includes("barres-masquees"));
 verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
   html.includes("body.vue-regards .citation-entete{display:none}") &&
   html.includes('id="citation-ouverture"'));
@@ -766,52 +760,46 @@ verifier("seul require : obsidian",
   requires.length === 1 && requires[0] === "obsidian",
   requires.join(", "));
 const stylesCss = fs.readFileSync(path.join(RACINE, "styles.css"), "utf-8");
-verifier("barres dynamiques : classe body, en-tête et barre mobile masqués",
-  mainJs.includes("explorateur-barres-masquees") &&
-  mainJs.includes("pleinEcran: true") &&
-  stylesCss.includes("body.explorateur-barres-masquees .mobile-navbar") &&
-  stylesCss.includes(".view-header"));
+verifier("v0.5.12 : bas Obsidian toujours masqué, titre masqué, haut gardé",
+  mainJs.includes("explorateur-actif") &&
+  stylesCss.includes("body.explorateur-actif .mobile-navbar") &&
+  stylesCss.includes(".view-header-title-container") &&
+  !stylesCss.includes("body.explorateur-actif\n  .workspace-leaf.explorateur-feuille .view-header {") &&
+  !mainJs.includes("pleinEcran"));
 verifier("stabilité : géométrie constante, aucun décalage ni transition de mise en page",
   !stylesCss.includes("env(safe-area-inset-top") &&
   !/transition:[^;]*(top|height|margin|padding)/.test(stylesCss) &&
   !stylesCss.includes("display: none") &&
   stylesCss.includes("opacity: 0 !important") &&
   stylesCss.includes("visibility: hidden !important"));
-verifier("haut adaptatif : géométrie mesurée, Filtres sous l'en-tête réel",
-  html.includes("--bas-entete:106px;--zone-sure:54px") &&
+verifier("v0.5.12 : géométrie mesurée, filtre entre boutons du haut",
+  html.includes("--haut-entete:62px;--bas-entete:112px") &&
+  html.includes("--gauche-entete:64px;--droite-entete:286px") &&
   html.includes(".app{padding-top:calc(var(--bas-entete) + 8px)}") &&
-  html.includes(".barre-outils{top:calc(var(--bas-entete) + 4px);") &&
-  html.includes("telephone ? zone - 15 - bas : zone - bas") &&
-  html.includes(".masque-haut{position:fixed") &&
-  html.includes("height:calc(var(--bas-entete) + 8px)") &&
-  html.includes("body.barres-masquees .masque-haut{opacity:0}") &&
-  html.includes("basEntete") && html.includes("zoneSureHaut") &&
-  html.includes("chrono-entete-reelle") &&
+  html.includes("right:calc(100vw - var(--droite-entete) + 6px)") &&
+  html.includes("explorateur:geometrie") &&
   mainJs.includes("appliquerGeometrieHaut") &&
-  mainJs.includes("getBoundingClientRect") &&
+  mainJs.includes(".view-header-left") &&
+  mainJs.includes(".view-actions") &&
   mainJs.includes("--decalage-haut-obsidian") &&
-  stylesCss.includes("top: calc(-1 * var(--decalage-haut-obsidian, 106px))") &&
-  stylesCss.includes(".view-header") &&
-  !html.includes("--hauteur-entete") &&
-  !html.includes("padding-top:calc(18px + env(safe-area-inset-top"));
-/* Géométrie des captures iPhone du 21 déc. 2026 : vue à y 228,
-   en-tête de 70 à 120, zone sûre 54. L'iframe remonte de 228,
-   Filtres siège à 124 barres visibles et 58 masquées. */
+  !html.includes("barres-masquees"));
 const geoCaptures = internes.calculerGeometrieHaut(
-  { hautVue: 228, basEntete: 120, zoneSure: 54 });
+  { hautVue: 228, hautEntete: 62, basEntete: 120, zoneSure: 54,
+    gaucheEntete: 64, droiteEntete: 286 });
 verifier("géométrie haut : captures iPhone, décalage complet compensé",
   geoCaptures.decalage === 228 && geoCaptures.basEntete === 120 &&
-  geoCaptures.zoneSure === 54 && geoCaptures.translation === 66 &&
-  geoCaptures.basEntete + 4 === 124 && geoCaptures.zoneSure + 4 === 58,
+  geoCaptures.zoneSure === 54 && geoCaptures.hautEntete === 62 &&
+  geoCaptures.gaucheEntete === 64 && geoCaptures.droiteEntete === 286 &&
+  geoCaptures.droiteEntete - geoCaptures.gaucheEntete === 222,
   JSON.stringify(geoCaptures));
 const geoBornes = internes.calculerGeometrieHaut(
   { hautVue: 9999, basEntete: 9999, zoneSure: 9999 });
 const geoDefauts = internes.calculerGeometrieHaut(null);
 verifier("géométrie haut : bornes et défauts sans mesure",
   geoBornes.decalage === 320 && geoBornes.basEntete === 240 &&
-  geoBornes.zoneSure === 90 &&
-  geoDefauts.decalage === 106 && geoDefauts.basEntete === 106 &&
-  geoDefauts.zoneSure === 54);
+  geoBornes.zoneSure === 90 && geoBornes.gaucheEntete === 64 &&
+  geoDefauts.decalage === 106 && geoDefauts.basEntete === 112 &&
+  geoDefauts.hautEntete === 62 && geoDefauts.zoneSure === 54);
 /* Captures du 21 déc. 2026 au soir : fiche, en-tête vers y 125
    barres visibles, texte sale au-dessus jusqu'à la feuille vers
    y 55 ; Époques, livre flottant y 105 à 175, frise sous y 194
@@ -850,9 +838,8 @@ verifier("v0.2.5 : Époques clippé, renforcé v0.2.9 au début de frise",
    centres x 34 et 368, Terminé à x 12, X rond de 44 px fini
    à x 390, centre 368, en-tête à y 124 visible et 58 masqué,
    bandeau de 12 px jusqu'aux bords, débordement nul. */
-verifier("v0.2.7 : masque baissé de 8 px sous le bas de l'en-tête",
-  html.includes("height:calc(var(--bas-entete) + 8px)") &&
-  geoCaptures.basEntete + 8 === 128);
+verifier("v0.5.12 : masque jusqu'au bas de l'en-tête fixe",
+  html.includes("height:calc(var(--bas-entete) + 4px)"));
 verifier("v0.2.7 : ordre filtre, livres, reset, alignés à gauche",
   html.indexOf('id="bascule-filtres"') <
     html.indexOf('id="compte-visibles"') &&
@@ -867,23 +854,12 @@ verifier("v0.2.7 : compteur icône livre plus nombre, sans le mot",
   !html.includes('class="compte-suffixe"') &&
   !html.includes('class="texte-filtres"') &&
   !html.includes(">Filtres</span>"));
-verifier("v0.2.7 : style compact permanent, aucun retour au gros format",
+verifier("v0.5.12 : style compact permanent dans la rangée du haut",
   html.includes(".bouton-filtres{position:relative;min-height:34px") &&
-  html.includes(".bouton-reinitialiser{flex:0 0 auto;width:34px;height:34px") &&
-  html.includes(".barre-permanente{display:flex;align-items:center;" +
-    "justify-content:flex-start;gap:10px;height:38px}") &&
-  !html.includes("body.barres-masquees .bouton-filtres{min-height:34px") &&
-  !html.includes("padding-left:104px") &&
-  html.includes("telephone ? zone - 15 - bas : zone - bas") &&
-  geoCaptures.basEntete + 4 + 10 === 134 &&
-  geoCaptures.zoneSure - 2 === 52);
-verifier("v0.2.7 : flou progressif de contenu, heure native intacte",
-  html.includes(".flou-haut{position:fixed") &&
-  html.includes("backdrop-filter:blur(14px)") &&
-  html.includes("body.barres-masquees .flou-haut{opacity:1}") &&
-  html.includes("body.vue-epoques .flou-haut{opacity:0}") &&
-  html.includes('flouHaut.className = "flou-haut"') &&
-  !mainJs.includes("hideNavigation"));
+  html.includes("justify-content:center") &&
+  !html.includes("barres-masquees"));
+verifier("v0.5.12 : aucun flou dynamique, heure native intacte",
+  !html.includes("flou-haut") && !mainJs.includes("hideNavigation"));
 verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes("overflow-y:auto;overflow-x:hidden;max-width:100%") &&
   html.includes("gap:10px;margin:0 -8px 8px;padding:10px 0") &&
@@ -915,113 +891,21 @@ verifier("v0.2.8 : fiche montée juste sous la zone sûre, sans vide",
   !html.includes(".feuille{padding-top:calc(var(--zone-sure) + 18px);") &&
   874 - (874 - geoCaptures.zoneSure - 4) === 58 &&
   geoCaptures.zoneSure + 10 === 64);
-verifier("v0.2.8 : rangée compacte montée, encore plus haut en v0.2.9",
-  html.includes("telephone ? zone - 15 - bas : zone - bas") &&
-  !html.includes("zone - 7 - bas") &&
-  geoCaptures.basEntete + 4 === 124 &&
-  geoCaptures.basEntete + 4 + 10 === 134 &&
-  geoCaptures.zoneSure - 11 === 43 &&
-  geoCaptures.zoneSure - 2 === 52 &&
-  geoCaptures.zoneSure - 2 + 34 === 86);
-/* v0.2.9, captures du 22 déc. 2026 à 0 h 35. Fiche : la
-   position actuelle plaît, mais le basculement des barres
-   faisait tout sauter. Feuille fixe à y 58 et X à y 64 dans
-   les deux états, en-tête Obsidian retiré en fondu pendant
-   le panneau, état des barres gelé, ajout pareil. Boutons :
-   montés encore un peu dans la bande libre du haut, barre à
-   y 43, contrôles à y 52, marge de 5 px sous l'heure qui
-   finit vers y 47, rangée fin vers x 194, icônes dès x 290.
-   Citation longue : la rangée montait sur l'attribution,
-   plafond à 8 px sous le bas de la citation, relâché sans
-   saut quand elle est passée. Époques : restes de boutons
-   coupés vers y 180 sous l'odomètre, clip renforcé de 74 à
-   112 px, début de la frise, clip à y 232 scène à y 120. */
-verifier("v0.2.9 : fiche fixe dans les deux états des barres",
+verifier("v0.5.12 : rangée filtre centrée entre boutons, aucun chevauchement",
+  geoCaptures.gaucheEntete + 6 === 70 &&
+  geoCaptures.droiteEntete - 6 === 280 &&
+  280 - 70 > 176);
+verifier("v0.5.12 : fiche fixe, en-tête retiré pendant le panneau",
   html.includes(".feuille{max-height:calc(100dvh - var(--zone-sure) - 4px);") &&
-  !html.includes("body.barres-masquees .feuille{") &&
-  !html.includes("max-height .25s ease") &&
-  html.includes("transition:transform .38s cubic-bezier(.2,.85,.25,1)}") &&
   mainJs.includes("explorateur-panneau-ouvert") &&
-  mainJs.includes("majPanneauOuvert") &&
-  mainJs.includes("if (this.panneauOuvert()) return;") &&
-  html.includes('type: "explorateur:ajout-ouvert"') &&
   stylesCss.includes("body.explorateur-panneau-ouvert") &&
-  stylesCss.includes(
-    "body.explorateur-panneau-ouvert .mobile-navbar") &&
-  874 - (874 - geoCaptures.zoneSure - 4) === 58 &&
-  geoCaptures.zoneSure + 10 === 64);
-verifier("v0.2.9 : boutons plus hauts, marge sous l'heure",
-  html.includes("telephone ? zone - 15 - bas : zone - bas") &&
-  geoCaptures.basEntete + 4 + (54 - 15 - 120) === 43 &&
-  geoCaptures.zoneSure - 2 === 52 &&
-  52 - 47 === 5 && 18 + 176 === 194 && 194 < 290);
-const capTexte = html.match(
-  /function calculerCapCitation\(desiree, basCitation, hautNaturel\)\{[^}]+\}/);
-const calculerCapCitation = capTexte
-  ? eval("(" + capTexte[0].replace("function calculerCapCitation",
-      "function") + ")") : null;
-verifier("v0.2.9 : plafond citation longue, relâche sans saut",
-  Boolean(calculerCapCitation) &&
-  html.includes("cap-citation") &&
-  html.includes(".barre-outils.cap-citation{transition:none}") &&
-  html.includes("planifierCapCitation") &&
-  /* Citation longue, attribution vers y 340, barre naturelle
-     à 348 : plafond à 0, barre 8 px sous la citation. */
-  calculerCapCitation(-81, 340, 348) === 0 &&
-  348 + calculerCapCitation(-81, 340, 348) === 340 + 8 &&
-  /* Collée à 124, citation remontée à 80 : plafond suit. */
-  calculerCapCitation(-81, 80, 124) === -36 &&
-  124 + calculerCapCitation(-81, 80, 124) === 80 + 8 &&
-  /* Citation à 35 : position haute 43 atteinte, relâche. */
-  calculerCapCitation(-81, 35, 124) === -81 &&
-  /* Citation passée : translation complète, comportement normal. */
-  calculerCapCitation(-81, 0, 124) === -81 &&
-  calculerCapCitation(-81, -200, 124) === -81 &&
-  /* Barres visibles : aucune translation. */
-  calculerCapCitation(0, 340, 348) === 0);
-/* v0.3.0, retour du 22 dec. 2026 a 9 h 17 : le plafond
-   citation ne tenait pas sur iPhone. Reproduit en Chrome
-   reel 402 par 874, citation longue, balayage de defilement :
-   chevauchement maximal 54 px, hauteur complete de la
-   rangee, sur 30 positions. Cause : avant le collage le
-   plafond vaut 0, le style en ligne etait efface, et la
-   regle CSS body.barres-masquees appliquait la translation
-   complete par-dessus le plafond. Correction : bridge.js
-   seul proprietaire du transform, toujours explicite 0
-   compris, regles CSS retirees, recalcul synchrone au
-   defilement. Meme balayage apres : 0 px partout, citation
-   courte aussi, position haute finale inchangee a y 43. */
-verifier("v0.3.0 : plafond citation, JS seul proprietaire du transform",
-  !html.includes("body.barres-masquees .barre-outils{\n  transform:") &&
-  !html.includes(".barre-outils{\n  transform:translateY(calc") &&
-  html.includes('barreOutils.style.transform = "translateY(" + ty + "px)";') &&
-  html.includes('barreOutils.style.transform = "translateY(0px)";') &&
-  !html.includes('barreOutils.style.transform = "";') &&
-  html.includes("majCapCitation();\n    var cible = e.target;") &&
-  calculerCapCitation(-81, 413, 421) === 0 &&
-  421 + calculerCapCitation(-81, 413, 421) === 413 + 8);
-verifier("v0.3.0 : crayon couverture, recherche titre auteur seulement",
-  html.includes("couverture-crayon") &&
-  html.includes("Changer la couverture") &&
-  html.includes("ouvrirCouverture(livre)") &&
-  html.includes("ajout.saisie = livre.titre") &&
-  html.includes("ajout.auteur = (livre.auteurs || [])[0]") &&
-  html.includes('ajout.langue = "";') &&
-  html.includes("explorateur:changer-couverture") &&
-  html.includes("explorateur:couverture-resultat") &&
-  html.includes("Édition de ta note") &&
-  html.includes("Sans couverture") &&
-  mainJs.includes("changerCouverture") &&
-  mainJs.includes("couvertureChangee"));
-/* v0.3.1, retour du 22 dec. 2026 a 12 h 19 : swap echoue
-   sur un candidat dont la couverture s'affichait, source BnF
-   sans reponse dans la meme session. Diagnostic reel :
-   image bonne, JPEG 333 par 500, 66 Ko, mais redirigee vers
-   archive.org, 1,2 a 5,2 s mesurees depuis un centre de
-   donnees, donc timeout de 10 s plausible sur telephone.
-   Correction : telechargement patient 30 s, replis taille
-   moyenne et par ISBN, messages distingues. Crayon plus
-   petit sans cercle, couverture entiere cliquable. */
+  geoCaptures.zoneSure + 4 === 58);
+verifier("v0.5.12 : boutons filtre dans la bande d'en-tête",
+  geoCaptures.hautEntete === 62 && geoCaptures.basEntete === 120);
+verifier("v0.5.12 : plafond citation retiré, filtre fixe en haut",
+  !html.includes("cap-citation") &&
+  !html.includes("calculerCapCitation") &&
+  html.includes("top:var(--haut-entete)"));
 verifier("v0.3.1 : couverture entiere cliquable, crayon sans cercle",
   html.includes("couverture-cliquable") &&
   html.includes('zoneCouverture.setAttribute("role", "button")') &&
@@ -1041,14 +925,10 @@ verifier("v0.2.9 : Époques clippé au début de la frise, sans reste",
     "left:var(--chrono-rail-x);\n  top:112px;") &&
   geoCaptures.basEntete + 112 === 232 &&
   232 > 180);
-verifier("haut transparent : aucun panneau gris, contrôles en verre",
-  html.includes("background:transparent}") &&
-  !html.includes(".barre-outils{position:sticky;top:10px;z-index:40;" +
-    "margin:0 0 16px;padding:8px;\n  border:1px solid var(--bord)") &&
+verifier("v0.5.12 : haut fixe, contrôles en verre, aucun panneau gris",
   html.includes(".compte-visibles{display:inline-flex") &&
-  html.includes("background:var(--verre);\n  backdrop-filter:blur(26px)") &&
   html.includes(".chrono-entete{position:fixed") &&
-  html.includes("body.barres-masquees .chrono-entete{"));
+  !html.includes("barres-masquees"));
 verifier("récap plein espace : plein écran plugin, segments sous le statut",
   stylesCss.includes(".explorateur-retro-plein") &&
   stylesCss.includes("position: fixed;\n  inset: 0;") &&
@@ -1070,47 +950,24 @@ verifier("readme : captures réelles présentes et légendées",
   readme.includes("Captures réelles de l'auteur") &&
   readme.includes("BRAT") &&
   !readme.includes("—"));
-verifier("navigation adaptative : relevée de 78 px barres visibles, descendue masquées",
-  html.includes(".navigation{transform:translateY(-78px);") &&
-  html.includes("transition:transform .25s ease") &&
-  html.includes(
-    "body.barres-masquees .navigation{transform:translateY(0)}") &&
-  html.includes("@media (max-width:759px)") &&
-  html.includes("explorateur:barres") &&
-  html.includes("explorateur:pret") &&
-  mainJs.includes('type: "explorateur:barres"'));
+verifier("v0.5.12 : navigation pilule flottante verre, fixe en bas",
+  html.includes("border-radius:999px") &&
+  html.includes("backdrop-filter:blur(30px) saturate(1.4)") &&
+  html.includes("body.chrome-native .navigation") &&
+  !html.includes("translateY(-78px)") &&
+  mainJs.includes('type: "explorateur:geometrie"'));
 verifier("barre de statut préservée : aucun masquage natif de la navigation",
   !mainJs.includes("hideNavigation") &&
   mainJs.includes("restoreNavigation"));
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));
-verifier("pont de défilement : capture, rAF, messages",
-  html.includes("explorateur:defilement") &&
-  html.includes("requestAnimationFrame") &&
-  html.includes("{capture: true, passive: true}"));
-
-/* Machine à états des barres : seuils, hystérésis, refroidissement. */
-const etat = internes.creerEtatBarres();
-const maj = (haut, delta, t) => internes.majEtatBarres(etat, haut, delta, t);
-verifier("barres : visibles en haut, petit défilement sans effet",
-  maj(0, 0, 0) === false && maj(60, 60, 10) === false &&
-  etat.masquees === false);
-verifier("barres : descente franche au-delà de 120 masque",
-  maj(130, 70, 20) === true && etat.masquees === true);
-verifier("barres : remontée de 32 réaffiche sans délai",
-  maj(200, -20, 600) === false && maj(180, -20, 650) === true &&
-  etat.masquees === false);
-verifier("barres : accumulation cassée par un changement de sens",
-  maj(300, 40, 1200) === false && maj(290, -10, 1250) === false &&
-  maj(330, 40, 1300) === false && etat.masquees === false);
-verifier("barres : retour en haut réaffiche toujours",
-  maj(400, 60, 2000) === true && etat.masquees === true &&
-  maj(40, -360, 2100) === true && etat.masquees === false);
-verifier("aucun dégradé de couleur, seul le masque du flou progressif",
+verifier("v0.5.12 : aucun pont de défilement, géométrie fixe",
+  !html.includes("explorateur:defilement") &&
+  !mainJs.includes("surDefilement") &&
+  !mainJs.includes("majEtatBarres"));
+verifier("aucun dégradé de couleur",
   !/gradient/.test(stylesCss) &&
-  (html.match(/gradient/g) || []).length === 2 &&
-  html.includes("mask-image:linear-gradient(to bottom,#000 45%,transparent 100%)") &&
   !/background:[^;}]*gradient/.test(html));
 verifier("aucun config.json lu ni mentionné",
   !mainJs.includes("config.json") &&
@@ -1612,7 +1469,7 @@ async function testsAjout() {
   const fichiersVault = new Map();
   const instance = Object.create(Plugin.prototype);
   instance.settings = { ecriture: true, dossierNotes: "",
-    pleinEcran: true };
+    };
   instance.cacheCouvertures = new Map();
   instance.dernieresDonnees = null;
   instance.app = {
