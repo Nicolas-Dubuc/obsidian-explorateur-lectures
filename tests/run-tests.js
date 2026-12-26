@@ -1256,6 +1256,12 @@ function httpSimule(routes) {
     html.includes("data-livre-noeud") &&
     html.includes("constellationLivre") &&
     html.includes("liensEntrants"));
+  verifier("v0.5.10 boîte rapide : Entrée envoie, Maj+Entrée ligne",
+    html.includes('enterkeyhint="send"') &&
+    html.includes('e.key !== "Enter" || e.shiftKey') &&
+    html.includes("e.isComposing") &&
+    html.includes("e.defaultPrevented") &&
+    html.includes("envoyerBouton.click()"));
   verifier("v0.5.7 autocomplete : nouveau thème dès le déclencheur",
     html.includes('action: "nouveau-theme"') &&
     html.includes("Nouveau thème…") &&

@@ -297,7 +297,7 @@
          et avec le texte tape quand aucun theme exact n'existe.
          Doublons accents et casse resolus avant creation. */
       if(!themeExact(requete)){
-        etat.suggestions.unshift({
+        var actionNouveau = {
           type: "Nouveau",
           action: "nouveau-theme",
           cible: "",
@@ -307,7 +307,14 @@
           detail: ECRITURE
             ? "Page vide dans Théories, puis wikilien inséré"
             : "Écriture désactivée dans les réglages",
-        });
+        };
+        /* Des le declencheur vide, Nouveau theme en tete, demande
+           de Nicolas. Avec du texte et des correspondances, les
+           liens existants passent d'abord : Entree insere le
+           meilleur lien au lieu d'ouvrir la creation. */
+        if(requete.trim() && etat.suggestions.length)
+          etat.suggestions.push(actionNouveau);
+        else etat.suggestions.unshift(actionNouveau);
       }
       etat.suggestions = etat.suggestions.slice(0, 9);
       etat.actif = 0;
@@ -867,7 +874,8 @@
           'data-destination="Citations" aria-pressed="false">' +
           'Citations</button></div>') +
       '<div class="barre-ajout-ligne">' +
-      '<textarea id="barre-ajout-champ" rows="1"></textarea>' +
+      '<textarea id="barre-ajout-champ" rows="1" ' +
+      'enterkeyhint="send"></textarea>' +
       '<button type="button" class="barre-envoyer" ' +
       'id="barre-envoyer" aria-label="Envoyer" disabled>↑</button>' +
       "</div>";
@@ -932,6 +940,17 @@
     });
     champ.addEventListener("input", majChamp);
     installerAutocomplete(champ, barre, livre);
+    /* Entree envoie, comme le bouton fleche et la touche retour
+       iOS. Maj+Entree garde le saut de ligne, pour une citation
+       multiligne. Autocomplete ouvert : son handler, installe
+       avant celui-ci, choisit la suggestion et preventDefault,
+       on ne fait rien. Composition IME : jamais d'envoi. */
+    champ.addEventListener("keydown", function(e){
+      if(e.key !== "Enter" || e.shiftKey || e.isComposing ||
+         e.keyCode === 229 || e.defaultPrevented) return;
+      e.preventDefault();
+      if(!envoyerBouton.disabled) envoyerBouton.click();
+    });
     /* Barre au-dessus du clavier, architecture v0.4.8.
        Révision complète après diagnostic réel sur iPhone le
        23 décembre 2026 : dans l'iframe sandboxée, l'écart

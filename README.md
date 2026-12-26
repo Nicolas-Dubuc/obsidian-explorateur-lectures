@@ -223,6 +223,11 @@ collection. Toucher une suggestion, ou flèches puis Entrée,
 insère le wikilien exact sans fermer le clavier. Échap ferme les
 suggestions.
 
+Dans la boîte rapide, Entrée envoie, comme la touche retour
+iOS et le bouton flèche. Maj+Entrée insère un saut de ligne,
+pour une citation multiligne. Quand l'autocomplete est ouvert,
+Entrée choisit la suggestion au lieu d'envoyer.
+
 Dans Constellations, un toggle compact bascule entre Thèmes
 et Livres, sous le titre de la vue. Aucun cadre autour du ciel :
 les ronds tournent constamment et lentement, comme des planètes
