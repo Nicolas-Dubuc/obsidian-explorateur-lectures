@@ -396,7 +396,7 @@ const themesVault = fs.readdirSync(path.join(NOTES_DIR, "Théories"))
   .map((n) => n.replace(/\.md$/, "")).sort();
 const html = internes.construireHtml(
   { livres, citations, themes: themesVault }, true, livres[0].fichier);
-for (const vue of ["Aperçu", "En cours", "Livres", "Thèmes", "Collections", "Époques", "Regards", "Tiers"]) {
+for (const vue of ["Aperçu", "En cours", "Livres", "Constellations", "Collections", "Époques", "Regards", "Tiers"]) {
   verifier("vue présente : " + vue, html.includes(vue));
 }
 verifier("pont présent dans le HTML",
@@ -1223,9 +1223,26 @@ function httpSimule(routes) {
     html.includes("Tes paragraphes") &&
     html.includes("paragraphe-commentaire") &&
     html.includes("paragraphe-citation") &&
-    html.includes("Rien n'est reformulé") &&
+    !html.includes("Rien n'est reformulé") &&
     html.includes('data-ouvrir="${echapper(c.l.fichier)}"') &&
     !html.includes('"Thèmes ajoutés", "'));
+  verifier("v0.5.8 constellations : segment, sélection sans filtre, respiration",
+    html.includes('data-regard="themes" class="actif" aria-pressed="true">Constellations</button>') &&
+    html.includes("let constellationTheme = null") &&
+    html.includes("selection:constellationTheme ? [constellationTheme] : []") &&
+    html.includes('attribut:"theme-noeud"') &&
+    !html.includes("etat.themes") &&
+    !html.includes('carteBarres("Thèmes"') &&
+    !html.includes("Thèmes connectés") &&
+    !html.includes("legende-constellation") &&
+    !html.includes("Une constellation de tes idées") &&
+    html.includes("constellationVues") &&
+    html.includes("constellationPositions") &&
+    html.includes(".etiquette.masquee") &&
+    html.includes("data-constellation-reset") &&
+    html.includes("pincement") &&
+    html.includes("height:clamp(500px,calc(100dvh - 292px),740px)") &&
+    html.includes("constellationMode === \"livres\" ? 12 : 16"));
   verifier("v0.5.7 constellation : toggle thèmes et livres",
     html.includes('data-constellation-mode="${mode}"') &&
     html.includes('bouton("themes", "Thèmes")') &&

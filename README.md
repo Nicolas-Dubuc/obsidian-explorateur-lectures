@@ -52,7 +52,7 @@ le site que tu as choisi. Rien d'autre ne quitte l'appareil.
 
 Cinq onglets : Aperçu avec statistiques et rétrospective de
 l'année en plein écran, Livres avec recherche et filtres,
-Collections tome par tome, Regards avec segmenté interne Thèmes,
+Collections tome par tome, Regards avec segmenté interne Constellations,
 Époques et Tiers, et En cours, la vue d'ouverture, avec lectures
 commencées, les 3 prochaines questions de revisite, réservations
 suivies et livres à venir. La fiche de
@@ -194,7 +194,7 @@ proprement plutôt que risquée.
 
 ## Regards, revisite et tiers
 
-Thèmes, Époques et Tiers vivent sous l'onglet Regards,
+Constellations, Époques et Tiers vivent sous l'onglet Regards,
 segmenté interne trois choix à pastille glissante, en-tête fixe
 identique dans les modes, segmenté puis pastilles de filtre,
 sans citation d'ouverture dans Regards. Revisite vit dans
@@ -223,9 +223,15 @@ collection. Toucher une suggestion, ou flèches puis Entrée,
 insère le wikilien exact sans fermer le clavier. Échap ferme les
 suggestions.
 
-Dans Thèmes, un toggle dans la constellation bascule entre
-Thèmes et Livres. En mode Thèmes, toucher un nœud rassemble
-sous elle tes paragraphes complets liés à ce thème, dans
+Dans Constellations, un toggle compact bascule entre Thèmes
+et Livres. La constellation prend la pleine largeur et presque
+toute la hauteur visible, sans titre, légende ni distribution.
+Les étiquettes montrent la sélection, ses voisins et les nœuds
+les plus liés. Le ciel se déplace au doigt, se zoome au
+pincement et se recentre par le bouton rond ou un double
+toucher du fond. En mode Thèmes comme en mode Livres, toucher
+un nœud ne filtre pas : il met ses liens en évidence et
+rassemble sous elle tes paragraphes complets liés, dans
 l'ordre de fin des livres sources. Le paragraphe entier qui
 porte le wikilien est montré, jamais une phrase découpée ni
 reformulée. Dans Good quotes, un commentaire lié amène la

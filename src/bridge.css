@@ -542,3 +542,7 @@ body.vue-regards .panneau-contenu{
   background:var(--turq-doux);color:var(--turq-pale)}
 .autocomplete-nouveau-annuler{border:1px solid var(--bord);
   background:transparent;color:var(--doux)}
+
+/* Constellations v0.5.8 : hauteur calee sur l'en-tete reel pour
+   finir au-dessus de la navigation, paragraphes juste dessous. */
+.constellation{height:clamp(470px,calc(100dvh - var(--bas-entete) - 252px),760px)}
