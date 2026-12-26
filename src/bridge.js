@@ -2318,8 +2318,8 @@
   /* Deux actions visibles, les memes que les commandes a
      mettre dans la barre native : fermer proprement, panneau
      de droite Git. Pilule fusionnee a droite du dock pouce,
-     meme rangee utilitaire que les filtres, au-dessus de la
-     zone native du bas, navigation pleine largeur dessous. */
+     meme rangee utilitaire que les filtres, navigation
+     pleine largeur dessous, marge de coin en bas. */
   var actionsExplorateur = document.createElement("div");
   actionsExplorateur.className = "actions-explorateur";
   actionsExplorateur.setAttribute("role", "group");
@@ -2349,10 +2349,10 @@
       envoyer({type: "explorateur:panneau-droit-git"});
     });
 
-  /* Chrome UI, v0.5.21 dock pouce. Tap dans le vide bascule
+  /* Chrome UI, dock pouce v0.5.22. Tap dans le vide bascule
      les boutons, defilement les masque en fondu. Aucun
-     controle essentiel ne vit dans les zones natives haut
-     ou bas, donc l'apparition des boutons Obsidian ne peut
+     controle essentiel ne vit dans la zone native du haut,
+     donc l'apparition des boutons Obsidian ne peut
      plus intercepter le tap suivant (video du 26 dec. 2026,
      boutons du haut pas cliquables malgre la v0.5.20).
      Cartes, liens, boutons, champs, constellation, fiche,

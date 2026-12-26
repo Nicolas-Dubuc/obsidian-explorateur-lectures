@@ -31,17 +31,17 @@
   --haut-chrome-ui:var(--haut-controles);
   --marge-coin:18px;
   --bas-chrome-ui:var(--marge-coin);
-  /* Redesign v0.5.21, dock pouce : aucun controle essentiel
-     dans les zones natives haut y62-114 et bas y795-852.
-     Le dock vit au-dessus de la zone native du bas, reserve
-     88 px, donc clics independants de l'apparition native.
-     Navigation bas du dock, pilules utilitaires au-dessus,
-     segment Regards au-dessus des pilules. Le haut ne garde
-     que le contenu sous la Dynamic Island. */
-  --reserve-natif-bas:88px;
-  --dock-bas:var(--reserve-natif-bas);
+  /* Dock pouce v0.5.21, descendu en v0.5.22 : Nicolas
+     n'a pas de probleme dans la zone du bas, donc pas de
+     reserve native basse : navigation a la marge de coin
+     de 18 px, pilules utilitaires au-dessus. Exception
+     demandee : les 3 sliders Constellations, Epoques,
+     Tiers restent en haut, sous la Dynamic Island, sans
+     titre Regards au-dessus, pas dans le dock bas. */
+  --dock-bas:var(--marge-coin);
   --dock-utilitaire-bas:calc(var(--dock-bas) + 74px);
-  --dock-segment-bas:calc(var(--dock-utilitaire-bas) + 56px)}
+  --segment-regards-haut:calc(var(--bas-reserve) + 8px);
+  --segment-regards-bas:calc(var(--segment-regards-haut) + 46px)}
 .app{padding-top:calc(var(--bas-reserve) + 8px)}
 html{scroll-padding-top:calc(var(--bas-reserve) + 8px)}
 .app section,.app article{scroll-margin-top:calc(var(--bas-reserve) + 8px)}
@@ -94,27 +94,31 @@ body.vue-epoques .app{padding-top:0}
 @media (min-width:760px){
   .barre-outils{top:calc(var(--bas-reserve) + 4px)}
 }
-/* Regards inverse selon le nouvel ordre du haut : filtre
-   dans la rangee de l'en-tete comme partout, les 3 onglets
-   Constellations Epoques Tiers juste en dessous, contenu
-   sous les onglets, aucun controle derriere un autre. */
-.segment-regards{top:calc(var(--haut-chrome-ui) + 58px)}
-body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 8px)}
+/* Les 3 sliders Constellations, Epoques, Tiers restent
+   en haut sous la Dynamic Island, aucun titre Regards
+   au-dessus. Filtres et Git, Fermer vivent dans le dock
+   bas, contenu Regards sous les sliders. */
+.segment-regards{top:var(--segment-regards-haut)}
+body.vue-regards .app{
+  padding-top:calc(var(--segment-regards-bas) + 8px)}
 body.vue-epoques .app{padding-top:0}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
-  top:calc(var(--bas-reserve) + 8px);height:74px;padding-top:14px}
+  top:calc(var(--segment-regards-bas) + 8px);
+  height:74px;padding-top:14px}
 @media (max-width:759px){
-  .segment-regards{top:auto;bottom:var(--dock-segment-bas);
-    left:14px;right:14px;z-index:60}
-  body.vue-regards .app{padding-bottom:calc(var(--dock-segment-bas) + 84px)}
+  .segment-regards{top:var(--segment-regards-haut);
+    bottom:auto;left:14px;right:14px;z-index:59}
+  body.vue-regards .app{
+    padding-bottom:calc(var(--dock-utilitaire-bas) + 80px)}
 }
 .chrono-entete-place{position:static;height:74px;
   visibility:hidden;pointer-events:none}
 .chrono-scene{scroll-padding-top:74px}
-#vue-epoques.active{margin-top:calc(var(--bas-reserve) + 82px);
-  height:calc(100dvh - var(--bas-reserve) -
-    var(--dock-segment-bas) - 126px)}
+#vue-epoques.active{
+  margin-top:calc(var(--segment-regards-bas) + 82px);
+  height:calc(100dvh - var(--segment-regards-bas) -
+    var(--dock-utilitaire-bas) - 128px)}
 
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
@@ -551,7 +555,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 
 /* Constellations v0.5.8 : hauteur calee sur l'en-tete reel pour
    finir au-dessus de la navigation, paragraphes juste dessous. */
-.constellation{height:clamp(360px,calc(100dvh - var(--bas-reserve) - var(--dock-segment-bas) - 120px),760px)}
+.constellation{height:clamp(360px,calc(100dvh - var(--segment-regards-bas) - var(--dock-utilitaire-bas) - 68px),760px)}
 
 /* Obsidian 1.16 native : pas de reserve d'inset, Nicolas
    ne veut pas voir les boutons natifs, le plugin les
@@ -587,22 +591,24 @@ body.retro-ouverte .actions-explorateur{display:none}
 .actions-explorateur button:active{transform:scale(.94);
   background:rgba(255,255,255,.08)}
 .actions-explorateur svg{width:20px;height:20px;display:block}
-/* Chrome UI, v0.5.21 dock pouce : tap dans le vide bascule
+/* Chrome UI, dock pouce v0.5.22 : tap dans le vide bascule
    filtres, Git, Fermer, segment Regards et navigation,
    defilement les masque. Aucun controle essentiel dans
-   les zones natives, clics independants de leur apparition.
-   Fondu et glissement doux, aucun saut de contenu, les
-   zones haut et bas restent reservees dans les deux etats.
+   la zone native du haut. Fondu et glissement doux,
+   aucun saut de contenu, zones reservees dans les
+   deux etats.
    Le chat de fiche ne fait pas partie de ce chrome. */
 @media (max-width:759px){
   .barre-outils,.actions-explorateur,.segment-regards,.navigation{
     transition:opacity .28s ease,transform .28s ease,
       visibility .28s ease}
   body.chrome-ui-cachee .barre-outils,
-  body.chrome-ui-cachee .actions-explorateur,
-  body.chrome-ui-cachee .segment-regards{
+  body.chrome-ui-cachee .actions-explorateur{
     opacity:0;visibility:hidden;pointer-events:none;
     transform:translateY(14px)}
+  body.chrome-ui-cachee .segment-regards{
+    opacity:0;visibility:hidden;pointer-events:none;
+    transform:translateY(-14px)}
   body.chrome-ui-cachee .barre-outils .actions-filtres,
   body.chrome-ui-cachee .barre-outils .panneau-filtres{
     pointer-events:none}

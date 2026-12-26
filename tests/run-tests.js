@@ -456,7 +456,7 @@ verifier("v0.3.6 : placeholder suit le toggle, focus préservé",
   html.includes('["pointerdown", "mousedown"]') &&
   !html.includes("majDestination();\n        champ.focus();") &&
   !html.includes("majDestination();\n        champ.blur();"));
-verifier("v0.5.21 : Époques filtrable, filtre dans le dock pouce",
+verifier("v0.5.22 : Époques filtrable, filtre dans le dock pouce",
   html.includes("chronologie(liste)") &&
   !html.includes("chronologie(LIVRES)") &&
   html.includes("bottom:var(--dock-utilitaire-bas)") &&
@@ -577,9 +577,12 @@ verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
   html.includes("data-relire=") && !html.includes("micro-toggle") &&
   html.includes('editerChampDirect(livre, "tier"') &&
   !html.includes("micro-etiquettes"));
-verifier("v0.5.21 : Regards dans le dock, segment au-dessus des pilules",
-  html.includes(".segment-regards{top:auto;bottom:var(--dock-segment-bas)") &&
-  html.includes("body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 8px)}") &&
+verifier("v0.5.22 : sliders Regards en haut, dock bas",
+  html.includes(".segment-regards{top:var(--segment-regards-haut);") &&
+  html.includes("bottom:auto;left:14px;right:14px;z-index:59") &&
+  html.includes("--segment-regards-haut:calc(var(--bas-reserve) + 8px)") &&
+  html.includes("body.vue-regards .app{\n  padding-top:calc(var(--segment-regards-bas) + 8px)}") &&
+  !html.includes("bottom:var(--dock-segment-bas)") &&
   html.includes("bottom:var(--dock-utilitaire-bas)") &&
   !html.includes("barres-masquees"));
 verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
@@ -774,7 +777,7 @@ verifier("stabilité : géométrie constante, aucun décalage ni transition de m
   !stylesCss.includes("display: none") &&
   stylesCss.includes("opacity: 0 !important") &&
   stylesCss.includes("visibility: hidden !important"));
-verifier("v0.5.21 : géométrie mesurée, contenu sous ilot, dock bas",
+verifier("v0.5.22 : géométrie mesurée, contenu sous ilot, dock bas",
   html.includes("--haut-entete:62px;--bas-entete:112px") &&
   html.includes("--gauche-entete:64px;--droite-entete:286px") &&
   html.includes(".app{padding-top:calc(var(--bas-reserve) + 8px)}") &&
@@ -1053,19 +1056,21 @@ verifier("v0.5.18 : positions v0.5.16, coins, remasquage natif",
   mainJs.includes("annulerRemasquageNavigation") &&
   geoNative.insetBasNatif === 0 &&
   874 - 18 === 856 && 62 + 46 === 108);
-verifier("v0.5.21 : deux frames, reprises, dock hors zones natives",
+verifier("v0.5.22 : deux frames, reprises, dock bas marge de coin",
   mainJs.includes("planifierMasquageDeuxFrames") &&
   mainJs.includes("executerMasquageNavigation") &&
   mainJs.includes("navNativeBloquante") &&
   !mainJs.includes("planifierMasquageNavigation(300)") &&
-  html.includes("--reserve-natif-bas:88px") &&
+  html.includes("--dock-bas:var(--marge-coin)") &&
+  !html.includes("--reserve-natif-bas") &&
   html.includes("--dock-utilitaire-bas:calc(var(--dock-bas) + 74px)") &&
-  html.includes("--dock-segment-bas:calc(var(--dock-utilitaire-bas) + 56px)") &&
+  html.includes("--segment-regards-bas:calc(var(--segment-regards-haut) + 46px)") &&
+  !html.includes("--dock-segment-bas") &&
   !html.includes("body.nav-native-bloquante .barre-outils") &&
   !html.includes("transform:translateY(58px)") &&
-  874 - 88 - 62 === 724 && 724 < 795 &&
-  874 - 162 - 46 === 666 && 666 > 114 &&
-  874 - 218 - 44 === 612 && 612 > 114);
+  874 - 18 - 64 === 792 && 874 - 18 === 856 &&
+  874 - 92 - 46 === 736 && 792 - 782 === 10 &&
+  112 + 8 === 120 && 120 + 46 === 166 && 166 < 680);
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));
@@ -1924,7 +1929,7 @@ async function testChromeNatif() {
   verifier("v0.5.20 : aucun doublon natif Git X",
     !mainJs.includes('addAction("x"') &&
     !mainJs.includes('addAction("git-branch"'));
-  verifier("v0.5.21 : tap vide bascule le dock",
+  verifier("v0.5.22 : tap vide bascule le dock",
     html.includes("definirChromeUi(!chromeUiVisible)"));
 }
 

@@ -490,14 +490,14 @@ rendus nativement, hors de la webview : aucun CSS de plugin
 ne peut les masquer ni les restyler, et un tap peut les
 révéler par-dessus la vue. Après plusieurs correctifs de
 positionnement en haut, le redesign v0.5.21 sort donc tout
-contrôle essentiel des zones natives : un dock au pouce,
-au-dessus de la zone native du bas, porte la navigation,
-la pilule filtres à gauche avec ses badges, la pilule Git
-et Fermer à droite, et dans Regards le segment
-Constellations, Époques, Tiers juste au-dessus. Le haut ne
-garde que le contenu, sous la Dynamic Island. Les clics du
-dock passent au premier tap, que les boutons Obsidian
-soient masqués ou révélés. Un tap dans le vide bascule le
+contrôle essentiel de la zone native du haut : un dock au
+pouce, descendu en v0.5.22 jusqu'à la marge de coin de
+18 px en bas, porte la navigation,
+la pilule filtres à gauche avec ses badges et la pilule
+Git et Fermer à droite. Exception, les trois sliders
+Constellations, Époques et Tiers restent en haut, sous la
+Dynamic Island, sans titre Regards au-dessus. Les clics du
+dock restent au pouce, loin des boutons du haut. Un tap dans le vide bascule le
 dock, le défilement le masque, en fondu, sans toucher aux
 cartes, aux liens, à la fiche ni au clavier. Le chat de
 fiche garde sa marge de coin de 18 px en bas et 14 px sur
