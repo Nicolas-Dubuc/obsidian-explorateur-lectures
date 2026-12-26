@@ -21,17 +21,23 @@
   --haut-controles:max(62px,var(--haut-entete),calc(var(--ilot-bas) + 14px));
   --bas-reserve:max(112px,var(--bas-entete));
   --gauche-entete:64px;--droite-entete:286px;
-  --inset-bas-natif:82px;--zone-sure-bas:34px}
-.app{padding-top:calc(var(--bas-reserve) + 8px)}
-html{scroll-padding-top:calc(var(--bas-reserve) + 8px)}
-.app section,.app article{scroll-margin-top:calc(var(--bas-reserve) + 8px)}
+  --inset-bas-natif:82px;--zone-sure-bas:34px;
+  /* Nos pilules vivent dans la rangee sous les boutons
+     natifs du haut et au-dessus de ceux du bas, dans les
+     deux etats du chrome natif : un tap qui revele les
+     boutons Obsidian ne peut plus les recouvrir. */
+  --haut-chrome-ui:calc(var(--bas-reserve) + 8px);
+  --bas-chrome-ui:calc(max(var(--inset-bas-natif),82px) + 12px)}
+.app{padding-top:calc(var(--bas-reserve) + 62px)}
+html{scroll-padding-top:calc(var(--bas-reserve) + 62px)}
+.app section,.app article{scroll-margin-top:calc(var(--bas-reserve) + 62px)}
 body.vue-epoques .app{padding-top:0}
 @media (max-width:759px){
   /* Pilule filtres ancree au bord gauche de l'ecran, sous
      l'ilot, jamais au groupe natif mesure : sa position ne
      depend plus d'insets possiblement faux. */
   .barre-outils{position:fixed;z-index:45;margin:0;padding:0;
-    top:var(--haut-controles);left:14px;right:auto;width:auto;
+    top:var(--haut-chrome-ui);left:14px;right:auto;width:auto;
     height:46px;
     display:flex;align-items:flex-start;justify-content:flex-start;
     pointer-events:none}
@@ -42,8 +48,16 @@ body.vue-epoques .app{padding-top:0}
     width:min(374px,calc(100vw - 28px));pointer-events:none}
   .barre-outils .panneau-filtres.ouvert{pointer-events:auto}
   .barre-outils .panneau-contenu{margin-top:0;
-    max-height:calc(100dvh - var(--bas-reserve) - 130px);
+    max-height:calc(100dvh - var(--haut-chrome-ui) - 56px -
+      var(--bas-chrome-ui) - 76px);
     overflow-y:auto}
+  /* Regards : le gabarit place sa barre a y62 pleine largeur,
+     on la remet dans la rangee sous les boutons natifs. */
+  body.vue-regards .barre-outils{top:var(--haut-chrome-ui);
+    left:14px;width:auto}
+  body.vue-regards .panneau-contenu{
+    max-height:calc(100dvh - var(--haut-chrome-ui) - 56px -
+      var(--bas-chrome-ui) - 76px)}
   body.vue-encours .barre-outils{display:none}
 }
 @media (min-width:760px){
@@ -53,17 +67,17 @@ body.vue-epoques .app{padding-top:0}
    dans la rangee de l'en-tete comme partout, les 3 onglets
    Constellations Epoques Tiers juste en dessous, contenu
    sous les onglets, aucun controle derriere un autre. */
-.segment-regards{top:calc(var(--bas-reserve) + 8px)}
-body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 66px)}
+.segment-regards{top:calc(var(--bas-reserve) + 62px)}
+body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 120px)}
 body.vue-epoques .app{padding-top:0}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
-  top:calc(var(--bas-reserve) + 62px);height:74px;padding-top:14px}
+  top:calc(var(--bas-reserve) + 116px);height:74px;padding-top:14px}
 .chrono-entete-place{position:static;height:74px;
   visibility:hidden;pointer-events:none}
 .chrono-scene{scroll-padding-top:74px}
-#vue-epoques.active{margin-top:calc(var(--bas-reserve) + 136px);
-  height:calc(100dvh - var(--bas-reserve) - 232px)}
+#vue-epoques.active{margin-top:calc(var(--bas-reserve) + 190px);
+  height:calc(100dvh - var(--bas-reserve) - 286px)}
 
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
@@ -136,9 +150,9 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
    CSS : notre pilule siege alors au-dessus des boutons
    natifs. */
 @media (max-width:759px){
-  .app{padding-bottom:calc(var(--nav-bas) + var(--inset-bas-natif) + 34px)}
+  .app{padding-bottom:calc(var(--nav-bas) + var(--bas-chrome-ui) + 34px)}
   .navigation{left:14px;right:14px;
-    bottom:calc(10px + env(safe-area-inset-bottom) * .45);
+    bottom:var(--bas-chrome-ui);
     padding:5px;border-radius:999px;
     border:1px solid rgba(255,255,255,.14);
     background:color-mix(in srgb,var(--obsidian-modal-background,#2d3136) 72%,transparent);
@@ -146,10 +160,9 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
     -webkit-backdrop-filter:blur(30px) saturate(1.4);
     box-shadow:0 16px 40px rgba(0,0,0,.45)}
   .navigation button{min-height:52px;border-radius:999px}
-  body.chrome-native .navigation{
-    bottom:calc(var(--inset-bas-natif) + 12px)}
+  body.chrome-native .navigation,
   body.chrome-native.nav-native-masquee .navigation{
-    bottom:calc(10px + env(safe-area-inset-bottom) * .45)}
+    bottom:var(--bas-chrome-ui)}
   /* Navigation pleine largeur, cinq labels lisibles :
      Git et Fermer vivent en haut a droite, plus ici. */
   body.pont-actif .navigation{left:14px;right:14px}
@@ -285,7 +298,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
    68 px CSS, pastille Impressions d'environ 112 px, boîte
    grise séparée, placeholder enroulé et coupé sur deux
    lignes, flèche de 48 px. */
-.feuille{padding-bottom:calc(150px + var(--inset-bas-natif) + env(safe-area-inset-bottom))}
+.feuille{padding-bottom:calc(172px + max(var(--inset-bas-natif),82px) + env(safe-area-inset-bottom))}
 .barre-ajout{position:fixed;left:10px;right:10px;z-index:75;
   will-change:transform;
   /* Monte au focus, jamais pendant le geste tactile, en
@@ -294,7 +307,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
      pointerdown deplacait la cible sous le doigt et cassait le
      premier toucher sur iOS, diagnostic v0.4.3. */
   transition:transform .25s cubic-bezier(.32,.72,0,1);
-  bottom:calc(var(--inset-bas-natif) + 8px + env(safe-area-inset-bottom));
+  bottom:calc(max(var(--inset-bas-natif),82px) + 20px + env(safe-area-inset-bottom));
   background:var(--verre);border:1px solid var(--bord);
   border-radius:18px;padding:6px;
   backdrop-filter:blur(26px) saturate(1.08);
@@ -511,16 +524,16 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
    plugin et tout redescend. L'inset natif inclut deja la
    zone sure, on ne la rajoute pas. */
 body.chrome-native .barre-ajout{
-  bottom:calc(var(--inset-bas-natif) + 8px)}
+  bottom:calc(max(var(--inset-bas-natif),82px) + 20px)}
 body.chrome-native .feuille{
-  padding-bottom:calc(150px + var(--inset-bas-natif))}
+  padding-bottom:calc(172px + max(var(--inset-bas-natif),82px))}
 body.chrome-native .ajout-panneau{
-  padding-bottom:calc(22px + var(--inset-bas-natif))}
+  padding-bottom:calc(42px + max(var(--inset-bas-natif),82px))}
 /* Git et Fermer fusionnes en haut a droite, sous l'ilot,
    dans la rangee reservee : aucun texte recouvert, la
    navigation du bas garde toute la largeur. */
 .actions-explorateur{position:fixed;right:14px;z-index:76;
-  top:var(--haut-controles);bottom:auto;
+  top:var(--haut-chrome-ui);bottom:auto;
   display:flex;flex-direction:row;gap:0;padding:3px;
   border-radius:999px;border:1px solid rgba(255,255,255,.14);
   background:color-mix(in srgb,var(--obsidian-modal-background,#2d3136) 72%,transparent);color:var(--obsidian-text-normal,var(--texte));
@@ -541,11 +554,39 @@ body.retro-ouverte .actions-explorateur{display:none}
 .actions-explorateur button:active{transform:scale(.94);
   background:rgba(255,255,255,.08)}
 .actions-explorateur svg{width:20px;height:20px;display:block}
+/* Chrome UI a la logique native, v0.5.17 : tap dans le vide
+   pour montrer filtres, Git, Fermer, segment Regards et
+   navigation, autre tap ou defilement pour les masquer.
+   Fondu et glissement doux, aucun saut de contenu, les
+   zones haut et bas restent reservees dans les deux etats.
+   Le chat de fiche ne fait pas partie de ce chrome. */
+@media (max-width:759px){
+  .barre-outils,.actions-explorateur,.segment-regards,.navigation{
+    transition:opacity .28s ease,transform .28s ease,
+      visibility .28s ease}
+  body.chrome-ui-cachee .barre-outils,
+  body.chrome-ui-cachee .actions-explorateur,
+  body.chrome-ui-cachee .segment-regards{
+    opacity:0;visibility:hidden;pointer-events:none;
+    transform:translateY(-14px)}
+  body.chrome-ui-cachee .barre-outils .actions-filtres,
+  body.chrome-ui-cachee .barre-outils .panneau-filtres{
+    pointer-events:none}
+  body.chrome-ui-cachee .navigation{
+    opacity:0;visibility:hidden;pointer-events:none;
+    transform:translateY(18px)}
+}
 @media (prefers-reduced-transparency:reduce){
   .navigation,.actions-explorateur{background:var(--carte);
     backdrop-filter:none;-webkit-backdrop-filter:none}
 }
 @media (prefers-reduced-motion:reduce){
+  .barre-outils,.actions-explorateur,.segment-regards,.navigation{
+    transition:opacity .01s linear,visibility .01s linear}
+  body.chrome-ui-cachee .barre-outils,
+  body.chrome-ui-cachee .actions-explorateur,
+  body.chrome-ui-cachee .segment-regards,
+  body.chrome-ui-cachee .navigation{transform:none}
   .actions-explorateur button{transition:none}
   .actions-explorateur button:active{transform:none}
 }

@@ -459,7 +459,7 @@ verifier("v0.3.6 : placeholder suit le toggle, focus préservé",
 verifier("v0.5.12 : Époques filtrable, filtre dans la rangée du haut",
   html.includes("chronologie(liste)") &&
   !html.includes("chronologie(LIVRES)") &&
-  html.includes("top:var(--haut-controles);left:14px") &&
+  html.includes("top:var(--haut-chrome-ui);left:14px") &&
   html.includes("function majCompteurVisibles()") &&
   html.includes('vueActive === "epoques"'));
 verifier("v0.3.5 : toggle sans vol de focus, clavier préservé",
@@ -578,9 +578,9 @@ verifier("v0.4.1 : fiche pastilles tier et segmentés, micro-édition gardée",
   html.includes('editerChampDirect(livre, "tier"') &&
   !html.includes("micro-etiquettes"));
 verifier("v0.5.12 : Regards inversé, filtre en haut, 3 onglets dessous",
-  html.includes(".segment-regards{top:calc(var(--bas-reserve) + 8px)}") &&
-  html.includes("body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 66px)}") &&
-  html.includes("top:var(--haut-controles)") &&
+  html.includes(".segment-regards{top:calc(var(--bas-reserve) + 62px)}") &&
+  html.includes("body.vue-regards .app{padding-top:calc(var(--bas-reserve) + 120px)}") &&
+  html.includes("top:var(--haut-chrome-ui)") &&
   !html.includes("barres-masquees"));
 verifier("v0.4.2 : citation absente en Regards, présente ailleurs",
   html.includes("body.vue-regards .citation-entete{display:none}") &&
@@ -663,7 +663,7 @@ verifier("v0.4.8 : levée apprise persistée, zéro compris, diagnostic brut",
 }
 verifier("v0.4.9 : pont anticipe et relâche au pixel",
   html.includes("retrecissementActuel") &&
-  html.includes("hauteurAmorce - retreci") &&
+  html.includes("hauteurAmorce - reserveChat() - retreci") &&
   html.includes('placerBarre(cible, "0s")') &&
   html.includes("enFermeture"));
 verifier("v0.4.9 : URL manuelle couverture et ajout",
@@ -777,7 +777,7 @@ verifier("stabilité : géométrie constante, aucun décalage ni transition de m
 verifier("v0.5.12 : géométrie mesurée, filtre entre boutons du haut",
   html.includes("--haut-entete:62px;--bas-entete:112px") &&
   html.includes("--gauche-entete:64px;--droite-entete:286px") &&
-  html.includes(".app{padding-top:calc(var(--bas-reserve) + 8px)}") &&
+  html.includes(".app{padding-top:calc(var(--bas-reserve) + 62px)}") &&
   html.includes("left:14px;right:auto;width:auto") &&
   html.includes("explorateur:geometrie") &&
   mainJs.includes("appliquerGeometrieHaut") &&
@@ -916,7 +916,7 @@ verifier("v0.5.12 : boutons filtre dans la bande d'en-tête",
 verifier("v0.5.12 : plafond citation retiré, filtre fixe en haut",
   !html.includes("cap-citation") &&
   !html.includes("calculerCapCitation") &&
-  html.includes("top:var(--haut-controles)"));
+  html.includes("top:var(--haut-chrome-ui)"));
 verifier("v0.3.1 : couverture entiere cliquable, crayon sans cercle",
   html.includes("couverture-cliquable") &&
   html.includes('zoneCouverture.setAttribute("role", "button")') &&
@@ -984,9 +984,9 @@ verifier("v0.5.13 : insets natifs réservés, zéro si masquage vérifié",
   geoNativeMasquee.insetBasNatif === 0 &&
   html.includes("--inset-bas-natif:82px") &&
   html.includes("body.chrome-native .navigation") &&
-  html.includes("bottom:calc(var(--inset-bas-natif) + 12px)") &&
+  html.includes("--bas-chrome-ui:calc(max(var(--inset-bas-natif),82px) + 12px)") &&
   html.includes("body.chrome-native .barre-ajout") &&
-  html.includes("bottom:calc(var(--inset-bas-natif) + 8px)"),
+  html.includes("bottom:calc(max(var(--inset-bas-natif),82px) + 20px)"),
   JSON.stringify(geoNative));
 verifier("v0.5.13 : deux commandes, fermer et panneau droit Git",
   mainJs.includes('id: "fermer"') &&
@@ -1011,7 +1011,7 @@ verifier("v0.5.15 : Dynamic Island, controles sous ilot central",
   html.includes("--zone-sure:59px") &&
   html.includes("--ilot-bas:calc(var(--zone-sure) - 11px)") &&
   html.includes("--haut-controles:max(62px,var(--haut-entete),calc(var(--ilot-bas) + 14px))") &&
-  html.includes("scroll-padding-top:calc(var(--bas-reserve) + 8px)") &&
+  html.includes("scroll-padding-top:calc(var(--bas-reserve) + 62px)") &&
   59 - 11 + 14 === 62 && 62 > 48);
 const geoFausse = internes.calculerGeometrieHaut(
   { hautVue: 0, hautEntete: 0, basEntete: 50, zoneSure: 0,
@@ -1023,12 +1023,24 @@ verifier("v0.5.16 : insets faux a zero, planchers Dynamic Island",
   geoFausse.basEntete === 112 &&
   html.includes("--haut-controles:max(62px") &&
   html.includes("--bas-reserve:max(112px") &&
-  html.includes("top:var(--haut-controles);left:14px") &&
+  html.includes("top:var(--haut-chrome-ui);left:14px") &&
   html.includes("body.pont-actif .navigation{left:14px;right:14px}") &&
   !html.includes("body.pont-actif .navigation{right:112px}") &&
   html.includes(".actions-explorateur{position:fixed;right:14px") &&
-  html.includes("top:var(--haut-controles);bottom:auto"),
+  html.includes("top:var(--haut-chrome-ui);bottom:auto"),
   JSON.stringify(geoFausse));
+verifier("v0.5.17 : chrome UI tap vide, scroll masque, chat monte",
+  html.includes("function definirChromeUi(visible)") &&
+  html.includes("chrome-ui-cachee") &&
+  html.includes("cibleVideChrome(geste.cible)") &&
+  html.includes("dernierGesteDefilementChrome") &&
+  html.includes("body.chrome-ui-cachee .navigation") &&
+  html.includes("--haut-chrome-ui:calc(var(--bas-reserve) + 8px)") &&
+  html.includes("bottom:calc(max(var(--inset-bas-natif),82px) + 20px)") &&
+  html.includes("hauteurAmorce - reserveChat()") &&
+  mainJs.includes("installerObservateurChromeNatif") &&
+  mainJs.includes("navReveleeParUtilisateur") &&
+  !mainJs.includes("Boolean(this.navMasqueeParNous ||"));
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));

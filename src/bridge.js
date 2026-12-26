@@ -1045,6 +1045,12 @@
        barre sans transform, en coordonnées parent, ramené
        8 px au-dessus du bas visible. Zéro ou négatif borné
        à zéro quand le webview a déjà rétréci. */
+    function reserveChat(){
+      var basSansTransform =
+        barre.getBoundingClientRect().bottom - transformActuel();
+      return Math.max(0, Math.round(
+        window.innerHeight - basSansTransform - 8));
+    }
     function calculerLevee(){
       var g = geometrieParent;
       if(!g || g.iframeTop === null || g.basVisible === null){
@@ -1085,7 +1091,10 @@
       if(retreci > 50){
         edition.hauteurClavier = retreci;
       } else if(levee !== null && levee > 0){
-        edition.hauteurClavier = levee;
+        /* Levee mesuree depuis le chat monte au-dessus de la
+           navigation native : rajouter la reserve pour garder
+           la hauteur de clavier complete apprise. */
+        edition.hauteurClavier = levee + reserveChat();
       }
       envoyer({type: "explorateur:hauteur-clavier",
         appris: edition.hauteurClavier !== null,
@@ -1114,7 +1123,7 @@
         /* Iframe rétrécie : relâcher le transform du même
            montant, instantanément, le bas visuel ne bouge
            pas, aucun saut quand la géométrie arrive tard. */
-        var cible = Math.max(0, hauteurAmorce - retreci);
+        var cible = hauteurAmorce - reserveChat() - retreci;
         diagClavier("geometrie " + raison +
           " retrecissement " + retreci + " cible " + cible +
           ", " + brutParent());
@@ -1154,7 +1163,7 @@
           ? " apprise" : " 328 mesuree, a apprendre") +
         " reference " + hauteurReference +
         ", " + brutIframe() + ", " + brutParent());
-      placerBarre(hauteurAmorce, ".25s");
+      placerBarre(Math.max(0, hauteurAmorce - reserveChat()), ".25s");
       envoyer({type: "explorateur:clavier-focus"});
       if(minuteurApprentissage){
         window.clearTimeout(minuteurApprentissage);
@@ -2339,6 +2348,135 @@
     .addEventListener("click", function(){
       envoyer({type: "explorateur:panneau-droit-git"});
     });
+
+  /* Chrome UI a la logique native, v0.5.17. Tap dans le
+     vide sans rien activer : filtres, Git, Fermer, segment
+     Regards et navigation apparaissent. Autre tap vide ou
+     defilement : ils disparaissent en fondu. Cartes, liens,
+     boutons, champs, constellation, fiche, panneaux et
+     clavier ne declenchent jamais le basculement. Le chat
+     de fiche reste toujours visible. Mobile seulement. */
+  var chromeUiVisible = true;
+  function conteneursChromeUi(){
+    return [document.querySelector(".barre-outils"),
+      actionsExplorateur,
+      document.querySelector(".segment-regards"),
+      document.querySelector(".navigation")].filter(Boolean);
+  }
+  function fermerPanneauFiltres(){
+    var panneau = document.getElementById("panneau-filtres");
+    var bascule = document.getElementById("bascule-filtres");
+    if(panneau) panneau.classList.remove("ouvert");
+    if(bascule) bascule.setAttribute("aria-expanded", "false");
+  }
+  function definirChromeUi(visible){
+    chromeUiVisible = Boolean(visible);
+    document.body.classList.toggle("chrome-ui-visible", chromeUiVisible);
+    document.body.classList.toggle("chrome-ui-cachee", !chromeUiVisible);
+    conteneursChromeUi().forEach(function(el){
+      el.setAttribute("aria-hidden", chromeUiVisible ? "false" : "true");
+      if("inert" in el) el.inert = !chromeUiVisible;
+    });
+    if(!chromeUiVisible) fermerPanneauFiltres();
+  }
+  definirChromeUi(true);
+  function chromeUiBloque(){
+    if(window.innerWidth >= 760) return true;
+    if(document.body.classList.contains("detail-ouvert") ||
+       document.body.classList.contains("retro-ouverte")) return true;
+    if(document.querySelector(".ajout-voile,.edition-voile")) return true;
+    var actif = document.activeElement;
+    if(actif && actif.closest &&
+       actif.closest("input,textarea,select,[contenteditable]")){
+      return true;
+    }
+    return false;
+  }
+  var selecteurInteractifChrome =
+    "button,a,input,select,textarea,label,[role='button']," +
+    "[data-fichier],[data-ouvrir],[data-vue],[data-aller]," +
+    "[data-regard],[data-action],[data-theme],[data-theme-noeud]," +
+    "[data-livre-noeud],[data-constellation-mode]," +
+    "[data-jukebox-carte],[data-jukebox-nav],[data-tier-aller]," +
+    "[data-tri-carte],[data-tri-reinit],[data-retirer]," +
+    ".barre-outils,.actions-explorateur,.segment-regards," +
+    ".navigation,.barre-ajout,.autocomplete-liens,#detail," +
+    "#retrospective,.ajout-voile,.edition-voile";
+  function cibleVideChrome(cible){
+    return Boolean(cible && cible.closest &&
+      !cible.closest(selecteurInteractifChrome));
+  }
+  var gesteChrome = null;
+  var dernierDefilementChrome = 0;
+  var dernierGesteDefilementChrome = 0;
+  document.addEventListener("pointerdown", function(e){
+    if(chromeUiBloque() || e.isPrimary === false){
+      gesteChrome = null;
+      return;
+    }
+    if(gesteChrome && gesteChrome.id !== e.pointerId){
+      gesteChrome.annule = true;
+      return;
+    }
+    gesteChrome = {id: e.pointerId, x: e.clientX, y: e.clientY,
+      debut: performance.now(), cible: e.target, bouge: false,
+      annule: false,
+      momentum: performance.now() - dernierDefilementChrome < 250};
+  }, true);
+  document.addEventListener("pointermove", function(e){
+    if(!gesteChrome || gesteChrome.id !== e.pointerId) return;
+    var dx = e.clientX - gesteChrome.x;
+    var dy = e.clientY - gesteChrome.y;
+    if(Math.hypot(dx, dy) > 10){
+      gesteChrome.bouge = true;
+      dernierGesteDefilementChrome = performance.now();
+      if(!chromeUiBloque() && chromeUiVisible){
+        definirChromeUi(false);
+      }
+    }
+  }, true);
+  document.addEventListener("pointerup", function(e){
+    if(!gesteChrome || gesteChrome.id !== e.pointerId) return;
+    var geste = gesteChrome;
+    gesteChrome = null;
+    if(geste.bouge || geste.annule || geste.momentum ||
+       performance.now() - geste.debut > 500 ||
+       chromeUiBloque()) return;
+    var selection = window.getSelection &&
+      String(window.getSelection() || "");
+    if(selection) return;
+    var panneau = document.getElementById("panneau-filtres");
+    if(panneau && panneau.classList.contains("ouvert")){
+      if(cibleVideChrome(geste.cible)) fermerPanneauFiltres();
+      return;
+    }
+    if(cibleVideChrome(geste.cible)){
+      definirChromeUi(!chromeUiVisible);
+    }
+  }, true);
+  document.addEventListener("pointercancel", function(){
+    gesteChrome = null;
+  }, true);
+  document.addEventListener("wheel", function(e){
+    if(chromeUiBloque()) return;
+    if(e.target.closest &&
+       e.target.closest(".panneau-filtres,.feuille,#detail," +
+         "#retrospective,.ajout-voile,.edition-voile")) return;
+    if(Math.abs(e.deltaX) + Math.abs(e.deltaY) > 4){
+      dernierGesteDefilementChrome = performance.now();
+      if(chromeUiVisible) definirChromeUi(false);
+    }
+  }, {capture: true, passive: true});
+  document.addEventListener("scroll", function(e){
+    dernierDefilementChrome = performance.now();
+    if(chromeUiBloque() || !chromeUiVisible) return;
+    if(performance.now() - dernierGesteDefilementChrome > 1500) return;
+    var cible = e.target;
+    if(cible && cible.closest &&
+       cible.closest(".panneau-filtres,.feuille,#detail," +
+         "#retrospective,.ajout-voile,.edition-voile")) return;
+    definirChromeUi(false);
+  }, true);
   /* En-tete Epoques : la scene a une perspective, qui piege le
      positionnement fixe de ses enfants et le decalait d'autant.
      On le sort vers body, ou fixe veut dire ecran, avec un
@@ -2440,6 +2578,16 @@
   });
 
 
+  /* Arrivee dans une vue en haut de page : le gabarit defile
+     vers la barre de filtres, devenue fixe sous les boutons
+     natifs, ce qui remontait la citation sous les pilules. */
+  if(typeof changerVue === "function"){
+    var changerVueOriginal = changerVue;
+    changerVue = function(nom, defiler){
+      changerVueOriginal(nom, false);
+      if(defiler !== false) window.scrollTo({top: 0, behavior: "auto"});
+    };
+  }
   var ouvrirOriginal = ouvrirDetail;
   ouvrirDetail = function(livre, retour){
     document.body.classList.add("detail-ouvert");
@@ -2450,6 +2598,7 @@
   var fermerOriginal = fermerDetail;
   fermerDetail = function(){
     document.body.classList.remove("detail-ouvert");
+    definirChromeUi(true);
     retirerBarreAjout();
     fermerOriginal();
     envoyer({type: "explorateur:detail", fichier: null});

@@ -2931,6 +2931,8 @@ class ExplorateurPlugin extends Plugin {
     this.minuteur = null;
     this.navMasqueeParNous = false;
     this.navMasquageEchoue = false;
+    this.navReveleeParUtilisateur = false;
+    this.observateurChromeNatif = null;
 
     this.registerView(VIEW_TYPE, (leaf) => new ExplorateurView(leaf, this));
     this.addRibbonIcon("book-open", "Ouvrir l'explorateur de lectures",
@@ -3038,6 +3040,7 @@ class ExplorateurPlugin extends Plugin {
   }
 
   majChrome() {
+    this.installerObservateurChromeNatif();
     this.majPanneauOuvert();
     const actif = this.vueActiveEstExplorateur();
     this.documentPrincipal().body.classList.toggle(CLASSE_ACTIF, actif);
@@ -3046,8 +3049,38 @@ class ExplorateurPlugin extends Plugin {
   }
 
   navigationNativeMasquee() {
-    return Boolean(this.navMasqueeParNous ||
-      this.documentPrincipal().body.classList.contains("is-hidden-nav"));
+    /* Etat reel seulement : un tap en haut peut reveler les
+       boutons natifs apres notre masquage, l'ancien drapeau
+       navMasqueeParNous ne doit pas garder un inset a zero. */
+    return this.documentPrincipal().body.classList
+      .contains("is-hidden-nav");
+  }
+
+  installerObservateurChromeNatif() {
+    if (this.observateurChromeNatif) return;
+    const doc = this.documentPrincipal();
+    const win = winDe(doc.body);
+    if (!win || typeof win.MutationObserver !== "function") return;
+    this.observateurChromeNatif = new win.MutationObserver(() => {
+      if (!this.vueActiveEstExplorateur()) return;
+      const masquee = this.navigationNativeMasquee();
+      if (masquee) {
+        this.navMasqueeParNous = true;
+        this.navReveleeParUtilisateur = false;
+        this.navMasquageEchoue = false;
+      } else if (this.navMasqueeParNous) {
+        /* Tap en haut : Obsidian revele son chrome. On ne le
+           remasque pas en boucle, on transmet l'inset reel. */
+        this.navMasqueeParNous = false;
+        this.navReveleeParUtilisateur = true;
+        this.navMasquageEchoue = true;
+      } else {
+        return;
+      }
+      this.envoyerGeometrieToutesVues();
+    });
+    this.observateurChromeNatif.observe(doc.body,
+      { attributes: true, attributeFilter: ["class"] });
   }
 
   /*
@@ -3065,8 +3098,12 @@ class ExplorateurPlugin extends Plugin {
    */
   masquerNavigationNative() {
     if (!this.documentPrincipal().body.classList.contains("has-native-chrome")) return;
-    if (this.navMasqueeParNous || this.navMasquageEchoue) return;
-    if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) return;
+    if (this.navMasqueeParNous || this.navMasquageEchoue ||
+        this.navReveleeParUtilisateur) return;
+    if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) {
+      this.navMasqueeParNous = true;
+      return;
+    }
     const barre = this.app.mobileNavbar;
     if (!barre || typeof barre.hideNavigation !== "function") {
       this.navMasquageEchoue = true;
@@ -3082,6 +3119,7 @@ class ExplorateurPlugin extends Plugin {
       if (!this.vueActiveEstExplorateur()) return;
       if (this.documentPrincipal().body.classList.contains("is-hidden-nav")) {
         this.navMasqueeParNous = true;
+        this.navReveleeParUtilisateur = false;
         this.envoyerGeometrieToutesVues();
       } else {
         this.navMasquageEchoue = true;
@@ -3104,6 +3142,7 @@ class ExplorateurPlugin extends Plugin {
 
   restaurerNavigationNative() {
     this.navMasquageEchoue = false;
+    this.navReveleeParUtilisateur = false;
     if (!this.navMasqueeParNous) return;
     this.navMasqueeParNous = false;
     const barre = this.app.mobileNavbar;
@@ -3183,6 +3222,10 @@ class ExplorateurPlugin extends Plugin {
   }
 
   retirerBarres() {
+    if (this.observateurChromeNatif) {
+      this.observateurChromeNatif.disconnect();
+      this.observateurChromeNatif = null;
+    }
     this.restaurerNavigationNative();
     this.documentPrincipal().body.classList.remove(CLASSE_ACTIF);
     this.documentPrincipal().body.classList.remove(CLASSE_PANNEAU_OUVERT);

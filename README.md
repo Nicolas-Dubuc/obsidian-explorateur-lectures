@@ -493,9 +493,16 @@ leurs insets, lus depuis les variables Obsidian
 `--safe-area-inset-bottom`, `--navbar-height` et
 `--mobile-toolbar-height`, et place son contenu, sa fiche,
 sa barre d'ajout et sa navigation hors de ces zones. Les
-boutons filtre siègent entre les groupes natifs du haut,
-et dans Regards les 3 onglets Constellations, Époques et
-Tiers sont juste sous cette rangée.
+pilules de l'explorateur siègent sous les boutons natifs
+du haut et sa navigation au-dessus de ceux du bas, dans
+les deux états du chrome natif, et dans Regards les 3
+onglets Constellations, Époques et Tiers sont juste sous
+cette rangée. Comme les boutons natifs, ce chrome
+apparaît au tap dans le vide et disparaît à un autre tap
+ou au défilement, en fondu, sans toucher aux cartes, aux
+liens, à la fiche ni au clavier. La fenêtre de chat de
+fiche, question et réponse comprises, siège au-dessus de
+la navigation native.
 
 Quand l'explorateur est la vue active, le plugin tente de
 masquer la barre native du bas par la route interne
@@ -514,15 +521,16 @@ contenu qui défile dessous. À gauche, filtres, compte de
 livres et réinitialisation forment une seule pilule, chiffres
 en petites pastilles au coin comme les badges iOS, badge de
 filtres masqué à zéro. À droite, Git et Fermer forment une
-seule pilule au-dessus de la navigation. Les variables de
+seule pilule dans la même rangée que les filtres, sous
+les boutons natifs du haut. Les variables de
 thème Obsidian, fond, texte, accent et modale, teintent le
 verre, les menus et notices restent natifs, le document et
 la fenêtre de chaque élément sont utilisés, et la
 transparence ou le mouvement réduits du système sont
 respectés. La zone sûre du haut tient compte de la Dynamic
-Island : les contrôles siègent sous l'îlot central, pilule
-filtres à gauche, actions à droite en bas, aucun bouton ni
-texte important sous l'îlot.
+Island : les contrôles siègent sous l'îlot central et
+sous les boutons natifs, pilule filtres à gauche, actions
+à droite, aucun bouton ni texte important sous l'îlot.
 
 Deux commandes sont pensées pour la barre de navigation
 native, Réglages, Interface, Navigation, Ajouter une
