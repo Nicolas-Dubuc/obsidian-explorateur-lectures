@@ -2551,6 +2551,8 @@
         "chrome-native", Boolean(e.data.chromeNative));
       document.body.classList.toggle(
         "nav-native-masquee", Boolean(e.data.navNativeMasquee));
+      document.body.classList.toggle(
+        "nav-native-bloquante", Boolean(e.data.navNativeBloquante));
       return;
     }
     if(e.data.type === "explorateur:recherche-etat" ||

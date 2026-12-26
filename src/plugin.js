@@ -2586,6 +2586,7 @@ class ExplorateurView extends ItemView {
       zoneSureBas: this.geometrieHaut.zoneSureBas,
       insetBasNatif: this.geometrieHaut.insetBasNatif,
       navNativeMasquee: this.geometrieHaut.navNativeMasquee,
+      navNativeBloquante: Boolean(this.plugin.navNativeBloquante),
       chromeNative: this.geometrieHaut.chromeNative,
       variablesTheme: this.variablesTheme || {} });
   }
@@ -3065,13 +3066,21 @@ class ExplorateurPlugin extends Plugin {
         this.navReveleeParUtilisateur = false;
         this.navMasquageEchoue = false;
         this.annulerRemasquageNavigation();
+        this.annulerDeplacementPilules();
       } else if (this.navMasqueeParNous ||
           this.navReveleeParUtilisateur) {
-        /* Tap qui revele les boutons Obsidian : Nicolas ne
-           veut pas les voir, on remasque proprement apres un
-           court delai, sans boucle, voir planifier. */
+        /* Tap qui revele les boutons Obsidian : ils vivent a
+           la meme hauteur que nos pilules du haut, y 62, et
+           interceptent les taps tant qu'ils sont visibles.
+           Le delai de 300 ms de la v0.5.18 bloquait donc le
+           tap suivant. Remasquage immediat, dans ce callback
+           d'observateur, avant le prochain tap humain, avec
+           plafond anti-boucle. Si le natif reste visible
+           malgre tout, les pilules descendent sous sa zone
+           apres 140 ms pour rester cliquables. */
         this.navReveleeParUtilisateur = true;
-        this.planifierMasquageNavigation(300);
+        this.planifierDeplacementPilules();
+        this.remasquerNavigationImmediate();
       } else {
         return;
       }
@@ -3089,11 +3098,61 @@ class ExplorateurPlugin extends Plugin {
   }
 
   /*
-   * Anti-boucle : au plus 4 tentatives par fenetre de 10 s.
-   * Si Obsidian re-revele immediatement apres chaque
-   * masquage, on espace la suivante de 10 s au lieu de
-   * clignoter. Un tap ulterieur, hors fenetre, remasque
-   * normalement apres 300 ms.
+   * Remasquage immediat, sans minuteur : le callback de
+   * l'observateur tourne en micro-tache apres le changement
+   * de classe, donc avant le prochain tap. Anti-boucle : au
+   * plus 12 tentatives par fenetre de 10 s en immediat, ce
+   * qui couvre des taps repetes mais arrete un cycle
+   * revele-remasque automatique. Au-dela, tentative espacee
+   * et pilules deplacees sous la zone native, cliquables.
+   */
+  remasquerNavigationImmediate() {
+    const maintenant = Date.now();
+    this.navTentativesMasquage = (this.navTentativesMasquage || [])
+      .filter((t) => maintenant - t < 10000);
+    if (this.navTentativesMasquage.length >= 12) {
+      this.planifierMasquageNavigation(0);
+      return;
+    }
+    this.annulerRemasquageNavigation();
+    this.masquerNavigationNative();
+  }
+
+  /*
+   * Repli si le remasquage immediat ne prend pas : apres
+   * 140 ms de natif encore visible, les pilules du haut
+   * descendent sous la zone des boutons Obsidian, classe
+   * nav-native-bloquante cote iframe, et reviennent des
+   * que le natif se remasque. Dans le cas normal, remasque
+   * en une frame, le minuteur est annule avant de tirer et
+   * rien ne bouge.
+   */
+  planifierDeplacementPilules() {
+    if (this.navDeplacementMinuteur || this.navNativeBloquante) return;
+    const win = winDe(this.documentPrincipal().body);
+    this.navDeplacementMinuteur = win.setTimeout(() => {
+      this.navDeplacementMinuteur = null;
+      if (!this.vueActiveEstExplorateur() ||
+          this.navigationNativeMasquee()) return;
+      this.navNativeBloquante = true;
+      this.envoyerGeometrieToutesVues();
+    }, 140);
+  }
+
+  annulerDeplacementPilules() {
+    if (this.navDeplacementMinuteur) {
+      winDe(this.documentPrincipal().body)
+        .clearTimeout(this.navDeplacementMinuteur);
+      this.navDeplacementMinuteur = null;
+    }
+    this.navNativeBloquante = false;
+  }
+
+  /*
+   * Anti-boucle des tentatives espacees : au plus 12 par
+   * fenetre de 10 s. Si Obsidian re-revele immediatement
+   * apres chaque masquage, on espace la suivante au lieu de
+   * clignoter, et les pilules deplacees restent cliquables.
    */
   planifierMasquageNavigation(delai) {
     if (this.navRemasquageMinuteur) return;
@@ -3102,7 +3161,7 @@ class ExplorateurPlugin extends Plugin {
     this.navTentativesMasquage = (this.navTentativesMasquage || [])
       .filter((t) => maintenant - t < 10000);
     let attente = delai || 0;
-    if (this.navTentativesMasquage.length >= 4) {
+    if (this.navTentativesMasquage.length >= 12) {
       attente = Math.max(attente,
         10000 - (maintenant - this.navTentativesMasquage[0]));
     }
@@ -3118,8 +3177,8 @@ class ExplorateurPlugin extends Plugin {
    * mobileNavbar.hideNavigation, feature detectee, seulement
    * quand notre vue est active, verifiee par is-hidden-nav.
    * Toujours masques dans la vue : si un tap les revele,
-   * l'observateur planifie un remasquage espace, jamais une
-   * boucle de flash. Restauration des que la vue n'est plus
+   * l'observateur remasque immediatement, plafond
+   * anti-boucle, jamais un flash en boucle. Restauration des que la vue n'est plus
    * active, a la fermeture et au dechargement.
    */
   masquerNavigationNative() {
@@ -3143,7 +3202,7 @@ class ExplorateurPlugin extends Plugin {
       barre.hideNavigation();
     } catch (e) {
       this.navMasquageEchoue = true;
-      this.planifierMasquageNavigation(1000);
+      this.planifierMasquageNavigation(150);
       return;
     }
     const verifier = () => {
@@ -3154,12 +3213,12 @@ class ExplorateurPlugin extends Plugin {
         this.navMasquageEchoue = false;
       } else {
         this.navMasquageEchoue = true;
-        this.planifierMasquageNavigation(1000);
+        this.planifierMasquageNavigation(150);
       }
       this.envoyerGeometrieToutesVues();
     };
     if (this.navigationNativeMasquee()) verifier();
-    else winDe(this.documentPrincipal().body).setTimeout(verifier, 350);
+    else winDe(this.documentPrincipal().body).setTimeout(verifier, 140);
   }
 
   envoyerGeometrieToutesVues() {
@@ -3174,6 +3233,7 @@ class ExplorateurPlugin extends Plugin {
 
   restaurerNavigationNative() {
     this.annulerRemasquageNavigation();
+    this.annulerDeplacementPilules();
     this.navTentativesMasquage = [];
     this.navMasquageEchoue = false;
     this.navReveleeParUtilisateur = false;

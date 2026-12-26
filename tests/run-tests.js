@@ -1048,11 +1048,18 @@ verifier("v0.5.18 : positions v0.5.16, coins, remasquage natif",
   html.includes(".barre-ajout{position:fixed;left:14px;right:14px") &&
   html.includes("body.chrome-native .barre-ajout{bottom:var(--marge-coin)}") &&
   !html.includes("max(var(--inset-bas-natif),82px)") &&
-  mainJs.includes("planifierMasquageNavigation(300)") &&
+  mainJs.includes("remasquerNavigationImmediate") &&
   mainJs.includes("navTentativesMasquage") &&
   mainJs.includes("annulerRemasquageNavigation") &&
   geoNative.insetBasNatif === 0 &&
   874 - 18 === 856 && 62 + 46 === 108);
+verifier("v0.5.19 : remasquage natif immediat, repli pilules",
+  mainJs.includes("remasquerNavigationImmediate") &&
+  mainJs.includes("planifierDeplacementPilules") &&
+  mainJs.includes("navNativeBloquante") &&
+  !mainJs.includes("planifierMasquageNavigation(300)") &&
+  html.includes("nav-native-bloquante") &&
+  html.includes("body.nav-native-bloquante .barre-outils"));
 verifier("plus de bouton de sortie flottant",
   !mainJs.includes("explorateur-sortie-plein-ecran") &&
   !stylesCss.includes("explorateur-sortie-plein-ecran"));
@@ -1835,7 +1842,80 @@ async function testsAjout() {
     !html.split("ajout-livre")[1].includes("—"));
 }
 
-testsAjout().then(() => {
+
+/* Timeline chrome natif v0.5.19 : un tap revele les boutons
+   Obsidian a la hauteur de nos pilules. Le remasquage doit
+   partir dans le callback de l'observateur, sans minuteur,
+   sinon le tap suivant est intercepte. Repli : si le natif
+   reste visible, les pilules descendent sous sa zone. */
+async function testChromeNatif() {
+  const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+  function fauxChrome(auMasquage) {
+    const classes = new Set(["has-native-chrome", "is-hidden-nav"]);
+    const appels = [];
+    const body = {
+      classList: { contains: (c) => classes.has(c) },
+      ownerDocument: { defaultView: globalThis },
+      win: globalThis,
+    };
+    const instance = Object.create(Plugin.prototype);
+    instance.app = { mobileNavbar: {
+      hideNavigation() { appels.push(Date.now()); auMasquage(classes); },
+      restoreNavigation() {},
+    } };
+    instance.vueActiveEstExplorateur = () => true;
+    instance.documentPrincipal = () => ({ body });
+    instance.envoyerGeometrieToutesVues = () => {};
+    instance.navMasqueeParNous = true;
+    globalThis.MutationObserver = class {
+      constructor(cb) { this.cb = cb; }
+      observe() {}
+    };
+    instance.installerObservateurChromeNatif();
+    return { classes, appels, instance,
+      reveler() {
+        classes.delete("is-hidden-nav");
+        instance.observateurChromeNatif.cb();
+      } };
+  }
+  {
+    const f = fauxChrome((classes) => classes.add("is-hidden-nav"));
+    const t0 = Date.now();
+    f.reveler();
+    const delai = f.appels.length ? f.appels[0] - t0 : -1;
+    verifier("v0.5.19 timeline : remasquage immediat au tap",
+      f.appels.length === 1 && delai >= 0 && delai < 50 &&
+      f.classes.has("is-hidden-nav") &&
+      !f.instance.navNativeBloquante,
+      "delai " + delai + " ms, avant 300 ms");
+    f.instance.restaurerNavigationNative();
+  }
+  {
+    const f = fauxChrome(() => {});
+    f.reveler();
+    await attendre(220);
+    verifier("v0.5.19 timeline : natif bloque, pilules deplacees",
+      f.instance.navNativeBloquante === true);
+    f.classes.add("is-hidden-nav");
+    f.instance.observateurChromeNatif.cb();
+    verifier("v0.5.19 timeline : retour des pilules au remasquage",
+      f.instance.navNativeBloquante === false);
+    f.instance.restaurerNavigationNative();
+    await attendre(250);
+  }
+  {
+    const f = fauxChrome((classes) => classes.add("is-hidden-nav"));
+    f.instance.navTentativesMasquage =
+      Array.from({ length: 12 }, () => Date.now());
+    f.reveler();
+    verifier("v0.5.19 timeline : plafond anti-boucle",
+      f.appels.length === 0 &&
+      Boolean(f.instance.navRemasquageMinuteur));
+    f.instance.restaurerNavigationNative();
+  }
+}
+
+testsAjout().then(testChromeNatif).then(() => {
   console.log(echecs === 0 ? "\nTous les tests passent."
     : "\n" + echecs + " échec(s).");
   process.exit(echecs === 0 ? 0 : 1);

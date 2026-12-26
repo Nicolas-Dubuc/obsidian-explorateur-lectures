@@ -574,6 +574,19 @@ body.retro-ouverte .actions-explorateur{display:none}
   body.chrome-ui-cachee .navigation{
     opacity:0;visibility:hidden;pointer-events:none;
     transform:translateY(18px)}
+  /* Repli seulement : boutons Obsidian encore visibles
+     140 ms apres un tap malgre le remasquage immediat.
+     Pilules et segment descendent sous leur zone, y 62 a
+     114, donc cliquables, et reviennent au remasquage.
+     Dans le cas normal cette classe ne parait jamais. */
+  body.nav-native-bloquante .barre-outils,
+  body.nav-native-bloquante .actions-explorateur,
+  body.nav-native-bloquante .segment-regards{
+    transform:translateY(58px)}
+  body.nav-native-bloquante.chrome-ui-cachee .barre-outils,
+  body.nav-native-bloquante.chrome-ui-cachee .actions-explorateur,
+  body.nav-native-bloquante.chrome-ui-cachee .segment-regards{
+    transform:translateY(44px)}
 }
 @media (prefers-reduced-transparency:reduce){
   .navigation,.actions-explorateur{background:var(--carte);
