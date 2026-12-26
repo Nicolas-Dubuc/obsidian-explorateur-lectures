@@ -1226,7 +1226,7 @@ function httpSimule(routes) {
     !html.includes("Rien n'est reformulé") &&
     html.includes('data-ouvrir="${echapper(c.l.fichier)}"') &&
     !html.includes('"Thèmes ajoutés", "'));
-  verifier("v0.5.8 constellations : segment, sélection sans filtre, respiration",
+  verifier("v0.5.9 constellations orbitales : sans cadre ni pincement",
     html.includes('data-regard="themes" class="actif" aria-pressed="true">Constellations</button>') &&
     html.includes("let constellationTheme = null") &&
     html.includes("selection:constellationTheme ? [constellationTheme] : []") &&
@@ -1235,14 +1235,18 @@ function httpSimule(routes) {
     !html.includes('carteBarres("Thèmes"') &&
     !html.includes("Thèmes connectés") &&
     !html.includes("legende-constellation") &&
-    !html.includes("Une constellation de tes idées") &&
-    html.includes("constellationVues") &&
-    html.includes("constellationPositions") &&
-    html.includes(".etiquette.masquee") &&
-    html.includes("data-constellation-reset") &&
-    html.includes("pincement") &&
-    html.includes("height:clamp(500px,calc(100dvh - 292px),740px)") &&
-    html.includes("constellationMode === \"livres\" ? 12 : 16"));
+    html.includes("constellationOrbites") &&
+    html.includes("data-rayon=") &&
+    html.includes("data-vitesse=") &&
+    html.includes("IntersectionObserver") &&
+    html.includes("touch-action:pan-y") &&
+    html.includes("Thèmes et livres en orbite") &&
+    !html.includes("constellationVues") &&
+    !html.includes("constellationPositions") &&
+    !html.includes(".etiquette.masquee") &&
+    !html.includes("data-constellation-reset") &&
+    !html.includes("pincement =") &&
+    !html.includes("vue.k"));
   verifier("v0.5.7 constellation : toggle thèmes et livres",
     html.includes('data-constellation-mode="${mode}"') &&
     html.includes('bouton("themes", "Thèmes")') &&

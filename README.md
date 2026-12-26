@@ -224,12 +224,15 @@ insère le wikilien exact sans fermer le clavier. Échap ferme les
 suggestions.
 
 Dans Constellations, un toggle compact bascule entre Thèmes
-et Livres. La constellation prend la pleine largeur et presque
-toute la hauteur visible, sans titre, légende ni distribution.
-Les étiquettes montrent la sélection, ses voisins et les nœuds
-les plus liés. Le ciel se déplace au doigt, se zoome au
-pincement et se recentre par le bouton rond ou un double
-toucher du fond. En mode Thèmes comme en mode Livres, toucher
+et Livres, sous le titre de la vue. Aucun cadre autour du ciel :
+les ronds tournent constamment et lentement, comme des planètes
+en orbite. Les nœuds les plus liés restent près du centre, les
+autres sortent parfois de l'écran puis reviennent. Chaque nœud
+à l'écran montre son étiquette, avec un fondu aux bords. Aucun
+pincement ni déplacement manuel, le défilement vertical reste
+natif. Le ciel se met en pause quand la vue est cachée ou hors
+écran, pendant une sélection et au toucher, et il reste immobile
+et complet en mouvement réduit. En mode Thèmes comme en mode Livres, toucher
 un nœud ne filtre pas : il met ses liens en évidence et
 rassemble sous elle tes paragraphes complets liés, dans
 l'ordre de fin des livres sources. Le paragraphe entier qui
