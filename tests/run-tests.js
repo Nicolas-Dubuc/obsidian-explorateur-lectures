@@ -1973,6 +1973,16 @@ verifier("v0.5.26 : X natif clavier integre, envoi empile dessus",
      texte reserves a x336, aucun retrecissement. */
   14 + 374 === 388 && 352 + 19 === 371 && 348 + 23 === 371 &&
   388 - 6 - 46 === 336 && 336 < 348);
+verifier("v0.5.27 : barres Apercu, valeur du filtre jamais l'index de tri",
+  html.includes("entrees.map((entree, index) => ({entree, index}))") &&
+  html.includes("const [nom, livres, secondaire, valeur] = entree;") &&
+  !html.includes("[...entree, index]") &&
+  /* Regression : les cartes sans valeur explicite, annee,
+     categorie, auteur, source, langue, duree, decennie,
+     envoyaient 0, 1, 2 comme data-valeur. Verifie en Chrome
+     sur donnees reelles et fixtures : chaque barre donne le
+     compte affiche, chaque select aussi. */
+  html.includes('data-valeur="${echapper(valeur || nom)}"'));
 
 testsAjout().then(testChromeNatif).then(() => {
   console.log(echecs === 0 ? "\nTous les tests passent."
