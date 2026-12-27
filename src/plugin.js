@@ -2664,6 +2664,8 @@ class ExplorateurView extends ItemView {
     if (data.type === "explorateur:pret") {
       this.appliquerGeometrieHaut();
       this.envoyerGeometrie();
+      this.repondre({ type: "explorateur:detail-etat",
+        fichier: this.detailOuvert || null });
       this.derniereGeometrieClavier = null;
       this.envoyerGeometrieClavier("pret");
     } else if (data.type === "explorateur:clavier-focus") {
@@ -3118,8 +3120,15 @@ class ExplorateurPlugin extends Plugin {
           ".workspace-drawer.is-open")) return true;
     const win = winDe(doc.body);
     const vv = win && win.visualViewport;
-    return Boolean(vv && win.innerHeight &&
+    const clavier = Boolean(vv && win.innerHeight &&
       win.innerHeight - vv.height > 120);
+    /* Fiche ouverte, le clavier n'est plus une interruption
+       a respecter : Obsidian affiche alors son X natif rond
+       au-dessus du clavier, a droite, exactement sur notre
+       envoi (capture FC864DC2). On tente hideNavigation
+       quand meme; le chat reserve aussi la place du X en
+       repli si le natif le garde. */
+    return clavier && !this.panneauOuvert();
   }
 
   planifierMasquageNavigation(delai, tentative) {

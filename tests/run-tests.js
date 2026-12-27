@@ -876,7 +876,7 @@ verifier("v0.5.24 : Git et X restaures a droite du dock",
   html.includes('id="action-fermer-explorateur"') &&
   html.includes("separateur-actions") &&
   html.includes('envoyer({type: "explorateur:fermer"})') &&
-  html.includes("body.detail-ouvert .actions-explorateur{display:none}") &&
+  html.includes("body.detail-ouvert .actions-explorateur,") &&
   mainJs.includes('name: "Fermer l') &&
   html.includes("Actions de l"));
 verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
@@ -1947,6 +1947,23 @@ async function testChromeNatif() {
     html.includes("calc(100dvh - var(--segment-regards-bas) - 8px - var(--marge-coin))") &&
     874 - 166 - 8 - 18 === 682 && 174 + 682 === 856);
 }
+
+verifier("v0.5.25 : fiche ouverte, tout le dock iframe masque",
+  html.includes("body.detail-ouvert .barre-outils,") &&
+  html.includes("body.detail-ouvert .actions-explorateur,") &&
+  html.includes("body.detail-ouvert .segment-regards,") &&
+  html.includes("body.detail-ouvert .navigation,") &&
+  html.includes("display:none!important") &&
+  html.includes("synchroniserDetailOuvert") &&
+  html.includes("explorateur:detail-etat") &&
+  mainJs.includes("explorateur:detail-etat"));
+verifier("v0.5.25 : X natif clavier, envoi degage a droite",
+  html.includes("body.detail-ouvert.clavier-actif.chrome-native .barre-ajout") &&
+  html.includes("right:68px") &&
+  html.includes('classList.add("clavier-actif")') &&
+  html.includes('classList.remove("clavier-actif")') &&
+  mainJs.includes("return clavier && !this.panneauOuvert()") &&
+  402 - 68 - 34 > 284);
 
 testsAjout().then(testChromeNatif).then(() => {
   console.log(echecs === 0 ? "\nTous les tests passent."

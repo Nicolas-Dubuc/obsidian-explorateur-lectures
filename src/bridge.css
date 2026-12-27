@@ -352,7 +352,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
      iOS, environ 250 ms, courbe proche du systeme. Bouger au
      pointerdown deplacait la cible sous le doigt et cassait le
      premier toucher sur iOS, diagnostic v0.4.3. */
-  transition:transform .25s cubic-bezier(.32,.72,0,1);
+  transition:transform .25s cubic-bezier(.32,.72,0,1),right .25s ease;
   bottom:var(--marge-coin);
   background:var(--verre);border:1px solid var(--bord);
   border-radius:18px;padding:6px;
@@ -598,11 +598,24 @@ body.chrome-native .ajout-panneau{
   backdrop-filter:blur(30px) saturate(1.4);
   -webkit-backdrop-filter:blur(30px) saturate(1.4);
   box-shadow:0 16px 40px rgba(0,0,0,.45)}
-/* Fiche ouverte : la pilule Git et X se retire, aucun
-   chevauchement avec le chat ni son envoi, clavier
-   ouvert ou non. Commandes toujours la. */
-body.detail-ouvert .actions-explorateur{display:none}
-body.retro-ouverte .actions-explorateur{display:none}
+/* Fiche ouverte : tout le dock iframe se retire, filtres,
+   Git et X, sliders Regards et navigation, aucun element
+   derriere le chat ni son envoi, clavier ouvert ou non.
+   Le X rond vu sur capture FC864DC2 le 27 dec. 2026,
+   diametre 45 px a droite au-dessus du clavier, n'est pas
+   cette pilule : c'est le bouton natif Obsidian parent,
+   hors iframe, que display none ici ne peut pas atteindre.
+   Le parent tente son remasquage meme clavier ouvert en
+   fiche, et le chat reserve sa place a droite en repli. */
+body.detail-ouvert .barre-outils,
+body.detail-ouvert .actions-explorateur,
+body.detail-ouvert .segment-regards,
+body.detail-ouvert .navigation,
+body.retro-ouverte .actions-explorateur{display:none!important}
+@media (max-width:759px){
+  body.detail-ouvert.clavier-actif.chrome-native .barre-ajout{
+    right:68px}
+}
 .actions-explorateur button{position:relative;width:40px;height:40px;
   padding:0;border:0;border-radius:999px;background:transparent;
   color:inherit;cursor:pointer;display:grid;place-items:center;

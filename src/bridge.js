@@ -1145,6 +1145,7 @@
     };
     champ.addEventListener("focus", function(){
       champActif = true;
+      document.body.classList.add("clavier-actif");
       enFermeture = false;
       debutFocus = performance.now();
       diagnosticClavier = [];
@@ -1173,6 +1174,7 @@
     });
     champ.addEventListener("blur", function(){
       champActif = false;
+      document.body.classList.remove("clavier-actif");
       if(minuteurApprentissage){
         window.clearTimeout(minuteurApprentissage);
         minuteurApprentissage = null;
@@ -2567,6 +2569,17 @@
       surMessageAjout(e.data);
       return;
     }
+    if(e.data.type === "explorateur:detail-etat"){
+      /* Le parent renvoie son etat apres pret : si sa fiche
+         est ouverte mais pas encore le DOM, dock masque
+         d'avance; le DOM reprend la main des qu'il ouvre. */
+      if(e.data.fichier){
+        document.body.classList.add("detail-ouvert");
+      } else {
+        synchroniserDetailOuvert();
+      }
+      return;
+    }
     if(e.data.type === "explorateur:theme-resultat"){
       surThemeResultat(e.data);
     }
@@ -2594,6 +2607,27 @@
       if(defiler !== false) window.scrollTo({top: 0, behavior: "auto"});
     };
   }
+  /* Etat fiche synchronise sur le DOM reel, pas seulement
+     sur les wrappers : un rechargement iframe parent fiche
+     ouverte, un appel interne au gabarit ou un message
+     parent desynchronise ne peut plus laisser le dock
+     visible derriere le chat. #detail.ouvert fait foi,
+     body.detail-ouvert suit, retour complet a la fermeture. */
+  function synchroniserDetailOuvert(){
+    var detail = document.getElementById("detail");
+    var ouvert = Boolean(detail &&
+      detail.classList.contains("ouvert"));
+    document.body.classList.toggle("detail-ouvert", ouvert);
+    if(!ouvert) document.body.classList.remove("clavier-actif");
+    return ouvert;
+  }
+  var detailElement = document.getElementById("detail");
+  if(detailElement && window.MutationObserver){
+    new MutationObserver(synchroniserDetailOuvert)
+      .observe(detailElement,
+        {attributes:true, attributeFilter:["class"]});
+  }
+  synchroniserDetailOuvert();
   var ouvrirOriginal = ouvrirDetail;
   ouvrirDetail = function(livre, retour){
     document.body.classList.add("detail-ouvert");
