@@ -509,6 +509,13 @@ dock, le défilement le masque, en fondu, sans toucher aux
 cartes, aux liens, à la fiche ni au clavier. Le chat de
 fiche garde sa marge de coin de 18 px en bas et 14 px sur
 les côtés, pour dégager la courbure des coins de l'iPhone.
+Clavier ouvert en fiche, Obsidian affiche son X natif rond
+au coin bas droit, au-dessus du clavier : il ferme le
+clavier, vit hors de la webview et aucun plugin ne peut le
+retirer. Le chat reste donc pleine largeur, le X intégré à
+son coin, le texte réservé à l'intérieur, et le bouton
+d'envoi empilé au-dessus du X, aligné sur son centre, à
+hauteur du segment Impressions et Citations.
 
 Quand l'explorateur est la vue active, le plugin masque
 aussi les boutons natifs par la route interne

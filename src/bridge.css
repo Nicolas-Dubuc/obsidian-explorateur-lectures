@@ -612,9 +612,36 @@ body.detail-ouvert .actions-explorateur,
 body.detail-ouvert .segment-regards,
 body.detail-ouvert .navigation,
 body.retro-ouverte .actions-explorateur{display:none!important}
+/* X natif clavier, v0.5.26 : ce X rond ferme le clavier.
+   Bouton natif Obsidian hors webview, aucun CSS ni API de
+   plugin ne peut le retirer, hideNavigation ne vise que
+   la navigation. Capture 1206 par 2622, echelle 3 vers
+   402 par 874 : X environ x348 a 393, y495 a 538, centre
+   x371, diametre 45, bas a 8 px du clavier. La v0.5.25
+   retrecissait la fenetre a right 68, laid selon Nicolas.
+   Maintenant fenetre pleine largeur x14 a 388, le X est
+   integre a son coin bas droit, texte reserve a
+   l'interieur, et l'envoi monte au-dessus du X, aligne
+   sur son centre, comme une pile : envoi 38 px x352 a
+   390, centre x371, a hauteur du segment. Segment et
+   question laissent la place de la pile a droite. */
 @media (max-width:759px){
   body.detail-ouvert.clavier-actif.chrome-native .barre-ajout{
-    right:68px}
+    right:14px}
+  body.detail-ouvert.clavier-actif.chrome-native .barre-segment{
+    margin-right:46px}
+  body.detail-ouvert.clavier-actif.chrome-native .barre-question{
+    margin-right:54px}
+  body.detail-ouvert.clavier-actif.chrome-native
+    .barre-ajout-statut:not(:empty){padding-right:46px}
+  body.detail-ouvert.clavier-actif.chrome-native
+    .barre-ajout-ligne{padding-right:46px}
+  body.detail-ouvert.clavier-actif.chrome-native .barre-envoyer{
+    position:absolute;top:6px;right:-2px;z-index:2;
+    width:38px;height:38px;margin:0}
+  body.detail-ouvert.clavier-actif.chrome-native
+    .barre-ajout:has(>.barre-ajout-statut:not(:empty))
+    .barre-envoyer{top:34px}
 }
 .actions-explorateur button{position:relative;width:40px;height:40px;
   padding:0;border:0;border-radius:999px;background:transparent;

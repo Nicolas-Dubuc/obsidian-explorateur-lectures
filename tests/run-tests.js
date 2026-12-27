@@ -1957,13 +1957,22 @@ verifier("v0.5.25 : fiche ouverte, tout le dock iframe masque",
   html.includes("synchroniserDetailOuvert") &&
   html.includes("explorateur:detail-etat") &&
   mainJs.includes("explorateur:detail-etat"));
-verifier("v0.5.25 : X natif clavier, envoi degage a droite",
+verifier("v0.5.26 : X natif clavier integre, envoi empile dessus",
   html.includes("body.detail-ouvert.clavier-actif.chrome-native .barre-ajout") &&
-  html.includes("right:68px") &&
+  html.includes("right:14px") &&
+  !html.includes("right:68px") &&
+  html.includes(".barre-segment{\n    margin-right:46px}") &&
+  html.includes(".barre-ajout-ligne{padding-right:46px}") &&
+  html.includes("position:absolute;top:6px;right:-2px;z-index:2;") &&
+  html.includes("width:38px;height:38px;margin:0") &&
   html.includes('classList.add("clavier-actif")') &&
   html.includes('classList.remove("clavier-actif")') &&
   mainJs.includes("return clavier && !this.panneauOuvert()") &&
-  402 - 68 - 34 > 284);
+  /* Capture 402 : fenetre x14 a 388 pleine largeur, X natif
+     centre x371, envoi 38 centre x371 au-dessus, segment et
+     texte reserves a x336, aucun retrecissement. */
+  14 + 374 === 388 && 352 + 19 === 371 && 348 + 23 === 371 &&
+  388 - 6 - 46 === 336 && 336 < 348);
 
 testsAjout().then(testChromeNatif).then(() => {
   console.log(echecs === 0 ? "\nTous les tests passent."

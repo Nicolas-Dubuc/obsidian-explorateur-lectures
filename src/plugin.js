@@ -3125,9 +3125,12 @@ class ExplorateurPlugin extends Plugin {
     /* Fiche ouverte, le clavier n'est plus une interruption
        a respecter : Obsidian affiche alors son X natif rond
        au-dessus du clavier, a droite, exactement sur notre
-       envoi (capture FC864DC2). On tente hideNavigation
-       quand meme; le chat reserve aussi la place du X en
-       repli si le natif le garde. */
+       envoi (capture FC864DC2). Ce X ferme le clavier,
+       bouton natif hors webview qu'aucun plugin ne peut
+       retirer, hideNavigation ne vise que la navigation.
+       On tente quand meme, et le chat l'integre a son
+       coin, envoi empile au-dessus, fenetre pleine
+       largeur, v0.5.26. */
     return clavier && !this.panneauOuvert();
   }
 
