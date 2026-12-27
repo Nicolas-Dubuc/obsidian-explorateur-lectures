@@ -119,13 +119,12 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
   body.vue-regards .app{
     padding-bottom:calc(var(--dock-utilitaire-bas) + 80px)}
 }
-.chrono-entete-place{position:static;height:74px;
+.chrono-entete-place{position:static;height:0;
   visibility:hidden;pointer-events:none}
 .chrono-scene{scroll-padding-top:74px}
 #vue-epoques.active{
   margin-top:calc(var(--segment-regards-bas) + 82px);
-  height:calc(100dvh - var(--segment-regards-bas) -
-    var(--dock-utilitaire-bas) - 128px)}
+  height:calc(100dvh - var(--segment-regards-bas) - 82px)}
 
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
@@ -170,25 +169,14 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
     transition:transform .38s cubic-bezier(.2,.85,.25,1)}
   .entete-detail{top:0;padding:6px 0}
 }
-/* Époques : le rouleau ne montre rien au-dessus du début de
-   la frise. Le clip a 74 px, hauteur de l'en-tête, laissait
-   encore des restes du livre précédent, boutons de navigation
-   coupés vers y 180 sur la capture du 22 déc. 2026, parce que
-   la ligne du temps ne commence qu'à 112 px sous le haut de
-   la scène, top de .chrono-ligne-fixe dans le gabarit. La
-   scène est donc clippée à 112 px, exactement au début de la
-   frise, 126 px sur écran large ou la ligne commence a
-   126 px : ni couverture, ni titre, ni boutons, ni ombre
-   au-dessus, dans les deux états des barres et pendant tout
-   le défilement du rouleau, le clip étant fixe par rapport a
-   la scène. Géométrie captures, scène a y 120 : clip a y 232,
-   titre Époques et odomètre hors scène intacts au-dessus,
-   premier livre de la frise sous le clip. Rouleau, points,
-   années et calcul de roue intacts. */
-.chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}
-@media (min-width:700px){
-  .chrono-scene{clip-path:inset(126px 0 0 0)}
-}
+/* Epoques en strates d'auteurs, v0.5.28 : la scene defile
+   plein ecran sous l'en-tete fixe, mini-densite et bascule
+   Auteurs, Esprit en tete des strates, contenu derriere le
+   dock bas avec reserve en fin de liste. Plus aucun clip :
+   il mangeait la densite. Sliders Regards en haut et dock
+   bas inchanges, aucun bouton essentiel dans la zone
+   native du haut. */
+.chrono-scene{overflow-x:hidden}
 
 /* Navigation du bas a l'image des boutons Obsidian du
    nouvel UI : pilule flottante en verre depoli, position

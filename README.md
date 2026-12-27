@@ -4,7 +4,7 @@ Plugin Obsidian qui transforme un dossier de notes de lecture en
 explorateur visuel : onglet En cours avec lectures commencées et
 réservations, aperçu avec statistiques, liste des livres,
 collections tome par tome et regards : constellation des thèmes
-ou des livres avec tes paragraphes liés, chronologie des époques, tiers en strates
+ou des livres avec tes paragraphes liés, strates d'auteurs par époque, tiers en strates
 et revisite des livres terminés. Conçu et validé sur
 iPhone et iPad. Le bureau n'a pas encore été validé de bout en bout.
 
@@ -200,7 +200,18 @@ proprement plutôt que risquée.
 Constellations, Époques et Tiers vivent sous l'onglet Regards,
 segmenté interne trois choix à pastille glissante, en-tête fixe
 identique dans les modes, segmenté puis pastilles de filtre,
-sans citation d'ouverture dans Regards. Revisite vit dans
+sans citation d'ouverture dans Regards. Époques montre six
+strates de première parution, Antiquité, Pionniers, grands
+mondes, puis par décennie, avec mini-densité en tête, ruptures
+d'échelle étiquetées et odomètre sur la strate au centre.
+Chaque strate porte ses veines d'auteur, un point par livre,
+plein terminé, creux à venir, bordeaux tier S. Toucher une
+veine l'allume à travers les strates et déplie ses
+couvertures, toucher une couverture ouvre la fiche. La bascule
+Esprit de la strate remplace les veines par le fleuve des
+thèmes de la strate, comptes et dénominateur affichés, un
+courant absent pouvant être un trou de notes. Mêmes filtres
+que les autres onglets. Revisite vit dans
 En cours, entre les lectures commencées et les réservations :
 seulement les 3 prochains livres prioritaires avec question en
 attente, triés par `revisite_ordre`. Toucher une carte ouvre la

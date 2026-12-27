@@ -826,9 +826,9 @@ verifier("v0.2.5 : bandeau opaque de fiche, fixité v0.2.9",
   html.includes(".ajout-entete{position:sticky;top:-18px;z-index:2;") &&
   geoCaptures.zoneSure + 4 === 63 &&
   geoCaptures.zoneSure + 10 === 69);
-verifier("v0.2.5 : Époques clippé, renforcé v0.2.9 au début de frise",
-  html.includes(".chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}") &&
-  geoCaptures.basEntete + 112 === 232);
+verifier("v0.5.28 : Époques en strates, plus aucun clip de scène",
+  !html.includes("clip-path:inset(112px") &&
+  html.includes(".chrono-scene{overflow-x:hidden}"));
 
 /* v0.2.7, captures du 22 déc. 2026 à 0 h 10 : les petits
    boutons compacts plaisent, ils deviennent permanents,
@@ -935,15 +935,19 @@ verifier("v0.3.1 : couverture entiere cliquable, crayon sans cercle",
   html.includes("explorateur:telechargement-progres") &&
   html.includes("explorateur:annuler-telechargement") &&
   mainJs.includes("telechargerCouverture"));
-verifier("v0.2.9 : Époques clippé au début de la frise, sans reste",
-  html.includes(
-    ".chrono-scene{clip-path:inset(112px 0 0 0);overflow-x:hidden}") &&
-  html.includes(".chrono-scene{clip-path:inset(126px 0 0 0)}") &&
-  !html.includes("clip-path:inset(74px 0 0 0)") &&
-  html.includes(".chrono-ligne-fixe{position:absolute;z-index:4;" +
-    "left:var(--chrono-rail-x);\n  top:112px;") &&
-  geoCaptures.basEntete + 112 === 232 &&
-  232 > 180);
+verifier("v0.5.28 : strates d'auteurs, veines, esprit, densité, odomètre",
+  html.includes("STRATES_EPOQUES") &&
+  html.includes("function chronologie(liste)") &&
+  html.includes("data-veine-auteur") &&
+  html.includes("data-epoques-mode=\"esprit\"") || html.includes("data-epoques-mode") &&
+  html.includes("strates-densite") &&
+  html.includes("strate-rupture") &&
+  html.includes("esprit-denominateur") &&
+  html.includes("veine-point tier-s") === false &&
+  html.includes('l.tier === "S"') &&
+  html.includes("data-odo-annee") &&
+  html.includes("scrollEpoques") &&
+  !html.toLowerCase().includes("jukebox"));
 verifier("v0.5.12 : haut fixe, contrôles en verre, aucun panneau gris",
   html.includes(".compte-visibles{color:var(--turq-pale);font-size:0}") &&
   html.includes(".chrono-entete{position:fixed") &&

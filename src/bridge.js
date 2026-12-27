@@ -2403,7 +2403,7 @@
     "[data-fichier],[data-ouvrir],[data-vue],[data-aller]," +
     "[data-regard],[data-action],[data-theme],[data-theme-noeud]," +
     "[data-livre-noeud],[data-constellation-mode]," +
-    "[data-jukebox-carte],[data-jukebox-nav],[data-tier-aller]," +
+    "[data-veine-auteur],[data-epoques-mode],[data-tier-aller]," +
     "[data-tri-carte],[data-tri-reinit],[data-retirer]," +
     ".barre-outils,.actions-explorateur,.segment-regards," +
     ".navigation,.barre-ajout,.autocomplete-liens,#detail," +
