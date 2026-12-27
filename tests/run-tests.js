@@ -869,11 +869,14 @@ verifier("v0.5.14 : filtres pilule unique a gauche, badges coin",
   html.includes("compteurFiltres.hidden = nombreFiltres === 0") &&
   html.includes("justify-content:flex-start") &&
   !html.includes("barres-masquees"));
-verifier("v0.5.23 : Git seul a droite du dock, X retire",
+verifier("v0.5.24 : Git et X restaures a droite du dock",
   html.includes(".actions-explorateur{position:fixed;right:14px") &&
   html.includes("flex-direction:row;gap:0;padding:3px") &&
-  !html.includes("action-fermer-explorateur") &&
   html.includes('id="action-panneau-git"') &&
+  html.includes('id="action-fermer-explorateur"') &&
+  html.includes("separateur-actions") &&
+  html.includes('envoyer({type: "explorateur:fermer"})') &&
+  html.includes("body.detail-ouvert .actions-explorateur{display:none}") &&
   mainJs.includes('name: "Fermer l') &&
   html.includes("Actions de l"));
 verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
@@ -1001,7 +1004,7 @@ verifier("v0.5.13 : deux commandes, fermer et panneau droit Git",
   mainJs.includes("onPaneMenu") &&
   mainJs.includes("cible.detach()") &&
   mainJs.includes("rightSplit") &&
-  !html.includes("action-fermer-explorateur") &&
+  html.includes("action-fermer-explorateur") &&
   html.includes("action-panneau-git"));
 verifier("v0.5.14 : doc win, variables theme, menu natif, reduced",
   mainJs.includes("function docDe(element)") &&

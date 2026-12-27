@@ -2315,10 +2315,11 @@
   document.body.classList.add("pont-actif");
   /* Bande du haut 100 % transparente : aucun element de fond,
      seuls les boutons en verre flottent sur le contenu. */
-  /* Une action visible, Git seul dans le dock pouce,
-     v0.5.23 : le X du dock chevauchait l'envoi du chat de
-     fiche clavier ouvert. Fermer reste une commande et un
-     item du menu Plus d'options, pas un bouton du dock. */
+  /* Deux actions visibles, Git et X fusionnes dans le
+     dock pouce, restaures en v0.5.24 comme en v0.5.22.
+     Fiche ouverte, la pilule se retire en CSS pour ne
+     jamais couvrir le chat ni son envoi, clavier ouvert
+     ou non. */
   var actionsExplorateur = document.createElement("div");
   actionsExplorateur.className = "actions-explorateur";
   actionsExplorateur.setAttribute("role", "group");
@@ -2331,11 +2332,22 @@
     'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
     '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>' +
     '<circle cx="18" cy="8" r="3"/>' +
-    '<path d="M6 9v6M18 11c0 4-5 3-8 5"/></svg></button>';
+    '<path d="M6 9v6M18 11c0 4-5 3-8 5"/></svg></button>' +
+    '<span class="separateur-actions" aria-hidden="true"></span>' +
+    '<button type="button" id="action-fermer-explorateur" ' +
+    'aria-label="Fermer l\'explorateur" ' +
+    'title="Fermer l\'explorateur">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round">' +
+    '<path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   document.body.appendChild(actionsExplorateur);
   document.getElementById("action-panneau-git")
     .addEventListener("click", function(){
       envoyer({type: "explorateur:panneau-droit-git"});
+    });
+  document.getElementById("action-fermer-explorateur")
+    .addEventListener("click", function(){
+      envoyer({type: "explorateur:fermer"});
     });
 
   /* Chrome UI, dock pouce v0.5.22. Tap dans le vide bascule

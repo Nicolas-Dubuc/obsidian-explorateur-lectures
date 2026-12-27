@@ -586,11 +586,10 @@ body.chrome-native .feuille{
   padding-bottom:calc(172px + var(--marge-coin))}
 body.chrome-native .ajout-panneau{
   padding-bottom:calc(42px + var(--marge-coin))}
-/* Git seul a droite du dock pouce, v0.5.23 : le X du dock
-   chevauchait l'envoi du chat de fiche clavier ouvert et
-   faisait double emploi avec la commande Fermer et le
-   menu Plus d'options, retires du dock. Meme rangee
-   utilitaire que les filtres a gauche. */
+/* Git et X fusionnes a droite du dock pouce, restaures
+   en v0.5.24 comme en v0.5.22 : Nicolas les aimait bien,
+   le chevauchement vu sur capture etait le C du clavier,
+   pas le X. Meme rangee utilitaire que les filtres. */
 .actions-explorateur{position:fixed;right:14px;z-index:60;
   top:auto;bottom:var(--dock-utilitaire-bas);
   display:flex;flex-direction:row;gap:0;padding:3px;
@@ -599,20 +598,23 @@ body.chrome-native .ajout-panneau{
   backdrop-filter:blur(30px) saturate(1.4);
   -webkit-backdrop-filter:blur(30px) saturate(1.4);
   box-shadow:0 16px 40px rgba(0,0,0,.45)}
-/* Fiche ouverte : la pilule Git se retire, aucun
-   chevauchement avec le chat ni l'envoi, clavier ouvert
-   ou non. Commandes toujours la. */
+/* Fiche ouverte : la pilule Git et X se retire, aucun
+   chevauchement avec le chat ni son envoi, clavier
+   ouvert ou non. Commandes toujours la. */
 body.detail-ouvert .actions-explorateur{display:none}
 body.retro-ouverte .actions-explorateur{display:none}
 .actions-explorateur button{position:relative;width:40px;height:40px;
   padding:0;border:0;border-radius:999px;background:transparent;
   color:inherit;cursor:pointer;display:grid;place-items:center;
   -webkit-tap-highlight-color:transparent}
+.actions-explorateur .separateur-actions{width:0;
+  align-self:stretch;margin:7px 0;
+  border-left:1px solid rgba(255,255,255,.14)}
 .actions-explorateur button:active{transform:scale(.94);
   background:rgba(255,255,255,.08)}
 .actions-explorateur svg{width:20px;height:20px;display:block}
 /* Chrome UI, dock pouce v0.5.22 : tap dans le vide bascule
-   filtres, Git, segment Regards et navigation,
+   filtres, Git et X, segment Regards et navigation,
    defilement les masque. Aucun controle essentiel dans
    la zone native du haut. Fondu et glissement doux,
    aucun saut de contenu, zones reservees dans les
