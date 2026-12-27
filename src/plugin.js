@@ -3874,8 +3874,8 @@ class ReglagesTab extends PluginSettingTab {
         "Ajouter une commande : Fermer l'explorateur, qui " +
         "ferme proprement la vue et restaure les boutons " +
         "natifs, et Panneau de droite, onglet Git. Elles sont " +
-        "aussi dans le menu Plus d'options de la vue et en " +
-        "boutons visibles dans l'explorateur.");
+        "aussi dans le menu Plus d'options de la vue. Git a " +
+        "en plus son bouton visible dans le dock.");
     new Setting(containerEl)
       .setName("Diagnostic clavier")
       .setDesc("Rétrécissement clavier appris : " +

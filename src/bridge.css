@@ -41,10 +41,17 @@
   --dock-bas:var(--marge-coin);
   --dock-utilitaire-bas:calc(var(--dock-bas) + 74px);
   --segment-regards-haut:calc(var(--bas-reserve) + 8px);
-  --segment-regards-bas:calc(var(--segment-regards-haut) + 46px)}
-.app{padding-top:calc(var(--bas-reserve) + 8px)}
-html{scroll-padding-top:calc(var(--bas-reserve) + 8px)}
-.app section,.app article{scroll-margin-top:calc(var(--bas-reserve) + 8px)}
+  --segment-regards-bas:calc(var(--segment-regards-haut) + 46px);
+  /* Reserve contenu v0.5.23 : juste sous la Dynamic Island.
+     Avant, bas-reserve 112 + 8 = contenu a y120, citation
+     a y143, grand vide en haut a chaque changement de page.
+     Maintenant zone sure 59 + 9 = contenu a y68, sous le
+     bas de l'ilot vers y48. Les sliders Regards restent
+     a y120, hors zone native, exception demandee. */
+  --reserve-contenu:calc(var(--zone-sure) + 9px)}
+.app{padding-top:var(--reserve-contenu)}
+html{scroll-padding-top:var(--reserve-contenu)}
+.app section,.app article{scroll-margin-top:var(--reserve-contenu)}
 body.vue-epoques .app{padding-top:0}
 @media (max-width:759px){
   /* Pilule filtres ancree au bord gauche de l'ecran, sous
@@ -65,7 +72,7 @@ body.vue-epoques .app{padding-top:0}
   .barre-outils .panneau-filtres.ouvert{pointer-events:auto}
   .barre-outils .panneau-contenu{margin-top:0;
     max-height:calc(100dvh - var(--dock-utilitaire-bas) -
-      var(--bas-reserve) - 76px);
+      var(--reserve-contenu) - 76px);
     overflow-y:auto}
   /* Regards : le gabarit place sa barre a y62 pleine largeur,
      on la remet dans la rangee sous les boutons natifs. */
@@ -73,7 +80,7 @@ body.vue-epoques .app{padding-top:0}
     bottom:var(--dock-utilitaire-bas);left:14px;width:auto}
   body.vue-regards .panneau-contenu{
     max-height:calc(100dvh - var(--dock-utilitaire-bas) -
-      var(--bas-reserve) - 76px)}
+      var(--reserve-contenu) - 76px)}
   body.vue-encours .barre-outils{display:none}
   /* Panneau filtres du dock : carte verre qui s'ouvre vers
      le haut, recherche lisible, icone a taille normale. */
@@ -96,7 +103,7 @@ body.vue-epoques .app{padding-top:0}
 }
 /* Les 3 sliders Constellations, Epoques, Tiers restent
    en haut sous la Dynamic Island, aucun titre Regards
-   au-dessus. Filtres et Git, Fermer vivent dans le dock
+   au-dessus. Filtres et Git vivent dans le dock
    bas, contenu Regards sous les sliders. */
 .segment-regards{top:var(--segment-regards-haut)}
 body.vue-regards .app{
@@ -158,7 +165,7 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
   bottom:100%;height:18px;
   background:var(--carte);pointer-events:none}
 @media (max-width:759px){
-  .feuille{max-height:calc(100dvh - var(--bas-reserve) - 8px);
+  .feuille{max-height:calc(100dvh - var(--reserve-contenu) - 8px);
     padding-top:6px;
     transition:transform .38s cubic-bezier(.2,.85,.25,1)}
   .entete-detail{top:0;padding:6px 0}
@@ -553,9 +560,22 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 .autocomplete-nouveau-annuler{border:1px solid var(--bord);
   background:transparent;color:var(--doux)}
 
-/* Constellations v0.5.8 : hauteur calee sur l'en-tete reel pour
-   finir au-dessus de la navigation, paragraphes juste dessous. */
-.constellation{height:clamp(360px,calc(100dvh - var(--segment-regards-bas) - var(--dock-utilitaire-bas) - 68px),760px)}
+/* Constellations v0.5.23 : titre et sous-titre retires, le
+   slider du haut dit deja ou on est. Toggle Themes, Livres
+   en overlay sur le ciel, ciel etendu du bas des sliders
+   jusqu'a la marge de coin, derriere le dock, paragraphes
+   juste dessous au defilement. Avant, titre y208 a 278,
+   bascule y288 a 330, ciel y330. Maintenant ciel des
+   y174, bascule overlay vers y182, ciel 682 px sur 874. */
+#vue-themes .titre-vue{display:none}
+#vue-themes .agregats{margin-top:-12px}
+.constellation-carte{position:relative}
+.constellation-bascule{position:absolute;top:8px;left:50%;
+  transform:translateX(-50%);z-index:3;margin:0}
+.constellation{height:clamp(420px,calc(100dvh - var(--segment-regards-bas) - 8px - var(--marge-coin)),900px)}
+@media (max-width:759px){
+  .citation-entete{padding-top:2px}
+}
 
 /* Obsidian 1.16 native : pas de reserve d'inset, Nicolas
    ne veut pas voir les boutons natifs, le plugin les
@@ -566,9 +586,11 @@ body.chrome-native .feuille{
   padding-bottom:calc(172px + var(--marge-coin))}
 body.chrome-native .ajout-panneau{
   padding-bottom:calc(42px + var(--marge-coin))}
-/* Git et Fermer fusionnes a droite du dock pouce, meme
-   rangee utilitaire que les filtres a gauche, navigation
-   pleine largeur juste en dessous. */
+/* Git seul a droite du dock pouce, v0.5.23 : le X du dock
+   chevauchait l'envoi du chat de fiche clavier ouvert et
+   faisait double emploi avec la commande Fermer et le
+   menu Plus d'options, retires du dock. Meme rangee
+   utilitaire que les filtres a gauche. */
 .actions-explorateur{position:fixed;right:14px;z-index:60;
   top:auto;bottom:var(--dock-utilitaire-bas);
   display:flex;flex-direction:row;gap:0;padding:3px;
@@ -577,22 +599,20 @@ body.chrome-native .ajout-panneau{
   backdrop-filter:blur(30px) saturate(1.4);
   -webkit-backdrop-filter:blur(30px) saturate(1.4);
   box-shadow:0 16px 40px rgba(0,0,0,.45)}
-/* Fiche ouverte : ses propres controles occupent le haut,
-   la pilule Git et Fermer se retire, commandes toujours la. */
+/* Fiche ouverte : la pilule Git se retire, aucun
+   chevauchement avec le chat ni l'envoi, clavier ouvert
+   ou non. Commandes toujours la. */
 body.detail-ouvert .actions-explorateur{display:none}
 body.retro-ouverte .actions-explorateur{display:none}
 .actions-explorateur button{position:relative;width:40px;height:40px;
   padding:0;border:0;border-radius:999px;background:transparent;
   color:inherit;cursor:pointer;display:grid;place-items:center;
   -webkit-tap-highlight-color:transparent}
-.actions-explorateur button+button::before{content:"";position:absolute;
-  left:0;top:10px;bottom:10px;width:1px;
-  background:rgba(255,255,255,.11)}
 .actions-explorateur button:active{transform:scale(.94);
   background:rgba(255,255,255,.08)}
 .actions-explorateur svg{width:20px;height:20px;display:block}
 /* Chrome UI, dock pouce v0.5.22 : tap dans le vide bascule
-   filtres, Git, Fermer, segment Regards et navigation,
+   filtres, Git, segment Regards et navigation,
    defilement les masque. Aucun controle essentiel dans
    la zone native du haut. Fondu et glissement doux,
    aucun saut de contenu, zones reservees dans les

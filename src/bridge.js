@@ -2315,15 +2315,14 @@
   document.body.classList.add("pont-actif");
   /* Bande du haut 100 % transparente : aucun element de fond,
      seuls les boutons en verre flottent sur le contenu. */
-  /* Deux actions visibles, les memes que les commandes a
-     mettre dans la barre native : fermer proprement, panneau
-     de droite Git. Pilule fusionnee a droite du dock pouce,
-     meme rangee utilitaire que les filtres, navigation
-     pleine largeur dessous, marge de coin en bas. */
+  /* Une action visible, Git seul dans le dock pouce,
+     v0.5.23 : le X du dock chevauchait l'envoi du chat de
+     fiche clavier ouvert. Fermer reste une commande et un
+     item du menu Plus d'options, pas un bouton du dock. */
   var actionsExplorateur = document.createElement("div");
   actionsExplorateur.className = "actions-explorateur";
   actionsExplorateur.setAttribute("role", "group");
-  actionsExplorateur.setAttribute("aria-label", "Actions de l\'explorateur");
+  actionsExplorateur.setAttribute("aria-label", "Actions de l'explorateur");
   actionsExplorateur.innerHTML =
     '<button type="button" id="action-panneau-git" ' +
     'aria-label="Panneau de droite, onglet Git" ' +
@@ -2332,18 +2331,8 @@
     'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
     '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>' +
     '<circle cx="18" cy="8" r="3"/>' +
-    '<path d="M6 9v6M18 11c0 4-5 3-8 5"/></svg></button>' +
-    '<button type="button" id="action-fermer-explorateur" ' +
-    'aria-label="Fermer l\'explorateur" ' +
-    'title="Fermer l\'explorateur">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2" stroke-linecap="round">' +
-    '<path d="M18 6 6 18M6 6l12 12"/></svg></button>';
+    '<path d="M6 9v6M18 11c0 4-5 3-8 5"/></svg></button>';
   document.body.appendChild(actionsExplorateur);
-  document.getElementById("action-fermer-explorateur")
-    .addEventListener("click", function(){
-      envoyer({type: "explorateur:fermer"});
-    });
   document.getElementById("action-panneau-git")
     .addEventListener("click", function(){
       envoyer({type: "explorateur:panneau-droit-git"});
@@ -2526,7 +2515,7 @@
       /* Planchers Dynamic Island cote iframe aussi, defense
          en profondeur si le parent transmet des zeros : sur
          telephone, zone sure au moins 59, controles au moins
-         y 62, contenu reserve au moins jusqu'a y 112. */
+         y 62, sliders Regards a y 120, contenu des y 68. */
       var planchers = window.innerWidth < 760 ? {
         "--haut-entete": 62, "--bas-entete": 112,
         "--zone-sure": 59

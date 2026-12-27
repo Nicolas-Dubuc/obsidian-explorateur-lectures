@@ -494,7 +494,15 @@ contrôle essentiel de la zone native du haut : un dock au
 pouce, descendu en v0.5.22 jusqu'à la marge de coin de
 18 px en bas, porte la navigation,
 la pilule filtres à gauche avec ses badges et la pilule
-Git et Fermer à droite. Exception, les trois sliders
+Git seul à droite, le X du dock retiré en v0.5.23 parce
+qu'il chevauchait l'envoi du chat de fiche clavier
+ouvert, Fermer restant une commande et un item du menu
+Plus d'options. Le contenu commence juste sous la
+Dynamic Island, sans grand vide en haut à chaque
+changement de page, et le ciel des Constellations
+prend toute la hauteur sous les sliders, titre et
+sous-titre retirés, toggle Thèmes, Livres en overlay.
+Exception, les trois sliders
 Constellations, Époques et Tiers restent en haut, sous la
 Dynamic Island, sans titre Regards au-dessus. Les clics du
 dock restent au pouce, loin des boutons du haut. Un tap dans le vide bascule le
@@ -527,8 +535,8 @@ commande : « Fermer l'explorateur », qui ferme proprement
 la vue et restaure les boutons natifs, et « Panneau de
 droite, onglet Git », qui révèle la feuille Git si elle
 existe, sinon bascule le panneau de droite. Elles sont
-aussi dans le menu Plus d'options de la vue et en boutons
-visibles en verre dans le dock.
+aussi dans le menu Plus d'options de la vue. Git a en
+plus son bouton visible en verre dans le dock.
 
 ## Installation
 

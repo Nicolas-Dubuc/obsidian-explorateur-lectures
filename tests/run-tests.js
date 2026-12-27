@@ -780,7 +780,7 @@ verifier("stabilité : géométrie constante, aucun décalage ni transition de m
 verifier("v0.5.22 : géométrie mesurée, contenu sous ilot, dock bas",
   html.includes("--haut-entete:62px;--bas-entete:112px") &&
   html.includes("--gauche-entete:64px;--droite-entete:286px") &&
-  html.includes(".app{padding-top:calc(var(--bas-reserve) + 8px)}") &&
+  html.includes(".app{padding-top:var(--reserve-contenu)}") &&
   html.includes("left:14px;right:auto;width:auto") &&
   html.includes("explorateur:geometrie") &&
   mainJs.includes("appliquerGeometrieHaut") &&
@@ -869,10 +869,12 @@ verifier("v0.5.14 : filtres pilule unique a gauche, badges coin",
   html.includes("compteurFiltres.hidden = nombreFiltres === 0") &&
   html.includes("justify-content:flex-start") &&
   !html.includes("barres-masquees"));
-verifier("v0.5.14 : actions droite pilule unique Git et Fermer",
+verifier("v0.5.23 : Git seul a droite du dock, X retire",
   html.includes(".actions-explorateur{position:fixed;right:14px") &&
   html.includes("flex-direction:row;gap:0;padding:3px") &&
-  html.includes(".actions-explorateur button+button::before") &&
+  !html.includes("action-fermer-explorateur") &&
+  html.includes('id="action-panneau-git"') &&
+  mainJs.includes('name: "Fermer l') &&
   html.includes("Actions de l"));
 verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes("overflow-y:auto;overflow-x:hidden;max-width:100%") &&
@@ -880,7 +882,7 @@ verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
   html.includes(".bouton-rond.bouton-fermer{margin-left:auto;flex:0 0 auto;width:44px;height:44px}") &&
   html.includes(".entete-detail::before{content:\"\";position:absolute;left:-12px;right:-12px;") &&
   html.includes(".entete-detail{top:0;padding:6px 0}") &&
-  html.includes("max-height:calc(100dvh - var(--bas-reserve) - 8px);") &&
+  html.includes("max-height:calc(100dvh - var(--reserve-contenu) - 8px);") &&
   20 - 8 === 12 && 402 - 12 - 22 === 368 &&
   geoCaptures.zoneSure + 4 === 63 &&
   html.includes(".collection-couvertures{display:flex;gap:8px;height:108px;margin:12px 0 10px;overflow-x:auto;"));
@@ -898,7 +900,7 @@ verifier("v0.2.7 : fiche alignée sur les coins, sans défilement horizontal",
    vers x 194, loin des icônes dès x 290. Barres visibles,
    barre à y 124 et contrôles à y 134, inchangés. */
 verifier("v0.5.13 : fiche sous l'inset natif du haut, sans chevauchement",
-  html.includes("max-height:calc(100dvh - var(--bas-reserve) - 8px);") &&
+  html.includes("max-height:calc(100dvh - var(--reserve-contenu) - 8px);") &&
   !html.includes("body.barres-masquees .feuille{") &&
   html.includes(".entete-detail{top:0;padding:6px 0}") &&
   !html.includes(".entete-detail{top:calc(var(--bas-entete) - 48px);") &&
@@ -910,7 +912,7 @@ verifier("v0.5.12 : rangée filtre centrée entre boutons, aucun chevauchement",
   geoCaptures.droiteEntete - 6 === 280 &&
   280 - 70 > 176);
 verifier("v0.5.13 : fiche fixe sous boutons natifs, en-tête web retiré",
-  html.includes(".feuille{max-height:calc(100dvh - var(--bas-reserve) - 8px);") &&
+  html.includes(".feuille{max-height:calc(100dvh - var(--reserve-contenu) - 8px);") &&
   mainJs.includes("explorateur-panneau-ouvert") &&
   stylesCss.includes("body.explorateur-panneau-ouvert") &&
   geoCaptures.zoneSure + 4 === 63);
@@ -999,7 +1001,7 @@ verifier("v0.5.13 : deux commandes, fermer et panneau droit Git",
   mainJs.includes("onPaneMenu") &&
   mainJs.includes("cible.detach()") &&
   mainJs.includes("rightSplit") &&
-  html.includes("action-fermer-explorateur") &&
+  !html.includes("action-fermer-explorateur") &&
   html.includes("action-panneau-git"));
 verifier("v0.5.14 : doc win, variables theme, menu natif, reduced",
   mainJs.includes("function docDe(element)") &&
@@ -1014,7 +1016,7 @@ verifier("v0.5.15 : Dynamic Island, controles sous ilot central",
   html.includes("--zone-sure:59px") &&
   html.includes("--ilot-bas:calc(var(--zone-sure) - 11px)") &&
   html.includes("--haut-controles:max(62px,var(--haut-entete),calc(var(--ilot-bas) + 14px))") &&
-  html.includes("scroll-padding-top:calc(var(--bas-reserve) + 8px)") &&
+  html.includes("scroll-padding-top:var(--reserve-contenu)") &&
   59 - 11 + 14 === 62 && 62 > 48);
 const geoFausse = internes.calculerGeometrieHaut(
   { hautVue: 0, hautEntete: 0, basEntete: 50, zoneSure: 0,
@@ -1931,6 +1933,16 @@ async function testChromeNatif() {
     !mainJs.includes('addAction("git-branch"'));
   verifier("v0.5.22 : tap vide bascule le dock",
     html.includes("definirChromeUi(!chromeUiVisible)"));
+  verifier("v0.5.23 : contenu juste sous Dynamic Island",
+    html.includes("--reserve-contenu:calc(var(--zone-sure) + 9px)") &&
+    html.includes(".app{padding-top:var(--reserve-contenu)}") &&
+    html.includes("--segment-regards-haut:calc(var(--bas-reserve) + 8px)") &&
+    59 + 9 === 68 && 68 > 48 && 112 + 8 === 120);
+  verifier("v0.5.23 : constellation plein ciel, toggle overlay",
+    html.includes("#vue-themes .titre-vue{display:none}") &&
+    html.includes(".constellation-bascule{position:absolute;top:8px;left:50%") &&
+    html.includes("calc(100dvh - var(--segment-regards-bas) - 8px - var(--marge-coin))") &&
+    874 - 166 - 8 - 18 === 682 && 174 + 682 === 856);
 }
 
 testsAjout().then(testChromeNatif).then(() => {
