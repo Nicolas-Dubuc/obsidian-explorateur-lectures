@@ -948,6 +948,60 @@ verifier("v0.5.28 : strates d'auteurs, veines, esprit, densité, odomètre",
   html.includes("data-odo-annee") &&
   html.includes("scrollEpoques") &&
   !html.toLowerCase().includes("jukebox"));
+/* v0.5.29, capture C139BB87 du 27 déc. 2026 : Époques
+   commençait trop bas et les points Pionniers étaient tous
+   à droite, échelle 500 à 1969 pour des livres de 1915 à
+   1969. En-tête compact, sliders Regards gardés à y120-166,
+   échelles larges resserrées sur les données au pas de
+   50 ans, bornes étiquetées au-dessus des veines, meta
+   gardant l'étendue réelle. Positions vérifiées pour les
+   six strates, bornes et points. */
+verifier("v0.5.29 : en-tête Époques compact, sliders Regards en haut",
+  html.includes("--segment-regards-haut:calc(var(--bas-reserve) + 8px)") &&
+  html.includes("--segment-regards-bas:calc(var(--segment-regards-haut) + 46px)") &&
+  html.includes("height:50px;padding-top:6px}") &&
+  html.includes("margin-top:calc(var(--segment-regards-bas) + 58px)") &&
+  html.includes(".strates-densite{display:flex;align-items:flex-end;gap:3px;height:26px;") &&
+  html.includes("min-height:34px;border-radius:999px;font:inherit;font-size:13px;") &&
+  html.includes(".strate-echelle{display:grid;") &&
+  html.includes("strate-echelle-bornes") &&
+  html.includes("Échelle des veines, "));
+const segmentStrates = html.slice(
+  html.indexOf("const STRATES_EPOQUES"),
+  html.indexOf("function metaStrate"));
+const epoques = new Function("anneePremiere",
+  segmentStrates +
+  ";return {STRATES_EPOQUES, bornesStrate, positionPointStrate};")(
+  (l) => l.premiereParution);
+const casStrates = [
+  // id, années des livres, échelle attendue, positions attendues
+  ["antiquite", [-750, -375, 180], [-750, 200], [4, 40.3, 94.1]],
+  ["pionniers", [1915, 1937, 1969], [1900, 1969], [24, 53.3, 96]],
+  ["grands-mondes", [1972, 1999], [1970, 1999], [10.3, 96]],
+  ["annees-2000", [2004, 2009], [2000, 2009], [44.9, 96]],
+  ["annees-2010", [2010, 2019], [2010, 2019], [4, 96]],
+  ["annees-2020", [2020, 2026], [2020, 2029], [4, 65.3]],
+];
+verifier("v0.5.29 : bornes et positions des points, six strates",
+  casStrates.every(([id, annees, echelle, positions]) => {
+    const strate = epoques.STRATES_EPOQUES.find((st) => st.id === id);
+    const livres = annees.map((a) => ({ premiereParution: a }));
+    const b = epoques.bornesStrate(strate, livres);
+    return b.min === echelle[0] && b.max === echelle[1] &&
+      b.reelMin === Math.min(...annees) &&
+      b.reelMax === Math.max(...annees) &&
+      annees.every((a, i) =>
+        Math.abs(epoques.positionPointStrate(a, b) - positions[i]) < 0.05);
+  }));
+verifier("v0.5.29 : Pionniers 1915 ne colle plus au bord droit",
+  (() => {
+    const strate = epoques.STRATES_EPOQUES.find(
+      (st) => st.id === "pionniers");
+    const b = epoques.bornesStrate(strate,
+      [{ premiereParution: 1915 }, { premiereParution: 1969 }]);
+    return epoques.positionPointStrate(1915, b) < 30 &&
+      epoques.positionPointStrate(1969, b) === 96;
+  })());
 verifier("v0.5.12 : haut fixe, contrôles en verre, aucun panneau gris",
   html.includes(".compte-visibles{color:var(--turq-pale);font-size:0}") &&
   html.includes(".chrono-entete{position:fixed") &&

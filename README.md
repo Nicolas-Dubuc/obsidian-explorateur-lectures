@@ -204,6 +204,11 @@ sans citation d'ouverture dans Regards. Époques montre six
 strates de première parution, Antiquité, Pionniers, grands
 mondes, puis par décennie, avec mini-densité en tête, ruptures
 d'échelle étiquetées et odomètre sur la strate au centre.
+L'en-tête est compact pour que le contenu commence haut sous
+les sliders, et chaque strate étiquette les bornes de
+l'échelle de ses veines, resserrée sur les livres présents
+pour Antiquité et Pionniers, la ligne de méta gardant
+l'étendue réelle des livres.
 Chaque strate porte ses veines d'auteur, un point par livre,
 plein terminé, creux à venir, bordeaux tier S. Toucher une
 veine l'allume à travers les strates et déplie ses

@@ -110,9 +110,18 @@ body.vue-regards .app{
   padding-top:calc(var(--segment-regards-bas) + 8px)}
 body.vue-epoques .app{padding-top:0}
 body:not(.vue-epoques) .chrono-entete-reelle{display:none}
+/* En-tete Epoques compact v0.5.29, capture C139BB87 du
+   27 dec. 2026 : le contenu commencait trop bas. Sliders
+   Regards gardes en haut a y120-166, en-tete titre et
+   odometre reduit de 74 a 50 px juste dessous, scene
+   remontee d'autant, mini-densite et bascule Auteurs,
+   Esprit resserrees cote gabarit. Titre de la premiere
+   strate vers y325 et premiere veine vers y398 sur 402
+   par 874, contre y399 et y462 avant, axe des veines
+   ajoute compris. */
 .chrono-entete{position:fixed;left:0;right:0;z-index:40;
   top:calc(var(--segment-regards-bas) + 8px);
-  height:74px;padding-top:14px}
+  height:50px;padding-top:6px}
 @media (max-width:759px){
   .segment-regards{top:var(--segment-regards-haut);
     bottom:auto;left:14px;right:14px;z-index:59}
@@ -121,10 +130,10 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 }
 .chrono-entete-place{position:static;height:0;
   visibility:hidden;pointer-events:none}
-.chrono-scene{scroll-padding-top:74px}
+.chrono-scene{scroll-padding-top:50px}
 #vue-epoques.active{
-  margin-top:calc(var(--segment-regards-bas) + 82px);
-  height:calc(100dvh - var(--segment-regards-bas) - 82px)}
+  margin-top:calc(var(--segment-regards-bas) + 58px);
+  height:calc(100dvh - var(--segment-regards-bas) - 58px)}
 
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
@@ -169,7 +178,8 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
     transition:transform .38s cubic-bezier(.2,.85,.25,1)}
   .entete-detail{top:0;padding:6px 0}
 }
-/* Epoques en strates d'auteurs, v0.5.28 : la scene defile
+/* Epoques en strates d'auteurs, v0.5.28, en-tete compact
+   v0.5.29 : la scene defile
    plein ecran sous l'en-tete fixe, mini-densite et bascule
    Auteurs, Esprit en tete des strates, contenu derriere le
    dock bas avec reserve en fin de liste. Plus aucun clip :

@@ -708,15 +708,15 @@ body.vue-epoques .app{width:100%;padding:0}
 .chrono-scene{height:100%;overflow-y:auto;overscroll-behavior:contain;
   scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chrono-scene::-webkit-scrollbar{display:none}
-.chrono-entete{position:sticky;top:0;z-index:30;height:98px;
+.chrono-entete{position:sticky;top:0;z-index:30;height:72px;
   display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
-  padding:calc(14px + var(--zone-sure-haut)) 18px 12px;
+  padding:calc(10px + var(--zone-sure-haut)) 18px 8px;
   background:transparent;border-bottom:1px solid transparent;
   text-shadow:0 2px 14px rgba(0,0,0,.85),0 0 3px rgba(0,0,0,.9)}
-.chrono-entete h2{margin:0;font-size:clamp(29px,8vw,42px);line-height:1;
+.chrono-entete h2{margin:0;font-size:clamp(24px,6.5vw,34px);line-height:1;
   letter-spacing:-.035em}
 .chrono-annee-geante{display:flex;align-items:flex-end;gap:8px;
-  color:var(--turq-pale);font-size:clamp(46px,13.5vw,78px);line-height:.88;
+  color:var(--turq-pale);font-size:clamp(34px,10vw,56px);line-height:.88;
   font-weight:950;letter-spacing:-.065em;font-variant-numeric:tabular-nums;
   white-space:nowrap}
 .chrono-odometre{display:flex;height:1em;overflow:hidden}
@@ -725,38 +725,43 @@ body.vue-epoques .app{width:100%;padding:0}
   transition:transform .72s var(--courbe-douce);will-change:transform}
 .chrono-chiffre i{display:block;height:1em;font-style:normal;text-align:center}
 .chrono-annee-suffixe{padding-bottom:.16em;color:var(--accent);
-  font-size:clamp(13px,3.6vw,19px);line-height:1;font-weight:900;
+  font-size:clamp(12px,3.2vw,16px);line-height:1;font-weight:900;
   letter-spacing:-.01em;max-width:92px;white-space:normal;text-align:left}
-.strates-epoques{padding:2px 16px 170px}
-.strates-densite{display:flex;align-items:flex-end;gap:3px;height:46px;
-  margin:4px 0 4px;border-bottom:2px solid var(--turq-doux);padding:0 2px}
+.strates-epoques{padding:0 16px 170px}
+.strates-densite{display:flex;align-items:flex-end;gap:3px;height:26px;
+  margin:2px 0;border-bottom:2px solid var(--turq-doux);padding:0 2px}
 .strates-densite i{flex:1;background:var(--turq);border-radius:3px 3px 0 0;
   opacity:.85;min-height:3px}
 .strates-densite i.ancien{background:var(--accent)}
 .strates-densite i.trou{flex:2.2;background:transparent;height:6px!important;
   border-top:2px dashed var(--bord);border-radius:0}
 .strates-densite-libelles{display:flex;justify-content:space-between;gap:8px;
-  color:var(--doux);font-size:10.5px;font-weight:700;margin-bottom:8px}
-.strates-bascule{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;
-  margin:8px 0 4px;border:1px solid rgba(174,184,192,.24);border-radius:999px;
+  color:var(--doux);font-size:10px;font-weight:700;margin-bottom:4px}
+.strates-bascule{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;
+  margin:6px 0 2px;border:1px solid rgba(174,184,192,.24);border-radius:999px;
   background:var(--verre);backdrop-filter:blur(22px) saturate(1.08);
   -webkit-backdrop-filter:blur(22px) saturate(1.08)}
 .strates-bascule button{border:0;background:transparent;color:var(--doux);
-  min-height:38px;border-radius:999px;font:inherit;font-size:13px;
+  min-height:34px;border-radius:999px;font:inherit;font-size:13px;
   font-weight:800;cursor:pointer;padding:0 8px}
 .strates-bascule button.actif{background:var(--turq-doux);color:var(--turq-pale);
   box-shadow:inset 0 0 0 1px rgba(69,214,208,.45)}
 .strates-bascule button[data-epoques-mode="esprit"].actif{
   background:var(--accent-doux);color:#f3c3d2;
   box-shadow:inset 0 0 0 1px rgba(229,138,168,.5)}
-.strate-epoque{border-top:1px solid var(--bord);padding:16px 0 14px;
-  scroll-margin-top:110px}
+.strate-epoque{border-top:1px solid var(--bord);padding:12px 0;
+  scroll-margin-top:64px}
 .strate-epoque.centre .strate-titre{color:var(--turq-pale)}
-.strate-titre{margin:0;font-size:21px;letter-spacing:-.02em}
+.strate-titre{margin:0;font-size:19px;letter-spacing:-.02em}
 .strate-meta{color:var(--turq-pale);font-size:12px;font-weight:800;
-  margin:4px 0 10px;font-variant-numeric:tabular-nums;line-height:1.45}
+  margin:3px 0 6px;font-variant-numeric:tabular-nums;line-height:1.45}
+.strate-echelle{display:grid;grid-template-columns:118px minmax(0,1fr) 26px;
+  gap:10px;margin:0 0 2px;padding:0 2px;color:var(--doux);font-size:10.5px;
+  font-weight:700;font-variant-numeric:tabular-nums}
+.strate-echelle-bornes{display:flex;justify-content:space-between}
+.strates-epoques.mode-esprit .strate-echelle{display:none}
 .strate-rupture{display:flex;align-items:center;gap:10px;color:var(--doux);
-  font-size:11.5px;font-weight:800;padding:12px 0 2px;text-align:center}
+  font-size:11.5px;font-weight:800;padding:8px 0 2px;text-align:center}
 .strate-rupture::before,.strate-rupture::after{content:"";flex:1;
   border-top:2px dashed var(--bord)}
 .veine-auteur{display:grid;grid-template-columns:118px minmax(0,1fr) 26px;
@@ -824,7 +829,7 @@ body.vue-epoques .app{width:100%;padding:0}
   padding:14px 0 0;border-top:1px solid var(--bord)}
 @media(min-width:700px){
   .strates-epoques{padding-left:28px;padding-right:28px}
-  .veine-auteur{grid-template-columns:170px minmax(0,1fr) 32px}
+  .veine-auteur,.strate-echelle{grid-template-columns:170px minmax(0,1fr) 32px}
 }
 @media(min-width:760px){
   body.vue-epoques .app{padding-left:118px}
@@ -2638,13 +2643,33 @@ function strateDe(annee){
 }
 function bornesStrate(strate, livres){
   const annees = livres.map(anneePremiere);
-  const min = Math.min(...annees), max = Math.max(...annees);
-  return {
-    min: strate.debut === -Infinity ? min : strate.debut,
-    max: strate.fin === Infinity ? Math.max(max, strate.debut + 9)
-      : strate.fin - 1,
-    reelMin: min, reelMax: max,
-  };
+  const reelMin = Math.min(...annees), reelMax = Math.max(...annees);
+  let min, max;
+  if(strate.fin - strate.debut <= 30){
+    // Strates etroites, grands mondes et decades : l'echelle est
+    // la periode nommee, les points y gardent leur place reelle.
+    min = strate.debut; max = strate.fin - 1;
+  }else if(strate.fin === Infinity){
+    min = strate.debut; max = Math.max(reelMax, strate.debut + 9);
+  }else{
+    // Strates larges, Antiquite et Pionniers : l'echelle se
+    // resserre sur les livres presents, bornes rondes au pas de
+    // 50 ans, jamais hors de la strate. Avant, Pionniers courait
+    // de 500 a 1969 pour des livres de 1915 a 1969, tous les
+    // points ecrases a droite. Maintenant 1900 a 1969, et les
+    // bornes sont etiquetees au-dessus des veines, la meta
+    // gardant l'etendue reelle des livres.
+    min = Math.floor(reelMin / 50) * 50;
+    if(Number.isFinite(strate.debut)) min = Math.max(strate.debut, min);
+    max = Math.min(strate.fin - 1, Math.ceil(reelMax / 50) * 50);
+    if(max <= min) max = Math.min(strate.fin - 1, min + 50);
+    if(max <= min) min = max - 50;
+  }
+  return {min, max, reelMin, reelMax};
+}
+function positionPointStrate(annee, bornes){
+  return bornes.max > bornes.min
+    ? 4 + 92 * (annee - bornes.min) / (bornes.max - bornes.min) : 50;
 }
 function metaStrate(strate, livres){
   const b = bornesStrate(strate, livres);
@@ -2679,8 +2704,7 @@ function veinesStrate(strate, livres, totalParAuteur){
         formatAnneeRail(annees[annees.length - 1])) + traverse;
     const points = ordonnes.map(l => {
       const a = anneePremiere(l);
-      const pos = b.max > b.min
-        ? 4 + 92 * (a - b.min) / (b.max - b.min) : 50;
+      const pos = positionPointStrate(a, b);
       const classe = l.tier === "S" ? " tier-s"
         : l.statut === "a_venir" ? " a-venir"
         : l.statut === "en_cours" ? " en-cours" : "";
@@ -2789,6 +2813,11 @@ function chronologie(liste){
       `data-odo-annee="${odo}" data-odo-libelle="${echapper(strate.titre)} · ${livres.length} livres">` +
       `<h3 class="strate-titre">${echapper(strate.titre)}</h3>` +
       `<div class="strate-meta">${echapper(metaStrate(strate, livres))}</div>` +
+      `<div class="strate-echelle" role="img" ` +
+      `aria-label="Échelle des veines, ${echapper(formatAnneeRail(b.min))} à ${echapper(formatAnneeRail(b.max))}">` +
+      `<span></span><span class="strate-echelle-bornes">` +
+      `<span>${echapper(formatAnneeRail(b.min))}</span>` +
+      `<span>${echapper(formatAnneeRail(b.max))}</span></span><span></span></div>` +
       veinesStrate(strate, livres, totalParAuteur) +
       espritStrate(livres) + `</article>`;
   }).join("");
