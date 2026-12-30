@@ -134,6 +134,27 @@ body:not(.vue-epoques) .chrono-entete-reelle{display:none}
 #vue-epoques.active{
   margin-top:calc(var(--segment-regards-bas) + 58px);
   height:calc(100dvh - var(--segment-regards-bas) - 58px)}
+/* Epoques au scroll, v0.5.30, capture du 30 dec. 2026 :
+   le defilement masque les sliders Regards (y120 a 166),
+   mais l'en-tete fixe restait a y174 et la scene a y224,
+   grand vide anthracite en haut, premier contenu a y178.
+   Chrome masque, l'en-tete remonte a la reserve contenu
+   y68, juste sous la Dynamic Island comme les autres
+   vues, et la scene suit a y118 en gagnant 106 px de
+   hauteur. Sliders revenus, tout redescend. Titre et
+   odometre ne sont pas des controles, rien d'essentiel
+   n'entre dans la zone native du haut. Transition de
+   0,28 s, la meme que le fondu des sliders. */
+@media (max-width:759px){
+  .chrono-entete-reelle{transition:top .28s ease}
+  #vue-epoques.active{
+    transition:margin-top .28s ease,height .28s ease}
+  body.chrome-ui-cachee.vue-epoques .chrono-entete-reelle{
+    top:var(--reserve-contenu)}
+  body.chrome-ui-cachee.vue-epoques #vue-epoques.active{
+    margin-top:calc(var(--reserve-contenu) + 50px);
+    height:calc(100dvh - var(--reserve-contenu) - 50px)}
+}
 
 /* Fiche livre a position fixe : Nicolas aime la position
    actuelle et le mouvement de la feuille quand les barres
@@ -689,6 +710,7 @@ body.retro-ouverte .actions-explorateur{display:none!important}
   body.chrome-ui-cachee .navigation{transform:none}
   .actions-explorateur button{transition:none}
   .actions-explorateur button:active{transform:none}
+  .chrono-entete-reelle,#vue-epoques.active{transition:none}
 }
 @media (min-width:760px){
   .actions-explorateur{top:24px;bottom:auto}

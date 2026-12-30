@@ -1195,6 +1195,24 @@
       }
       envoyer({type: "explorateur:clavier-blur"});
     });
+    /* Premier tap sur la fleche, v0.5.30, capture du
+       30 dec. 2026 : clavier ouvert, le tap fermait juste
+       le clavier sans envoyer. Sequence mesuree en
+       simulation 402 par 874 : pointerdown et pointerup
+       sur la fleche, puis mousedown qui vole le focus,
+       blur du champ, la barre descend de la hauteur du
+       clavier pendant le geste, mouseup et click tombent
+       sur un ancetre, jamais sur le bouton. Meme remede
+       que le toggle Impressions et Citations, prouve au
+       doigt : preventDefault sur pointerdown et mousedown
+       garde le focus, le clavier et la barre immobiles,
+       le click se produit sur la fleche et le premier
+       tap envoie, texte preserve si l'envoi echoue. */
+    ["pointerdown", "mousedown"].forEach(function(type){
+      envoyerBouton.addEventListener(type, function(e){
+        e.preventDefault();
+      });
+    });
     envoyerBouton.addEventListener("click", function(){
       var texte = champ.value.trim();
       if(!texte || envoiEnCours) return;

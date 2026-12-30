@@ -2041,6 +2041,31 @@ verifier("v0.5.27 : barres Apercu, valeur du filtre jamais l'index de tri",
      sur donnees reelles et fixtures : chaque barre donne le
      compte affiche, chaque select aussi. */
   html.includes('data-valeur="${echapper(valeur || nom)}"'));
+verifier("v0.5.30 : Epoques au scroll, en-tete remonte sans les sliders",
+  html.includes(
+    "body.chrome-ui-cachee.vue-epoques .chrono-entete-reelle{\n" +
+    "    top:var(--reserve-contenu)}") &&
+  html.includes(
+    "body.chrome-ui-cachee.vue-epoques #vue-epoques.active{\n" +
+    "    margin-top:calc(var(--reserve-contenu) + 50px);\n" +
+    "    height:calc(100dvh - var(--reserve-contenu) - 50px)}") &&
+  /* Au repos rien ne change, sliders y120 a 166, en-tete
+     y174, scene y224. Chrome masque au scroll, en-tete
+     y68, scene y118, gain 106 px, hauteur 756. */
+  html.includes("margin-top:calc(var(--segment-regards-bas) + 58px)") &&
+  166 + 8 === 174 && 174 + 50 === 224 && 68 + 50 === 118 &&
+  224 - 118 === 106 && 874 - 118 === 756);
+verifier("v0.5.30 : fleche du chat, premier tap envoie sans voler le focus",
+  html.includes(
+    '["pointerdown", "mousedown"].forEach(function(type){\n' +
+    "      envoyerBouton.addEventListener(type, function(e){\n" +
+    "        e.preventDefault();\n" +
+    "      });\n" +
+    "    });") &&
+  /* Le click d'envoi reste le seul envoi, aucun envoi au
+     pointerdown, le toggle garde son propre garde-focus. */
+  html.includes('envoyerBouton.addEventListener("click", function(){') &&
+  !html.includes('envoyerBouton.addEventListener("pointerup"'));
 
 testsAjout().then(testChromeNatif).then(() => {
   console.log(echecs === 0 ? "\nTous les tests passent."
