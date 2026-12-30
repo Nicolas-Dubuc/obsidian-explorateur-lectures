@@ -597,8 +597,26 @@ node --check main.js
 
 
 Les sources éditables sont dans `src/` : `plugin.js` pour le plugin,
-`bridge.js` et `bridge.css` pour le pont injecté dans l'interface.
-`main.js` est généré, ne pas l'éditer directement.
+`bridge.js` et `bridge.css` pour le pont injecté dans l'interface,
+`styles.css` pour les styles propres de la vue. `main.js` et le
+`styles.css` à la racine sont générés, ne pas les éditer directement.
+
+Modules partagés avec d'autres plugins mobiles personnels, dépôt
+utilitaire `obsidian-iphone-utils` : copie vendorée épinglée par SHA
+dans `src/shared/`, voir `src/shared/VERSION`, jamais éditée ici.
+BRAT installe un seul `main.js`, `build.py` concatène donc les
+modules consommés, côté plugin `chrome-natif.js`, `autocomplete.js`
+et `ecriture.js`, côté pont `icones.js`, `composants.js`, `chat.js`
+et `autocomplete.js`, plus `commun.css` en couche cascade avant les
+styles propres, palette `lectures` bordeaux et turquoise.
+`filtres.js` est vendoré mais pas encore consommé, le moteur de
+filtres du gabarit reste local. Synchronisation depuis une copie
+locale du dépôt utilitaire, contrôle sans `--apply` :
+
+```bash
+python3 scripts/sync-shared.py --source ~/workspace/obsidian-mobile-commun
+python3 scripts/sync-shared.py --source ~/workspace/obsidian-mobile-commun --apply
+```
 
 Tests locaux, sans Obsidian réel. Par défaut, ils utilisent le
 vault bidon synthétique `tests/fixtures/vault`, avec livres,

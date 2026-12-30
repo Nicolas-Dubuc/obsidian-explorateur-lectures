@@ -13,6 +13,13 @@
  * Aucune donnée personnelle n'est embarquée : notes, couvertures et
  * couvertures sont lues dans le vault à l'exécution.
  * Ce fichier est généré par build.py, ne pas éditer main.js directement.
+ *
+ * Modules partagés obsidian-iphone-utils, copie vendorée épinglée
+ * dans src/shared/ : build.py concatène avant ce fichier
+ * chrome-natif.js, autocomplete.js et ecriture.js, et dans le pont
+ * de l'iframe icones.js, composants.js, chat.js, autocomplete.js
+ * plus commun.css, palette lectures. Le métier lectures, gabarit,
+ * filtres, dock, fiche et chrome natif complet, reste local.
  */
 const { Plugin, ItemView, PluginSettingTab, Setting, Notice, Modal,
   Menu, requestUrl } =
@@ -308,157 +315,31 @@ function extraireCitations(livres) {
  * frontmatter a une forme inattendue, on refuse proprement plutôt
  * que de risquer une réécriture.
  */
-function decouperFrontmatter(contenu) {
-  const texte = String(contenu);
-  const finLigne = texte.includes("\r\n") ? "\r\n" : "\n";
-  const lignes = texte.split(finLigne);
-  if (!lignes.length || lignes[0].trim() !== "---") return null;
-  let fermeture = -1;
-  for (let i = 1; i < lignes.length; i++) {
-    if (lignes[i].trim() === "---" || lignes[i].trim() === "...") {
-      fermeture = i;
-      break;
-    }
-  }
-  if (fermeture < 0) return null;
-  return { lignes, fermeture, finLigne };
-}
-
-function nettoyerScalaire(valeur) {
-  let v = String(valeur).trim();
-  if (v.length >= 2 &&
-      ((v[0] === '"' && v[v.length - 1] === '"') ||
-       (v[0] === "'" && v[v.length - 1] === "'"))) {
-    if (v[0] === '"') {
-      try { v = JSON.parse(v); } catch (e) { v = v.slice(1, -1); }
-    } else {
-      v = v.slice(1, -1).replace(/''/g, "'");
-    }
-  }
-  return chaine(v);
-}
-
 /*
- * Repère les champs de premier niveau du frontmatter : pour chacun,
- * l'index de sa ligne, la fin de son bloc (lignes indentées ou items
- * de liste qui le suivent) et sa valeur lue, liste ou scalaire.
- * Retourne null si une clé éditée apparaît en double.
+ * Adoption du commun, 30 déc. 2026 : l'édition ligne par ligne vit
+ * dans EcriturePartagee (src/shared/ecriture.js, copie vendorée
+ * épinglée). Ici ne reste que la garde métier lectures : les six
+ * champs éditables, leur normalisation, envoi partiel seulement.
+ * Un champ absent du message n'est jamais touché.
  */
-function champsFrontmatter(decoupe) {
-  const champs = new Map();
-  const { lignes, fermeture } = decoupe;
-  let i = 1;
-  while (i < fermeture) {
-    const m = lignes[i].match(/^([A-Za-z_][A-Za-z0-9_-]*):[ \t]?(.*)$/);
-    if (!m) { i++; continue; }
-    const cle = m[1];
-    let fin = i + 1;
-    while (fin < fermeture &&
-        (/^[ \t]/.test(lignes[fin]) || /^-[ \t]/.test(lignes[fin]))) {
-      fin++;
-    }
-    const brut = m[2].trim();
-    let valeur;
-    if (brut.startsWith("[") && brut.endsWith("]")) {
-      valeur = brut.slice(1, -1).split(",")
-        .map(nettoyerScalaire).filter(Boolean);
-    } else if (brut === "" && fin > i + 1) {
-      valeur = [];
-      for (let j = i + 1; j < fin; j++) {
-        const item = lignes[j].match(/^[ \t]*-[ \t]+(.*)$/);
-        if (item) {
-          const v = nettoyerScalaire(item[1]);
-          if (v) valeur.push(v);
-        }
-      }
-      if (!valeur.length) valeur = null;
-    } else {
-      valeur = nettoyerScalaire(brut);
-    }
-    if (champs.has(cle)) return null;
-    champs.set(cle, { debut: i, fin, valeur });
-    i = fin;
-  }
-  return champs;
-}
+const CHAMPS_EDITABLES = ["rating_num", "tier", "recommandation",
+  "relire", "started", "finished"];
 
-function scalaireYaml(valeur) {
-  const v = String(valeur);
-  if (/^[^\s:#\[\]{},&*!|>'"%@`][^:#]*$/.test(v) &&
-      !/^(true|false|null|~|yes|no|on|off)$/i.test(v) &&
-      !/^-?\d+(\.\d+)?$/.test(v)) {
-    return v;
-  }
-  return JSON.stringify(v);
-}
-
-function lignesChamp(cle, valeur) {
-  if (Array.isArray(valeur)) {
-    if (!valeur.length) return [cle + ":"];
-    return [cle + ":"].concat(
-      valeur.map((v) => "  - " + scalaireYaml(v)));
-  }
-  if (valeur === null || valeur === undefined || valeur === "") {
-    return [cle + ":"];
-  }
-  if (typeof valeur === "number") return [cle + ": " + valeur];
-  return [cle + ": " + scalaireYaml(valeur)];
-}
-
-/*
- * champs : { rating_num, tier, recommandation, relire, started,
- * finished }, tier dans S A B C D F, recommandation vaut
- * grand-public, fans ou rien, relire vaut oui ou rien.
- * Seuls les champs modifiés par rapport au fichier sont réécrits.
- * Sans aucun changement, le contenu retourné est identique.
- */
 function appliquerEditionFrontmatter(contenu, champs) {
-  const decoupe = decouperFrontmatter(contenu);
-  if (!decoupe) {
-    throw new Error("frontmatter illisible, rien n'a été modifié.");
+  const demandes = {};
+  for (const cle of CHAMPS_EDITABLES) {
+    if (!Object.prototype.hasOwnProperty.call(champs, cle)) continue;
+    const nouvelle = cle === "rating_num"
+      ? (champs.rating_num === undefined ? null : champs.rating_num)
+      : (champs[cle] || null);
+    /* Comparaison aux anciennes règles lectures avant de déléguer :
+       rating lu en entier, autres champs lus en chaîne, un tier
+       accidentellement en liste [S] vaut S et reste intact si on
+       demande S. Sans changement, on ne demande rien au module. */
+    if (valeurChamp(contenu, cle) === nouvelle) continue;
+    demandes[cle] = nouvelle;
   }
-  const existants = champsFrontmatter(decoupe);
-  if (!existants) {
-    throw new Error("frontmatter ambigu, rien n'a été modifié.");
-  }
-  /* Envoi partiel seulement : un champ absent du message n'est
-     jamais touché, il ne devient pas null. C'est ce qui permet la
-     micro-édition d'un seul champ depuis la fiche. */
-  const toutes = [
-    ["rating_num",
-      champs.rating_num === undefined ? null : champs.rating_num,
-      (actuel) => entier(actuel)],
-    ["tier", champs.tier || null, (actuel) => chaine(actuel)],
-    ["recommandation", champs.recommandation || null,
-      (actuel) => chaine(actuel)],
-    ["relire", champs.relire || null, (actuel) => chaine(actuel)],
-    ["started", champs.started || null, (actuel) => chaine(actuel)],
-    ["finished", champs.finished || null, (actuel) => chaine(actuel)],
-  ];
-  const demandes = toutes.filter(([cle]) =>
-    Object.prototype.hasOwnProperty.call(champs, cle));
-  const { lignes, fermeture, finLigne } = decoupe;
-  const remplacements = [];
-  for (const [cle, nouvelle, lireActuelle] of demandes) {
-    const champ = existants.get(cle);
-    const actuelle = champ ? lireActuelle(champ.valeur) : null;
-    const inchange = Array.isArray(nouvelle)
-      ? actuelle.length === nouvelle.length &&
-        actuelle.every((v, i) => v === nouvelle[i])
-      : actuelle === nouvelle;
-    if (inchange) continue;
-    remplacements.push({
-      debut: champ ? champ.debut : fermeture,
-      fin: champ ? champ.fin : fermeture,
-      lignes: lignesChamp(cle, nouvelle),
-    });
-  }
-  if (!remplacements.length) return String(contenu);
-  remplacements.sort((a, b) => b.debut - a.debut);
-  for (const r of remplacements) {
-    lignes.splice(r.debut, r.fin - r.debut, ...r.lignes);
-  }
-  return lignes.join(finLigne);
+  return EcriturePartagee.appliquerEditionFrontmatter(contenu, demandes);
 }
 
 /* ---------- Édition du corps, en préservant le reste ---------- */
@@ -516,139 +397,35 @@ function appliquerEditionCorps(contenu, sections) {
  * la fin. Le bloc exact inséré est retourné pour l'annulation,
  * qui ne retire que ce bloc, seulement s'il est encore là tel quel.
  */
+/*
+ * Sections du corps : même adoption, EcriturePartagee fait le
+ * travail, la liste des sections éditables reste métier lectures.
+ * sectionDansContenu garde finTitre, que le module partagé ne rend
+ * pas, pour les appelants existants.
+ */
 function sectionDansContenu(contenu, nom) {
-  const texte = String(contenu);
-  let debutCorps = 0;
-  if (texte.startsWith("---")) {
-    const fin = texte.indexOf("\n---", 3);
-    if (fin >= 0) {
-      const apres = texte.indexOf("\n", fin + 1);
-      debutCorps = apres >= 0 ? apres + 1 : texte.length;
-    }
-  }
-  const corps = texte.slice(debutCorps);
-  const re = new RegExp(
-    "^(#{1,4}[ \\t]+" + nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
-    "[ \\t]*\\n)([\\s\\S]*?)(?=^#{1,4}[ \\t]+|(?![\\s\\S]))", "m");
-  const m = corps.match(re);
-  if (!m) return null;
-  return {
-    debutTitre: debutCorps + m.index,
-    finTitre: debutCorps + m.index + m[1].length,
-    debutContenu: debutCorps + m.index + m[1].length,
-    fin: debutCorps + m.index + m[0].length,
-    contenu: m[2],
-  };
+  const section = EcriturePartagee.sectionDansContenu(contenu, nom);
+  if (!section) return null;
+  return { debutTitre: section.debutTitre,
+    finTitre: section.debutContenu,
+    debutContenu: section.debutContenu, fin: section.fin,
+    contenu: section.contenu };
 }
 
 function contenuSection(contenu, nom) {
-  const section = sectionDansContenu(contenu, nom);
-  return section ? section.contenu.trim() : "";
-}
-
-function blocAjout(texte, citation) {
-  const propre = String(texte || "").replace(/\r\n/g, "\n").trim();
-  if (!propre) {
-    const erreur = new Error("texte vide, rien n'a été ajouté.");
-    erreur.code = "texte_vide";
-    throw erreur;
-  }
-  if (!citation) return propre;
-  /* Citation de la boite rapide, convention confirmee par Nicolas :
-     une seule ligne, c'est le texte exact cite, prefixe >.
-     Deux parties separees par Entree ou une ligne vide, la premiere
-     est son commentaire en texte normal, la deuxieme le texte exact
-     cite, chaque ligne prefixee >. Exemples :
-       Vraiment bonne citation sur le plaisir
-       Texte exact cite
-     devient commentaire plain, puis > Texte exact cite. */
-  const prefixer = (bloc) => bloc.split("\n")
-    .map((ligne) => ligne.trim() ? "> " + ligne : ">").join("\n");
-  const paragraphes = propre.split(/\n[ \t]*\n+/);
-  if (paragraphes.length >= 2) {
-    return paragraphes[0].trim() + "\n" +
-      prefixer(paragraphes.slice(1).join("\n\n").trim());
-  }
-  const lignes = propre.split("\n");
-  if (lignes.length >= 2) {
-    return lignes[0].trim() + "\n" +
-      prefixer(lignes.slice(1).join("\n").trim());
-  }
-  return prefixer(propre);
+  return EcriturePartagee.contenuSection(contenu, nom);
 }
 
 function ajouterASection(contenu, nom, texte, citation, instantane) {
   if (!SECTIONS_EDITABLES.includes(nom)) {
     throw new Error("section inconnue, rien n'a été ajouté.");
   }
-  if (instantane !== null && instantane !== undefined &&
-      contenuSection(contenu, nom) !== String(instantane).trim()) {
-    const erreur = new Error(
-      "la section a changé depuis l'ouverture, rien n'a été écrasé. " +
-      "Ton brouillon est conservé.");
-    erreur.code = "conflit";
-    throw erreur;
-  }
-  const bloc = blocAjout(texte, citation);
-  const source = String(contenu);
-  const section = sectionDansContenu(source, nom);
-  if (!section) {
-    let base = source;
-    if (base && !base.endsWith("\n")) base += "\n";
-    if (base && !base.endsWith("\n\n")) base += "\n";
-    return { contenu: base + "## " + nom + "\n\n" + bloc + "\n",
-      bloc, section: nom, creee: true };
-  }
-  const avant = source.slice(0, section.fin);
-  const apres = source.slice(section.fin);
-  let separateur = "";
-  if (section.contenu.trim()) {
-    separateur = avant.endsWith("\n\n") ? ""
-      : avant.endsWith("\n") ? "\n" : "\n\n";
-  } else {
-    separateur = "\n";
-  }
-  const fin = apres ? "\n\n" : "\n";
-  return { contenu: avant + separateur + bloc + fin + apres,
-    bloc, section: nom, creee: false };
+  return EcriturePartagee.ajouterASection(contenu, nom, texte,
+    { citation, instantane });
 }
 
-/*
- * Annuler un ajout : retire le bloc exact inséré, et seulement lui.
- * Si le bloc a été modifié, déplacé en double ou introuvable dans
- * la section, refus propre, rien n'est touché.
- */
 function retirerBlocExact(contenu, nom, bloc) {
-  const source = String(contenu);
-  const section = sectionDansContenu(source, nom);
-  const cible = String(bloc || "");
-  if (!section || !cible) {
-    const erreur = new Error(
-      "bloc introuvable, annulation impossible, rien n'a été changé.");
-    erreur.code = "bloc_modifie";
-    throw erreur;
-  }
-  const brut = section.contenu;
-  const premier = brut.indexOf(cible);
-  if (premier < 0 || brut.indexOf(cible, premier + 1) >= 0) {
-    const erreur = new Error(
-      "le bloc ajouté a changé depuis, annulation impossible, " +
-      "rien n'a été changé.");
-    erreur.code = "bloc_modifie";
-    throw erreur;
-  }
-  let debut = premier;
-  let fin = premier + cible.length;
-  if (brut.slice(Math.max(0, debut - 2), debut) === "\n\n") {
-    debut -= 2;
-  } else if (brut.slice(fin, fin + 2) === "\n\n") {
-    fin += 2;
-  } else if (brut[debut - 1] === "\n") {
-    debut -= 1;
-  }
-  const nouveauBrut = brut.slice(0, debut) + brut.slice(fin);
-  return source.slice(0, section.debutContenu) + nouveauBrut +
-    source.slice(section.fin);
+  return EcriturePartagee.retirerBlocExact(contenu, nom, bloc);
 }
 
 /*
@@ -723,13 +500,18 @@ function editerSectionGardee(contenu, nom, nouveau, instantane) {
   if (!SECTIONS_EDITABLES.includes(nom)) {
     throw new Error("section inconnue, rien n'a été modifié.");
   }
-  if (contenuSection(contenu, nom) !== String(instantane || "").trim()) {
+  if (contenuSection(contenu, nom) !==
+      String(instantane || "").trim()) {
     const erreur = new Error(
       "la section a changé depuis l'ouverture, rien n'a été écrasé. " +
       "Ton brouillon est conservé, recharge la section pour réessayer.");
     erreur.code = "conflit";
     throw erreur;
   }
+  /* appliquerEditionCorps reste local : il édite plusieurs sections
+     d'un coup et préserve l'espacement exact des sections inchangées
+     ou en fin de fichier, ce que le module partagé, une section à
+     la fois, ne garantit pas à l'octet. */
   const sections = {};
   sections[nom] = nouveau;
   return appliquerEditionCorps(contenu, sections);
@@ -741,33 +523,23 @@ function normaliserValeurChamp(cle, valeur) {
 }
 
 function valeurChamp(contenu, cle) {
-  const decoupe = decouperFrontmatter(contenu);
-  if (!decoupe) return null;
-  const existants = champsFrontmatter(decoupe);
-  if (!existants) return null;
-  const champ = existants.get(cle);
-  return normaliserValeurChamp(cle, champ ? champ.valeur : null);
+  return normaliserValeurChamp(cle,
+    EcriturePartagee.valeurChamp(contenu, cle));
 }
 
 /*
  * Micro-édition d'un seul champ du frontmatter, même garde : la
- * valeur relue doit être celle vue à l'ouverture, sinon refus avec
- * les deux valeurs dans le message.
+ * valeur relue doit être celle vue à l'ouverture, sinon refus.
+ * La garde et l'écriture vivent dans EcriturePartagee, la liste des
+ * champs et la normalisation restent ici.
  */
 function editerChampGarde(contenu, cle, valeur, instantane) {
-  const cles = ["rating_num", "tier", "recommandation", "relire",
-    "started", "finished"];
-  if (!cles.includes(cle)) {
+  if (!CHAMPS_EDITABLES.includes(cle)) {
     throw new Error("champ inconnu, rien n'a été modifié.");
   }
   const actuelle = valeurChamp(contenu, cle);
   const attendue = normaliserValeurChamp(cle, instantane);
-  const egales = Array.isArray(actuelle)
-    ? Array.isArray(attendue) &&
-      actuelle.length === attendue.length &&
-      actuelle.every((v, i) => v === attendue[i])
-    : actuelle === attendue;
-  if (!egales) {
+  if (actuelle !== attendue) {
     const erreur = new Error(
       "le champ a changé depuis l'ouverture, rien n'a été écrasé.");
     erreur.code = "conflit";
@@ -804,25 +576,12 @@ function calculerGeometrieHaut(mesures) {
     return isFinite(n) ? Math.max(0, Math.min(max, n)) : defaut;
   };
   const decalage = borner(mesures && mesures.hautVue, 320, 106);
-  /* Planchers iPhone Dynamic Island, independants des insets
-     mesures : sur l'appareil, la sonde peut rendre zero et
-     l'en-tete natif masque un bas trop petit. Un zero mesure
-     n'est pas une verite, il ne doit jamais faire remonter
-     les controles sous l'ilot ni le contenu sous les pilules.
-     Ilot environ y 11 a 48, controles a partir de y 62,
-     contenu reserve jusqu'a y 112. */
-  const zoneSure = Math.max(59,
-    borner(mesures && mesures.zoneSure, 90, 59));
-  const basEntete = Math.max(112, zoneSure,
-    borner(mesures && mesures.basEntete, 240, 112));
-  const hautEntete = Math.max(62, Math.min(basEntete,
-    borner(mesures && mesures.hautEntete, 240, 62)));
-  /* Centre libre entre les boutons Obsidian du haut, titre
-     masque : bord droit du groupe de gauche, bord gauche du
-     groupe de droite. Defauts captures nouvel UI 402 px. */
-  const gaucheEntete = borner(mesures && mesures.gaucheEntete, 200, 64);
-  const droiteEntete = Math.max(gaucheEntete + 120,
-    borner(mesures && mesures.droiteEntete, 1200, 286));
+  /* Planchers Dynamic Island, centre libre entre les boutons
+     natifs et bornes : geometrieHaut du module partage
+     chrome-natif.js, memes valeurs prouvees ici. Restent locaux
+     le decalage de l'iframe, l'inset haut natif et les drapeaux
+     d'etat de la navigation native, propres a cette vue. */
+  const geo = ChromeNatifPartage.geometrieHaut(mesures || {});
   /* Obsidian 1.16 native interface : les boutons natifs vivent
      hors webview. Nicolas ne veut pas les voir et prefere le
      positionnement v0.5.16, donc aucune reserve native en
@@ -830,16 +589,14 @@ function calculerGeometrieHaut(mesures) {
      garde seulement une marge de coin de 18 px. L'inset haut
      sert encore au contenu sous l'ilot. */
   const insetHautNatif = borner(mesures && mesures.insetHautNatif, 240, 0);
-  const basReserve = Math.max(basEntete, insetHautNatif);
-  const zoneSureBas = borner(mesures && mesures.zoneSureBas, 90, 34);
+  const basReserve = Math.max(geo.basEntete, insetHautNatif);
   const chromeNative = Boolean(mesures && mesures.chromeNative);
   const navNativeMasquee = Boolean(mesures && mesures.navNativeMasquee);
-  const hauteurBarreNative = borner(
-    mesures && mesures.hauteurBarreNative, 160, 0);
   const insetBasNatif = 0;
-  return { decalage, basEntete: basReserve, hautEntete, zoneSure,
-    gaucheEntete, droiteEntete, insetHautNatif, insetBasNatif,
-    zoneSureBas, chromeNative, navNativeMasquee };
+  return { decalage, basEntete: basReserve, hautEntete: geo.hautEntete,
+    zoneSure: geo.zoneSure, gaucheEntete: geo.gaucheEntete,
+    droiteEntete: geo.droiteEntete, insetHautNatif, insetBasNatif,
+    zoneSureBas: geo.zoneSureBas, chromeNative, navNativeMasquee };
 }
 
 
@@ -897,10 +654,9 @@ function normaliserPipeline(brut) {
    un fichier Obsidian et un wikilien, doublon resolu sans accents
    ni casse contre les themes deja connus du vault. */
 function normaliserNomTheme(brut) {
-  return String(brut || "").replace(/\s+/g, " ").trim()
-    .toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+  /* Meme normalisation que l'autocomplete du pont : module
+     partage autocomplete.js, une seule definition. */
+  return AutocompletePartage.normaliserRecherche(brut);
 }
 function validerNomTheme(brut) {
   const nom = String(brut || "").replace(/\s+/g, " ").trim();
@@ -1818,6 +1574,33 @@ function trouverDoublons(livres, champs) {
  * blocs de citation. Rien de personnel n'est inventé : dates de
  * lecture, note, étiquette et recommandation restent vides.
  */
+/* scalaireYaml et lignesChamp restent locaux pour la création de
+   note : le module partagé ecriture.js les utilise en interne
+   mais ne les exporte pas. Mêmes règles, scalaires protégés,
+   listes en items YAML. */
+function scalaireYaml(valeur) {
+  const v = String(valeur);
+  if (/^[^\s:#\[\]{},&*!|>'"%@`][^:#]*$/.test(v) &&
+      !/^(true|false|null|~|yes|no|on|off)$/i.test(v) &&
+      !/^-?\d+(\.\d+)?$/.test(v)) {
+    return v;
+  }
+  return JSON.stringify(v);
+}
+
+function lignesChamp(cle, valeur) {
+  if (Array.isArray(valeur)) {
+    if (!valeur.length) return [cle + ":"];
+    return [cle + ":"].concat(
+      valeur.map((v) => "  - " + scalaireYaml(v)));
+  }
+  if (valeur === null || valeur === undefined || valeur === "") {
+    return [cle + ":"];
+  }
+  if (typeof valeur === "number") return [cle + ": " + valeur];
+  return [cle + ": " + scalaireYaml(valeur)];
+}
+
 function contenuNouvelleNote(champs) {
   const lignes = ["---", "tag: livre"];
   lignes.push("title: " + scalaireYaml(champs.titre));
@@ -2456,6 +2239,11 @@ class ExplorateurView extends ItemView {
     const conteneur = this.contentEl;
     conteneur.empty();
     conteneur.addClass("explorateur-lectures-vue");
+    /* Palette partagee lectures, bordeaux et turquoise, memes
+       valeurs que le gabarit : classe omc et prereglage de
+       commun.css, concatene en tete de styles.css au build. */
+    conteneur.addClass("omc");
+    conteneur.setAttribute("data-omc-palette", "lectures");
     this.iframe = conteneur.createEl("iframe", {
       cls: "explorateur-lectures-cadre",
       attr: { sandbox: "allow-scripts", title: "Explorateur de lectures" },
@@ -3978,4 +3766,6 @@ module.exports._internes = {
   transportsCouvertureDefaut,
   base64DeArrayBuffer,
   GABARIT,
+  modulesPartages: { ChromeNatifPartage, AutocompletePartage,
+    EcriturePartagee },
 };

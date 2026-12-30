@@ -1,0 +1,107 @@
+/* Explorateur de lectures, nouvel UI Obsidian flottant.
+   Geometrie fixe, plus aucune logique monter descendre.
+   L'iframe remonte de tout le haut reel de la vue, mesure par
+   le plugin, jusqu'en haut de l'ecran. L'en-tete Obsidian
+   reste au-dessus dans l'empilement : ses boutons du haut,
+   pertinents, restent visibles et cliquables, le titre
+   Explorateur de lectures est masque, et les boutons filtre
+   de l'explorateur siegent dans l'iframe entre les deux
+   groupes de boutons, centre mesure dans le DOM. Les
+   boutons du bas d'Obsidian, inutiles ici, sont toujours
+   masques quand l'explorateur est la feuille active, classe
+   explorateur-actif sur body, et restaures a la sortie.
+   Heure et batterie, barre de statut native, jamais touchees. */
+.explorateur-lectures-vue {
+  position: relative;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  background: #232629;
+}
+
+.explorateur-lectures-cadre {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--decalage-haut-obsidian, 106px));
+  display: block;
+  width: 100%;
+  height: calc(100% + var(--decalage-haut-obsidian, 106px));
+  border: 0;
+  background: #232629;
+}
+
+/* Recap ouvert : l'iframe passe en plein ecran par-dessus
+   l'en-tete, le recap remplit tout l'espace. La barre de
+   statut iOS, native, reste visible au-dessus. */
+.explorateur-lectures-cadre.explorateur-retro-plein {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 999;
+}
+
+.workspace-leaf.explorateur-feuille,
+.workspace-leaf.explorateur-feuille .workspace-leaf-content,
+.workspace-leaf.explorateur-feuille .view-content {
+  padding: 0;
+  margin: 0;
+  background: #232629;
+}
+.workspace-leaf.explorateur-feuille .view-content {
+  overflow: visible;
+}
+.workspace-leaf.explorateur-feuille .view-header {
+  position: relative;
+  z-index: 5;
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+/* Boutons du bas Obsidian toujours masques dans la vue,
+   titre de l'en-tete masque, boutons du haut gardes.
+   Selecteurs du nouvel UI flottant et replis robustes :
+   mobile-navbar et ses actions, titre et breadcrumb.
+   Fondu seulement, aucune geometrie ne change. Si
+   l'interface native rend les boutons hors webview,
+   has-native-chrome, le CSS ne peut pas les masquer, le
+   pont decale alors notre navigation au-dessus. */
+/* Interface native 1.16 : boutons hors webview, ce CSS ne
+   les atteint pas, le plugin tente hideNavigation et sinon
+   reserve l'inset bas. Ce masquage ne vaut que pour la
+   barre web, interface native coupee ou ancien OS. */
+body.is-phone:not(.has-native-chrome) .mobile-navbar {
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+body.is-phone:not(.has-native-chrome).explorateur-actif
+  .mobile-navbar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.explorateur-actif
+  .workspace-leaf.explorateur-feuille .view-header-title-container,
+body.explorateur-actif
+  .workspace-leaf.explorateur-feuille .view-header-title,
+body.explorateur-actif
+  .workspace-leaf.explorateur-feuille .view-header-breadcrumb {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Panneau ouvert, fiche livre ou ajout : l'en-tete Obsidian
+   se retire en fondu pour ne pas recouvrir le X de la
+   feuille fixe sous la zone sure, geometrie inchangee. */
+.workspace-leaf.explorateur-feuille .view-header {
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+body.explorateur-panneau-ouvert
+  .workspace-leaf.explorateur-feuille .view-header {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

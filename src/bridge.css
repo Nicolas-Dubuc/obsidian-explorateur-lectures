@@ -1,6 +1,17 @@
 /* Pont plugin : actions discrètes et panneau d'édition injectés dans
    la fiche livre. Réutilise les variables du gabarit (anthracite,
-   bordeaux, turquoise). Aucun encadré autour des actions. */
+   bordeaux, turquoise). Aucun encadré autour des actions.
+   commun.css des modules partagés est concaténé avant ce fichier
+   par build.py, en couche cascade pour ne jamais écraser une
+   règle locale, palette lectures posée sur body par le pont,
+   mêmes valeurs bordeaux et turquoise. L'anneau de focus du
+   gabarit, 3 px turquoise, est réaffirmé tel quel par-dessus
+   celui, plus fin, des composants partagés : aucun changement
+   visuel voulu dans cette adoption. */
+body.omc button:focus-visible, body.omc input:focus-visible,
+body.omc select:focus-visible, body.omc textarea:focus-visible,
+body.omc [tabindex]:focus-visible{
+  outline:3px solid var(--turq);outline-offset:3px}
 
 /* Nouvel UI Obsidian flottant, geometrie fixe. Plus aucune
    logique monter descendre cacher selon le defilement.

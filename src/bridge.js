@@ -1,8 +1,21 @@
 /* Pont entre l'interface (iframe) et le plugin Obsidian.
    Injecté par build.py à la fin du gabarit. Aucune donnée personnelle ici :
-   tout vient de LIVRES, lu dans le vault à l'exécution. */
+   tout vient de LIVRES, lu dans le vault à l'exécution.
+   Modules partagés obsidian-iphone-utils injectés avant ce pont par
+   build.py, copie vendorée épinglée src/shared/ : icones.js,
+   composants.js, chat.js, autocomplete.js et commun.css. Consommés
+   ici là où l'équivalence est prouvée, normalisation, déclencheur
+   et classement autocomplete, décision Entrée et levée clavier du
+   chat, garde anti-vol de focus, icônes git et x, palette lectures.
+   Restent locaux le flux Nouveau thème avec saisie, la barre
+   d'ajout complète selon statut et le chrome d'interface, prouvés
+   au doigt dans cette interface précise. */
 (function(){
   "use strict";
+  /* Palette partagée lectures, bordeaux et turquoise, mêmes
+     valeurs que les variables du gabarit : préréglage commun.css. */
+  document.body.classList.add("omc");
+  document.body.setAttribute("data-omc-palette", "lectures");
   var ECRITURE = __PONT_ECRITURE__;
   var OUVRIR = __PONT_OUVRIR__;
   var HAUTEUR_CLAVIER_PERSISTEE = __PONT_HAUTEUR_CLAVIER__;
@@ -57,11 +70,13 @@
      insertion du wikilien exact. Le panneau ne vole jamais le
      focus : preventDefault sur pointerdown, comme le toggle
      Impressions et Citations, clavier iOS inchange. */
+  /* Normalisation, déclencheur et classement : module partagé
+     autocomplete.js, mêmes règles prouvées ici. Le bonus thème
+     reproduit l'ancien score, thèmes d'abord à requête vide et
+     plus trois ensuite, ordre final identique. Les sources et le
+     flux Nouveau thème restent locaux, voir installerAutocomplete. */
   function normaliserRecherche(texte){
-    return String(texte || "").toLowerCase()
-      .replace(/œ/g, "oe").replace(/æ/g, "ae")
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+    return AutocompletePartage.normaliserRecherche(texte);
   }
   var suggestionsLiensCache = null;
   function suggestionsLiens(livreCourant){
@@ -89,41 +104,16 @@
     return sortie;
   }
   function declencheurLien(champ){
-    var curseur = champ.selectionStart;
-    if(curseur === null || curseur === undefined) return null;
-    var avant = champ.value.slice(0, curseur);
-    var iCrochets = avant.lastIndexOf("[[");
-    var iArobase = avant.lastIndexOf("@");
-    var debut = Math.max(iCrochets, iArobase);
-    if(debut < 0) return null;
-    var type = debut === iCrochets && iCrochets >= iArobase
-      ? "[[" : "@";
-    if(type === "@" && debut > 0 &&
-       !/[\s(«"“]/.test(avant.charAt(debut - 1))) return null;
-    var requete = avant.slice(debut + type.length);
-    if(requete.length > 60 || /[\n\]]/.test(requete)) return null;
-    if(type === "@" && !/^[\p{L}\p{N} '\-]*$/u.test(requete)) return null;
-    return {debut: debut, fin: curseur, type: type,
-      requete: requete};
+    return AutocompletePartage.declencheurLien(
+      champ.value, champ.selectionStart);
   }
   function classerSuggestions(liste, requete){
-    var q = normaliserRecherche(requete);
-    var mots = q ? q.split(" ") : [];
-    return liste.map(function(s){
-      var score = 0;
-      if(!q) score = s.type === "Thème" ? 2 : 1;
-      else if(s.cle === q) score = 100;
-      else if(s.cle.indexOf(q) === 0) score = 80;
-      else if((" " + s.cle).indexOf(" " + q) >= 0) score = 60;
-      else if(mots.every(function(m){ return s.cle.indexOf(m) >= 0; }))
-        score = 40;
-      else return null;
-      if(s.type === "Thème") score += 3;
-      return {s: s, score: score};
-    }).filter(Boolean).sort(function(a, b){
-      return b.score - a.score ||
-        a.s.titre.localeCompare(b.s.titre, "fr");
-    }).slice(0, 8).map(function(x){ return x.s; });
+    var copie = liste.map(function(s){
+      var c = Object.assign({}, s);
+      if(c.type === "Thème") c.bonus = 3;
+      return c;
+    });
+    return AutocompletePartage.classerSuggestions(copie, requete);
   }
   function installerAutocomplete(champ, conteneur, livreCourant){
     if(!champ || champ._autocomplete) return;
@@ -275,12 +265,9 @@
       panneau.querySelectorAll(".autocomplete-choix")
         .forEach(function(bouton){
           /* Ne jamais voler le focus : le clavier reste ouvert,
-             le toucher choisit sans fermer ni rouvrir. */
-          ["pointerdown", "mousedown"].forEach(function(type){
-            bouton.addEventListener(type, function(e){
-              e.preventDefault();
-            });
-          });
+             le toucher choisit sans fermer ni rouvrir. Garde du
+             module partagé composants.js. */
+          ComposantsPartages.gardeFocus(bouton);
           bouton.addEventListener("click", function(){
             choisir(Number(bouton.dataset.index));
           });
@@ -933,9 +920,7 @@
          pointerdown et mousedown bloque le changement de focus
          tout en laissant le click se produire, demande de
          Nicolas le 22 déc. 2026. */
-      ["pointerdown", "mousedown"].forEach(function(type){
-        b.addEventListener(type, function(e){ e.preventDefault(); });
-      });
+      ComposantsPartages.gardeFocus(b);
       b.addEventListener("click", function(){
         edition.destination = b.dataset.destination;
         majDestination();
@@ -953,19 +938,21 @@
        avant celui-ci, choisit la suggestion et preventDefault,
        on ne fait rien. Composition IME : jamais d'envoi. */
     champ.addEventListener("keydown", function(e){
-      if(e.key !== "Enter" || e.shiftKey || e.isComposing ||
-         e.keyCode === 229 || e.defaultPrevented) return;
+      if(e.key !== "Enter") return;
       var citation = !termine && !aVenir &&
         edition.destination === "Citations";
-      if(citation){
-        var aLaFin = champ.selectionStart === champ.value.length &&
-          champ.selectionEnd === champ.value.length;
-        var lignesPleines = champ.value.split("\n")
-          .filter(function(l){ return l.trim(); }).length;
-        var doubleEntree = aLaFin && champ.value.endsWith("\n") &&
-          (lignesPleines >= 2 || champ.value.endsWith("\n\n"));
-        if(!doubleEntree) return;
-      }
+      /* Décision Entrée du module partagé chat.js, même
+         sémantique : citation sépare, double Entrée envoie,
+         autocomplete ouvert, Maj et composition IME respectés. */
+      var decision = ChatPartage.decisionEntree({
+        value: champ.value,
+        selectionStart: champ.selectionStart,
+        selectionEnd: champ.selectionEnd,
+        mode: citation ? "citation" : "envoi",
+        shiftKey: e.shiftKey, isComposing: e.isComposing,
+        keyCode: e.keyCode, defaultPrevented: e.defaultPrevented,
+      });
+      if(decision !== "envoi") return;
       e.preventDefault();
       if(!envoyerBouton.disabled) envoyerBouton.click();
     });
@@ -1052,15 +1039,11 @@
         window.innerHeight - basSansTransform - 8));
     }
     function calculerLevee(){
-      var g = geometrieParent;
-      if(!g || g.iframeTop === null || g.basVisible === null){
-        return null;
-      }
+      /* Levée exacte du module partagé chat.js, même formule. */
       var basSansTransform =
         barre.getBoundingClientRect().bottom - transformActuel();
-      var levee = basSansTransform + g.iframeTop -
-        (g.basVisible - 8);
-      return Math.round(Math.max(0, Math.min(430, levee)));
+      return ChatPartage.calculerLevee(
+        geometrieParent, basSansTransform);
     }
     function placerBarre(hauteur, duree){
       if(Math.abs(hauteur - dernierEcart) <= 1) return;
@@ -1208,11 +1191,7 @@
        garde le focus, le clavier et la barre immobiles,
        le click se produit sur la fleche et le premier
        tap envoie, texte preserve si l'envoi echoue. */
-    ["pointerdown", "mousedown"].forEach(function(type){
-      envoyerBouton.addEventListener(type, function(e){
-        e.preventDefault();
-      });
-    });
+    ComposantsPartages.gardeFocus(envoyerBouton);
     envoyerBouton.addEventListener("click", function(){
       var texte = champ.value.trim();
       if(!texte || envoiEnCours) return;
@@ -1665,9 +1644,7 @@
     return '<div class="ajout-entete"><h3>' + echapper(titre) + '</h3>' +
       '<button type="button" class="pont-icone" id="ajout-fermer" ' +
       'aria-label="Fermer" title="Fermer">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-      'stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
-      '<path d="M6 6l12 12M18 6 6 18"/></svg></button></div>';
+      IconesPartagees.svg("x", 20) + "</button></div>";
   }
 
   function brancherFermeture(){
@@ -2348,18 +2325,12 @@
     '<button type="button" id="action-panneau-git" ' +
     'aria-label="Panneau de droite, onglet Git" ' +
     'title="Panneau de droite, onglet Git">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-    '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>' +
-    '<circle cx="18" cy="8" r="3"/>' +
-    '<path d="M6 9v6M18 11c0 4-5 3-8 5"/></svg></button>' +
+    IconesPartagees.svg("git", 20) + "</button>" +
     '<span class="separateur-actions" aria-hidden="true"></span>' +
     '<button type="button" id="action-fermer-explorateur" ' +
     'aria-label="Fermer l\'explorateur" ' +
     'title="Fermer l\'explorateur">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2" stroke-linecap="round">' +
-    '<path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    IconesPartagees.svg("x", 20) + "</button>";
   document.body.appendChild(actionsExplorateur);
   document.getElementById("action-panneau-git")
     .addEventListener("click", function(){

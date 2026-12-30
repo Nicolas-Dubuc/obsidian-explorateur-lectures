@@ -760,8 +760,12 @@ verifier("manifest mobile et versionné",
 const mainJs = fs.readFileSync(path.join(RACINE, "main.js"), "utf-8");
 const requires = Array.from(mainJs.matchAll(/require\("([^"]+)"\)/g),
   (m) => m[1]);
-verifier("seul require : obsidian",
-  requires.length === 1 && requires[0] === "obsidian",
+verifier("requires : obsidian, plus crypto du module partagé ecriture",
+  /* crypto n'est que le repli Node de sha256Hex dans
+     src/shared/ecriture.js, jamais appelé dans Obsidian où
+     crypto.subtle existe. Aucun autre require. */
+  requires.length === 2 && requires.includes("obsidian") &&
+  requires.includes("crypto"),
   requires.join(", "));
 const stylesCss = fs.readFileSync(path.join(RACINE, "styles.css"), "utf-8");
 verifier("v0.5.13 : barre web masquée hors natif, titre masqué, haut gardé",
@@ -771,12 +775,21 @@ verifier("v0.5.13 : barre web masquée hors natif, titre masqué, haut gardé",
   stylesCss.includes(".view-header-title-container") &&
   !stylesCss.includes("body.explorateur-actif\n  .workspace-leaf.explorateur-feuille .view-header {") &&
   !mainJs.includes("pleinEcran"));
+const stylesPropres = fs.readFileSync(
+  path.join(RACINE, "src/styles.css"), "utf-8");
 verifier("stabilité : géométrie constante, aucun décalage ni transition de mise en page",
-  !stylesCss.includes("env(safe-area-inset-top") &&
-  !/transition:[^;]*(top|height|margin|padding)/.test(stylesCss) &&
-  !stylesCss.includes("display: none") &&
-  stylesCss.includes("opacity: 0 !important") &&
-  stylesCss.includes("visibility: hidden !important"));
+  /* styles.css racine est généré, commun.css partagé en tête puis
+     styles propres. La stabilité se juge sur les styles propres,
+     les display none du commun sont scopés aux classes omc du
+     dock partagé, absentes de cette vue. */
+  stylesCss.startsWith("@layer omc {") &&
+  stylesCss.includes("/* obsidian-iphone-utils") &&
+  stylesCss.includes(stylesPropres.trim().slice(0, 60)) &&
+  !stylesPropres.includes("env(safe-area-inset-top") &&
+  !/transition:[^;]*(top|height|margin|padding)/.test(stylesPropres) &&
+  !stylesPropres.includes("display: none") &&
+  stylesPropres.includes("opacity: 0 !important") &&
+  stylesPropres.includes("visibility: hidden !important"));
 verifier("v0.5.22 : géométrie mesurée, contenu sous ilot, dock bas",
   html.includes("--haut-entete:62px;--bas-entete:112px") &&
   html.includes("--gauche-entete:64px;--droite-entete:286px") &&
@@ -1305,14 +1318,16 @@ function httpSimule(routes) {
     html.includes("constellationLivre") &&
     html.includes("liensEntrants"));
   verifier("v0.5.11 citations : Entrée sépare, double Entrée envoie",
+    /* Sémantique désormais dans ChatPartage.decisionEntree,
+       module partagé chat.js injecté dans le pont. */
     html.includes('enterkeyhint="send"') &&
     html.includes('edition.destination === "Citations"') &&
     html.includes('? "enter" : "send"') &&
-    html.includes("var doubleEntree = aLaFin") &&
+    html.includes("ChatPartage.decisionEntree") &&
+    html.includes("const doubleEntree = aLaFin") &&
     html.includes("lignesPleines >= 2") &&
-    html.includes('e.key !== "Enter" || e.shiftKey') &&
-    html.includes("e.isComposing") &&
-    html.includes("e.defaultPrevented") &&
+    html.includes("entree.isComposing") &&
+    html.includes("entree.defaultPrevented") &&
     html.includes("envoyerBouton.click()"));
   verifier("v0.5.11 constellation : liens réels, rouge à la sélection",
     html.includes("entreesLiees") &&
@@ -2056,16 +2071,57 @@ verifier("v0.5.30 : Epoques au scroll, en-tete remonte sans les sliders",
   166 + 8 === 174 && 174 + 50 === 224 && 68 + 50 === 118 &&
   224 - 118 === 106 && 874 - 118 === 756);
 verifier("v0.5.30 : fleche du chat, premier tap envoie sans voler le focus",
-  html.includes(
-    '["pointerdown", "mousedown"].forEach(function(type){\n' +
-    "      envoyerBouton.addEventListener(type, function(e){\n" +
-    "        e.preventDefault();\n" +
-    "      });\n" +
-    "    });") &&
+  /* Garde anti-vol de focus du module partagé composants.js,
+     même preventDefault pointerdown et mousedown. */
+  html.includes("ComposantsPartages.gardeFocus(envoyerBouton)") &&
+  html.includes("ComposantsPartages.gardeFocus(b)") &&
+  html.includes('for (const type of ["pointerdown", "mousedown"])') &&
   /* Le click d'envoi reste le seul envoi, aucun envoi au
      pointerdown, le toggle garde son propre garde-focus. */
   html.includes('envoyerBouton.addEventListener("click", function(){') &&
   !html.includes('envoyerBouton.addEventListener("pointerup"'));
+
+/* v0.5.31, adoption des modules communs obsidian-iphone-utils :
+   copie vendorée épinglée, consommation réelle là où
+   l'équivalence est prouvée, métier lectures local. */
+const versionPartagee = fs.readFileSync(
+  path.join(RACINE, "src/shared/VERSION"), "utf-8");
+verifier("v0.5.31 commun : 8 modules vendorés, SHA épinglé",
+  ["icones.js", "filtres.js", "chrome-natif.js", "composants.js",
+   "chat.js", "autocomplete.js", "ecriture.js", "commun.css"]
+    .every((nom) => fs.existsSync(
+      path.join(RACINE, "src/shared", nom))) &&
+  /SHA : [0-9a-f]{40}/.test(versionPartagee) &&
+  fs.existsSync(path.join(RACINE, "scripts/sync-shared.py")));
+verifier("v0.5.31 commun : modules consommés côté plugin",
+  Boolean(internes.modulesPartages) &&
+  typeof internes.modulesPartages.EcriturePartagee
+    .appliquerEditionFrontmatter === "function" &&
+  typeof internes.modulesPartages.ChromeNatifPartage
+    .geometrieHaut === "function" &&
+  typeof internes.modulesPartages.AutocompletePartage
+    .normaliserRecherche === "function" &&
+  mainJs.includes("EcriturePartagee.appliquerEditionFrontmatter") &&
+  mainJs.includes("ChromeNatifPartage.geometrieHaut") &&
+  mainJs.includes('setAttribute("data-omc-palette", "lectures")'));
+verifier("v0.5.31 commun : modules consommés côté pont, palette lectures",
+  html.includes("AutocompletePartage.declencheurLien") &&
+  html.includes("AutocompletePartage.classerSuggestions") &&
+  html.includes("ChatPartage.calculerLevee") &&
+  html.includes('IconesPartagees.svg("git", 20)') &&
+  html.includes('IconesPartagees.svg("x", 20)') &&
+  html.includes('document.body.classList.add("omc")') &&
+  html.includes('setAttribute("data-omc-palette", "lectures")') &&
+  html.includes('.omc[data-omc-palette="lectures"]') &&
+  html.includes("--omc-accent: #45d6d0") &&
+  html.includes("--omc-accent2: #e58aa8"));
+verifier("v0.5.31 commun : métier lectures toujours local",
+  /* Filtres du gabarit, flux Nouveau thème et barre d'ajout
+     complète restent locaux, pas remplacés sur simulation. */
+  html.includes('action: "nouveau-theme"') &&
+  html.includes("installerBarreAjout") &&
+  html.includes("panneau-filtres") &&
+  !html.includes("FiltresPartages.createEngine"));
 
 testsAjout().then(testChromeNatif).then(() => {
   console.log(echecs === 0 ? "\nTous les tests passent."

@@ -1,0 +1,617 @@
+/* obsidian-iphone-utils : styles des composants partages.
+   Prefixe omc- partout, aucune collision avec les classes des
+   plugins. La palette arrive par variables : poser la classe omc
+   sur la racine de la vue et data-omc-palette="lectures" ou
+   "cartes", ou redefinir les variables --omc-* dans le plugin.
+   Fond anthracite commun, accents propres a chaque plugin,
+   zero degrade, titres complets jamais tronques.
+   Geometrie prouvee dans l'explorateur de lectures, reprise par
+   Card Maker : dock bas a marge de coin 18 px, rangee utilitaire
+   74 px au-dessus du dock (bottom 92), panneau filtres vers le
+   haut, contenu des y68 sous la Dynamic Island, sliders en haut
+   a y120 quand un plugin en a, fiche fixe sans transition de
+   hauteur, chat pleine largeur au pouce. Aucun controle
+   essentiel ne vit dans la zone native du haut. */
+
+.omc {
+  --omc-fond: #232629;
+  --omc-fond-2: #1d2023;
+  --omc-surface: #2d3136;
+  --omc-surface-2: #363b41;
+  --omc-texte: #eceff1;
+  --omc-doux: #aeb8c0;
+  --omc-bord: rgba(255, 255, 255, 0.14);
+  --omc-verre: rgba(45, 49, 54, 0.72);
+  --omc-marge-coin: 18px;
+  --omc-reserve-haut: 68px;
+  --omc-sliders-haut: 120px;
+  /* Defaut : palette lectures, bordeaux et turquoise. */
+  --omc-accent: #45d6d0;
+  --omc-accent-fort: #1a9aa8;
+  --omc-accent-pale: #9bf0ec;
+  --omc-accent-doux: #123c3e;
+  --omc-sur-accent: #073638;
+  --omc-accent2: #e58aa8;
+  --omc-accent2-fort: #c94f78;
+  --omc-accent2-pale: #f2bfd1;
+  --omc-accent2-doux: #47202f;
+  --omc-sur-accent2: #33101f;
+  --omc-erreur: #e58aa8;
+  box-sizing: border-box;
+  color: var(--omc-texte);
+  background: var(--omc-fond);
+  color-scheme: dark;
+}
+.omc[data-omc-palette="lectures"] {
+  --omc-accent: #45d6d0;
+  --omc-accent-fort: #1a9aa8;
+  --omc-accent-pale: #9bf0ec;
+  --omc-accent-doux: #123c3e;
+  --omc-sur-accent: #073638;
+  --omc-accent2: #e58aa8;
+  --omc-accent2-fort: #c94f78;
+  --omc-accent2-pale: #f2bfd1;
+  --omc-accent2-doux: #47202f;
+  --omc-sur-accent2: #33101f;
+  --omc-erreur: #e58aa8;
+}
+.omc[data-omc-palette="cartes"] {
+  --omc-texte: #ece9e2;
+  --omc-doux: #a8adb3;
+  --omc-accent: #f07d1a;
+  --omc-accent-fort: #c2510a;
+  --omc-accent-pale: #ffb877;
+  --omc-accent-doux: #563e2f;
+  --omc-sur-accent: #ffffff;
+  --omc-accent2: #2e7d4f;
+  --omc-accent2-fort: #1e4d2e;
+  --omc-accent2-pale: #8fd6a4;
+  --omc-accent2-doux: #2d483e;
+  --omc-sur-accent2: #ffffff;
+  --omc-erreur: #e06c5a;
+}
+.omc *, .omc *::before, .omc *::after { box-sizing: border-box; }
+.omc button {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.omc button:focus-visible, .omc input:focus-visible,
+.omc select:focus-visible, .omc textarea:focus-visible {
+  outline: 2px solid var(--omc-accent);
+  outline-offset: 2px;
+}
+.omc-icone { display: inline-flex; flex: 0 0 auto; }
+.omc-icone svg { display: block; }
+
+/* En-tete compact, contenu des y68, aucun controle essentiel
+   en haut. Le plugin peut ajuster --omc-reserve-haut selon la
+   position reelle de sa vue, plancher 68 sur telephone. */
+.omc-entete { padding: 10px 14px 6px; padding-top: var(--omc-reserve-haut); }
+.omc-entete-titre {
+  font-size: 20px; font-weight: 700; line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.omc-entete-sous {
+  font-size: 12.5px; line-height: 1.35; color: var(--omc-doux);
+  overflow-wrap: anywhere;
+}
+/* Reserve de fin de liste : le dock et la rangee utilitaire ne
+   recouvrent jamais le dernier element. */
+.omc-liste {
+  padding: 8px 14px 172px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.omc-vide {
+  padding: 28px 18px; text-align: center; color: var(--omc-doux);
+  line-height: 1.45;
+}
+
+/* Boutons, pastilles, badges compteurs coin superieur. */
+.omc-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; min-height: 44px; min-width: 44px; padding: 10px 14px;
+  border-radius: 999px; border: 1px solid var(--omc-bord);
+  background: var(--omc-surface); color: var(--omc-texte);
+  font-size: 15px; line-height: 1.2;
+}
+.omc-btn:active { background: var(--omc-surface-2); }
+.omc-btn:disabled { opacity: 0.45; cursor: default; }
+.omc-btn-fantome { background: transparent; border-color: transparent; }
+.omc-btn-rond { border-radius: 999px; padding: 10px; }
+.omc-pastille {
+  display: inline-flex; align-items: center; padding: 2px 9px;
+  border-radius: 999px; border: 1px solid var(--omc-bord);
+  background: var(--omc-surface-2); color: var(--omc-texte);
+  font-size: 11.5px; font-weight: 600; line-height: 1.5;
+  white-space: nowrap;
+}
+.omc-pastille-accent {
+  background: var(--omc-accent-doux); color: var(--omc-accent-pale);
+  border-color: var(--omc-accent);
+}
+.omc-pastille-accent2 {
+  background: var(--omc-accent2-doux); color: var(--omc-accent2-pale);
+  border-color: var(--omc-accent2-fort);
+}
+.omc-badge {
+  position: absolute; top: 2px; right: 6px; min-width: 19px;
+  height: 19px; padding: 0 5px; border-radius: 999px;
+  background: var(--omc-accent-fort); color: var(--omc-sur-accent);
+  font-size: 11px; font-weight: 700; line-height: 19px;
+  text-align: center; pointer-events: none;
+}
+
+/* Dock onglets : pilule verre pleine largeur, marge de coin
+   18 px en bas, 14 px sur les cotes, boutons min-height 52,
+   icone 20 plus label 10,5. Le conteneur fixed ne capte aucun
+   toucher hors de ses boutons. */
+.omc-dock {
+  position: fixed; left: 14px; right: 14px;
+  bottom: var(--omc-marge-coin); z-index: 60;
+  display: flex; gap: 4px; padding: 5px;
+  border: 1px solid var(--omc-bord); border-radius: 999px;
+  background: var(--omc-verre);
+  backdrop-filter: blur(30px) saturate(1.4);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.28s ease, transform 0.28s ease,
+    visibility 0.28s ease;
+}
+.omc-onglet {
+  position: relative; flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; min-height: 52px;
+  padding: 6px 1px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--omc-doux);
+  font-size: 10.5px; font-weight: 700; line-height: 1.15;
+  letter-spacing: -0.02em; white-space: nowrap;
+}
+.omc-onglet:active { transform: scale(0.96); }
+.omc-onglet-actif {
+  background: var(--omc-accent-doux); color: var(--omc-texte);
+  box-shadow: inset 0 0 0 1px var(--omc-accent-fort);
+}
+.omc-onglet-actif .omc-icone { color: var(--omc-accent-pale); }
+
+/* Rangee utilitaire : filtres a gauche, pilule Git et X a
+   droite, bottom 92 (dock 18 plus hauteur dock plus ecart).
+   Le conteneur ne capte aucun toucher, seuls les controles. */
+.omc-utilitaire {
+  position: fixed; left: 14px; right: 14px; bottom: 92px;
+  z-index: 60; display: flex; align-items: center;
+  justify-content: space-between; pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s ease,
+    visibility 0.28s ease;
+}
+.omc-utilitaire-gauche {
+  display: flex; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+.omc-pilule-verre {
+  pointer-events: auto; display: inline-flex; align-items: center;
+  border: 1px solid var(--omc-bord); border-radius: 999px;
+  background: var(--omc-verre);
+  backdrop-filter: blur(30px) saturate(1.4);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.omc-btn-filtres {
+  position: relative; min-height: 46px; padding: 10px 16px;
+  gap: 7px; font-size: 14.5px; font-weight: 600;
+  color: var(--omc-accent-pale);
+}
+.omc-btn-filtres[aria-expanded="true"] {
+  background: var(--omc-accent-doux);
+  box-shadow: inset 0 0 0 1px var(--omc-accent-fort);
+}
+.omc-btn-filtres .omc-badge { top: -6px; right: -4px; }
+.omc-utilitaire-gauche .omc-btn-rond {
+  width: 46px; height: 46px; padding: 0; justify-content: center;
+  color: var(--omc-doux);
+}
+.omc-btn-reinit.actif {
+  color: var(--omc-accent2-pale); background: var(--omc-accent2-doux);
+  box-shadow: inset 0 0 0 1px var(--omc-accent2-fort);
+}
+.omc-pilule-git-x { padding: 3px; gap: 0; }
+.omc-pilule-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--omc-texte); padding: 0;
+}
+.omc-pilule-btn:active {
+  transform: scale(0.94); background: rgba(255, 255, 255, 0.08);
+}
+.omc-pilule-separateur {
+  width: 0; align-self: stretch; margin: 7px 0;
+  border-left: 1px solid var(--omc-bord);
+}
+
+/* Chrome d'interface masque : tap vide bascule, defilement
+   masque, fondu 0,28 s, aucun saut de contenu, zones reservees
+   dans les deux etats. Le chat de fiche n'en fait pas partie. */
+.omc-chrome-masque .omc-dock,
+.omc-chrome-masque .omc-utilitaire {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(14px);
+}
+.omc-chrome-masque .omc-sliders-haut {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(-14px);
+}
+.omc-chrome-masque .omc-dock *,
+.omc-chrome-masque .omc-utilitaire *,
+.omc-chrome-masque .omc-sliders-haut * {
+  pointer-events: none !important;
+}
+/* Fiche ouverte : tout le dock se retire, aucun element
+   derriere le chat ni son envoi, clavier ouvert ou non. */
+.omc-fiche-ouverte .omc-dock,
+.omc-fiche-ouverte .omc-utilitaire,
+.omc-fiche-ouverte .omc-sliders-haut {
+  display: none !important;
+}
+
+/* Sliders en haut sous la Dynamic Island, exception demande
+   par l’utilisateur pour les vues qui en ont : y120 a 166, sans
+   titre au-dessus, hors du dock. Segmenté pleine largeur. */
+.omc-sliders-haut {
+  position: fixed; left: 14px; right: 14px;
+  top: var(--omc-sliders-haut); z-index: 59;
+  transition: opacity 0.28s ease, transform 0.28s ease,
+    visibility 0.28s ease;
+}
+
+/* Segmenté a pastille glissante, meme famille partout :
+   destinations du chat, segments de fiche, sliders du haut.
+   Le JS pose --omc-seg-n (nombre de choix) et --omc-seg-i
+   (index actif), la pastille glisse sans bouger les boutons. */
+.omc-segmente {
+  position: relative; display: flex; gap: 2px; padding: 3px;
+  border: 1px solid var(--omc-bord); border-radius: 999px;
+  background: var(--omc-verre);
+  backdrop-filter: blur(26px) saturate(1.08);
+  -webkit-backdrop-filter: blur(26px) saturate(1.08);
+}
+.omc-segmente-pastille {
+  position: absolute; top: 3px; bottom: 3px; left: 3px;
+  width: calc((100% - 6px - (var(--omc-seg-n, 2) - 1) * 2px)
+    / var(--omc-seg-n, 2));
+  border-radius: 999px; background: var(--omc-accent-doux);
+  box-shadow: inset 0 0 0 1px var(--omc-accent-fort);
+  transform: translateX(calc(var(--omc-seg-i, 0) * (100% + 2px)));
+  transition: transform 0.25s ease; pointer-events: none;
+}
+.omc-segment {
+  position: relative; z-index: 1; flex: 1 1 0; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 7px; min-height: 38px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--omc-doux);
+  padding: 6px 4px; font-size: 13.5px; font-weight: 700;
+  white-space: nowrap; transition: color 0.25s ease;
+}
+.omc-segment-actif { color: var(--omc-accent-pale); }
+.omc-segment .omc-badge { position: static; }
+
+/* Panneau filtres : carte verre qui s'ouvre vers le haut
+   depuis la gauche, recherche en tete, chips multi-choix,
+   compte resultant sur chaque chip, zero visible attenue. */
+.omc-panneau-filtres {
+  position: fixed; left: 14px; bottom: 148px; z-index: 61;
+  width: min(374px, calc(100vw - 28px));
+  max-height: calc(100dvh - var(--omc-reserve-haut) - 162px);
+  display: flex; flex-direction: column;
+  border: 1px solid var(--omc-bord); border-radius: 20px;
+  background: var(--omc-verre);
+  backdrop-filter: blur(30px) saturate(1.35);
+  -webkit-backdrop-filter: blur(30px) saturate(1.35);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.52);
+  overflow: hidden;
+}
+.omc-panneau-tete {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 12px 8px;
+}
+.omc-recherche {
+  flex: 1 1 auto; display: flex; align-items: center; gap: 8px;
+  min-height: 45px; padding: 0 12px;
+  border: 1px solid var(--omc-bord); border-radius: 12px;
+  background: rgba(29, 32, 35, 0.92); color: var(--omc-accent-pale);
+}
+.omc-recherche input {
+  flex: 1 1 auto; min-width: 0; border: 0; background: transparent;
+  color: var(--omc-texte); font: inherit; font-size: 16px;
+  min-height: 43px; outline: none;
+}
+.omc-panneau-corps {
+  overflow-y: auto; overflow-x: hidden; padding: 2px 14px 12px;
+}
+.omc-panneau-compte {
+  font-size: 12.5px; color: var(--omc-doux); padding: 4px 0 8px;
+}
+.omc-famille { margin-bottom: 12px; }
+.omc-famille-label {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--omc-doux);
+  margin-bottom: 6px;
+}
+.omc-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.omc-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 38px; padding: 7px 12px;
+  border: 1px solid var(--omc-bord); border-radius: 999px;
+  background: var(--omc-surface); color: var(--omc-texte);
+  font-size: 14px; overflow-wrap: anywhere;
+}
+.omc-chip-compte {
+  font-size: 12px; font-weight: 700; color: var(--omc-doux);
+  font-variant-numeric: tabular-nums;
+}
+.omc-chip-actif {
+  background: var(--omc-accent-doux);
+  border-color: var(--omc-accent);
+  color: var(--omc-accent-pale); font-weight: 700;
+}
+.omc-chip-actif .omc-chip-compte { color: var(--omc-accent-pale); }
+.omc-chip-zero { opacity: 0.42; }
+.omc-panneau-pied {
+  display: flex; gap: 8px; padding: 10px 12px 12px;
+  border-top: 1px solid var(--omc-bord);
+}
+.omc-panneau-pied .omc-btn {
+  flex: 1 1 0; min-height: 44px; padding: 8px 6px;
+  font-size: 13.5px;
+}
+
+/* Rangee liste pleine largeur, pattern onglet Livres et file
+   de revision : media optionnel a gauche, titre complet au
+   centre, pastilles a droite, hauteur uniforme par liste. */
+.omc-rangee {
+  display: flex; align-items: center; gap: 13px; width: 100%;
+  min-height: 64px; padding: 14px; text-align: left;
+  border: 1px solid var(--omc-bord); border-radius: 20px;
+  background: var(--omc-surface); color: var(--omc-texte);
+  overflow: hidden; transition: transform 0.2s ease,
+    border-color 0.2s ease;
+}
+.omc-rangee:active { transform: scale(0.992); }
+.omc-rangee-surlignee {
+  border-color: var(--omc-accent); background: var(--omc-accent-doux);
+}
+.omc-rangee-media {
+  flex: 0 0 auto; align-self: center; border-radius: 9px;
+  overflow: hidden; background: var(--omc-surface-2);
+  border: 1px solid var(--omc-bord);
+}
+.omc-rangee-media img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+.omc-rangee-texte {
+  flex: 1 1 auto; min-width: 0; display: flex;
+  flex-direction: column; gap: 2px;
+}
+.omc-rangee-sur {
+  font-size: 12px; font-weight: 700; color: var(--omc-accent-pale);
+  overflow-wrap: anywhere;
+}
+.omc-rangee-titre {
+  font-size: 17px; font-weight: 780; line-height: 1.22;
+  letter-spacing: -0.015em; overflow-wrap: anywhere;
+}
+.omc-rangee-sous {
+  font-size: 14px; color: var(--omc-doux); line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.omc-rangee-meta {
+  font-size: 12.5px; color: var(--omc-accent2);
+  font-weight: 700; overflow-wrap: anywhere;
+}
+.omc-rangee-pastilles {
+  flex: 0 0 auto; display: flex; flex-direction: column;
+  align-items: flex-end; gap: 5px;
+}
+.omc-rangee-position {
+  font-size: 11.5px; color: var(--omc-doux);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* Fiche fixe : feuille pleine hauteur calee sur la zone sure,
+   aucune transition de hauteur, segmenté toujours visible,
+   dock retire par .omc-fiche-ouverte sur la racine, barre
+   d'actions au pouce en bas de feuille. */
+.omc-fiche {
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; flex-direction: column;
+  background: var(--omc-fond); color: var(--omc-texte);
+  overflow: hidden; overflow-x: hidden;
+}
+.omc-fiche-tete {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 14px 8px; padding-top: var(--omc-reserve-haut);
+}
+.omc-fiche-titres { flex: 1 1 auto; min-width: 0; }
+.omc-fiche-sur {
+  font-size: 12px; font-weight: 700; color: var(--omc-accent-pale);
+  overflow-wrap: anywhere;
+}
+.omc-fiche-titre {
+  font-size: 19px; font-weight: 700; line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.omc-fiche-x {
+  flex: 0 0 auto; width: 44px; height: 44px; padding: 0;
+  justify-content: center;
+}
+.omc-fiche .omc-segmente { margin: 4px 14px 10px; }
+.omc-fiche-scroll {
+  flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+  padding: 4px 14px 172px;
+}
+.omc-barre-actions {
+  position: absolute; left: 14px; right: 14px;
+  bottom: var(--omc-marge-coin); z-index: 72;
+  display: flex; align-items: center; gap: 9px; padding: 6px;
+  border: 1px solid var(--omc-bord); border-radius: 999px;
+  background: var(--omc-verre);
+  backdrop-filter: blur(30px) saturate(1.4);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.omc-barre-actions .omc-btn-action {
+  flex: 1 1 auto; min-height: 50px; font-size: 16px;
+  font-weight: 700;
+}
+.omc-btn-nav {
+  flex: 0 0 auto; width: 50px; height: 50px; padding: 0;
+  justify-content: center;
+}
+.omc-position {
+  flex: 0 0 auto; font-size: 12px; color: var(--omc-doux);
+  white-space: nowrap; padding-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barre chat au pouce, pleine largeur marges 14, fond verre,
+   segmenté ou question au-dessus du champ, envoi rond 34.
+   Monte au focus seulement, jamais pendant le geste tactile :
+   bouger au pointerdown deplacait la cible sous le doigt et
+   cassait le premier toucher sur iOS. */
+.omc-chat {
+  position: fixed; left: 14px; right: 14px;
+  bottom: var(--omc-marge-coin); z-index: 75;
+  will-change: transform;
+  transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+  background: var(--omc-verre); border: 1px solid var(--omc-bord);
+  border-radius: 18px; padding: 6px;
+  backdrop-filter: blur(26px) saturate(1.08);
+  -webkit-backdrop-filter: blur(26px) saturate(1.08);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.52);
+}
+.omc-chat-statut {
+  margin: 0; font-size: 13px; color: var(--omc-accent-pale);
+  display: flex; align-items: center; gap: 10px; min-height: 0;
+}
+.omc-chat-statut:not(:empty) { margin: 2px 6px 6px; }
+.omc-chat-statut.erreur { color: var(--omc-erreur); }
+.omc-chat-question {
+  margin: 4px 8px 8px; color: var(--omc-texte);
+  font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere;
+}
+.omc-chat-question-label {
+  display: block; color: var(--omc-accent2); font-size: 11px;
+  font-weight: 850; letter-spacing: 0.06em;
+  text-transform: uppercase; margin-bottom: 3px;
+}
+.omc-chat .omc-segmente {
+  background: rgba(0, 0, 0, 0.22); backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.omc-chat-ligne {
+  display: flex; align-items: flex-end; gap: 6px;
+  padding: 2px 2px 0 8px;
+}
+.omc-chat-champ {
+  flex: 1 1 auto; min-width: 0; border: 0; background: transparent;
+  color: var(--omc-texte); padding: 9px 2px; font: inherit;
+  font-size: 16px; line-height: 1.25; resize: none;
+  max-height: 104px; outline: none;
+}
+.omc-chat-champ::placeholder { color: var(--omc-doux); opacity: 0.85; }
+.omc-chat-envoyer {
+  flex: 0 0 auto; width: 34px; height: 34px; margin-bottom: 2px;
+  border: 1px solid var(--omc-accent-fort); border-radius: 999px;
+  background: var(--omc-accent-doux); color: var(--omc-accent-pale);
+  font-size: 17px; font-weight: 800; padding: 0;
+  display: grid; place-items: center;
+}
+.omc-chat-envoyer:disabled { opacity: 0.35; cursor: default; }
+/* X natif clavier Obsidian 1.16 : bouton hors webview, aucun
+   CSS ne le retire. On compose avec : chat pleine largeur,
+   X integre a son coin bas droit, texte et segment reserves a
+   l'interieur, envoi 38 empile au-dessus du X aligne sur son
+   centre. La fenetre retrecie a ete refusee, ne pas la refaire.
+   Le plugin pose .omc-clavier-natif sur la racine quand le
+   clavier est ouvert en fiche avec chrome natif. */
+@media (max-width: 759px) {
+  .omc-clavier-natif .omc-chat { right: 14px; }
+  .omc-clavier-natif .omc-chat .omc-segmente { margin-right: 46px; }
+  .omc-clavier-natif .omc-chat-question { margin-right: 54px; }
+  .omc-clavier-natif .omc-chat-statut:not(:empty) {
+    padding-right: 46px;
+  }
+  .omc-clavier-natif .omc-chat-ligne { padding-right: 46px; }
+  .omc-clavier-natif .omc-chat-envoyer {
+    position: absolute; top: 6px; right: -2px; z-index: 2;
+    width: 38px; height: 38px; margin: 0;
+  }
+  .omc-clavier-natif .omc-chat:has(> .omc-chat-statut:not(:empty))
+    .omc-chat-envoyer { top: 34px; }
+}
+
+/* Autocomplete wikiliens : panneau au-dessus du champ, donc
+   au-dessus du clavier avec lui, toucher sans voler le focus. */
+.omc-autocomplete {
+  position: absolute; left: 0; right: 0;
+  bottom: calc(100% + 8px); z-index: 90;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  border-radius: 16px; background: var(--omc-verre);
+  border: 1px solid var(--omc-bord);
+  backdrop-filter: blur(26px) saturate(1.08);
+  -webkit-backdrop-filter: blur(26px) saturate(1.08);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+  max-height: 46dvh; overflow-y: auto;
+}
+.omc-autocomplete[hidden] { display: none; }
+.omc-autocomplete-choix {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 46px; padding: 7px 10px; border: 0;
+  border-radius: 11px; background: transparent;
+  color: var(--omc-texte); font: inherit; text-align: left;
+}
+.omc-autocomplete-choix.actif {
+  background: var(--omc-accent2-doux);
+  box-shadow: inset 0 0 0 1px var(--omc-accent2-fort);
+}
+.omc-autocomplete-type {
+  flex: 0 0 48px; color: var(--omc-accent2); font-size: 11px;
+  font-weight: 850; letter-spacing: 0.05em; text-transform: uppercase;
+}
+.omc-autocomplete-action .omc-autocomplete-type {
+  color: var(--omc-accent);
+}
+.omc-autocomplete-corps {
+  display: flex; flex-direction: column; min-width: 0;
+}
+.omc-autocomplete-corps strong {
+  font-size: 15px; line-height: 1.25; overflow-wrap: anywhere;
+}
+.omc-autocomplete-corps small {
+  color: var(--omc-doux); font-size: 12.5px; line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.omc-autocomplete-message {
+  margin: 4px 8px 6px; color: var(--omc-erreur);
+  font-size: 13px; line-height: 1.4;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .omc-dock, .omc-pilule-verre, .omc-segmente,
+  .omc-panneau-filtres, .omc-barre-actions, .omc-chat,
+  .omc-autocomplete {
+    background: var(--omc-surface);
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .omc-dock, .omc-utilitaire, .omc-sliders-haut, .omc-chat,
+  .omc-segmente-pastille, .omc-rangee {
+    transition: opacity 0.01s linear, visibility 0.01s linear;
+  }
+  .omc-chrome-masque .omc-dock,
+  .omc-chrome-masque .omc-utilitaire,
+  .omc-chrome-masque .omc-sliders-haut { transform: none; }
+  .omc-onglet:active, .omc-rangee:active { transform: none; }
+}
