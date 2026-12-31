@@ -225,6 +225,10 @@ const AutocompletePartage = (() => {
       etat.declencheur = declencheurLien(champ.value,
         champ.selectionStart);
       if (!etat.declencheur) { fermer(); return; }
+      if (options.typesAutorises &&
+          !options.typesAutorises.includes(etat.declencheur.type)) {
+        fermer(); return;
+      }
       const requete = etat.declencheur.requete;
       const source = options.suggestionsPour
         ? options.suggestionsPour(etat.declencheur.type)
