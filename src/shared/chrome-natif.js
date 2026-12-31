@@ -215,7 +215,10 @@ const ChromeNatifPartage = (() => {
    * containers() -> elements a passer en aria-hidden et inert
    * quand masque, isBlocked() -> geste interdit (fiche, voile,
    * champ focalise, ecran large), onHide() -> fermer le
-   * panneau filtres quand le chrome se masque.
+   * panneau filtres quand le chrome se masque, scrollTop() ->
+   * position du conteneur qui defile vraiment quand ce n'est
+   * pas root (shell fixe plein ecran de Card Maker), defaut
+   * root.scrollTop.
    * Repli click conserve pour les environnements sans pointer
    * events, ignore s'il suit un geste pointer deja traite.
    */
@@ -258,9 +261,12 @@ const ChromeNatifPartage = (() => {
     function isVisible() { return visible; }
     // Restauration de position apres retour de fiche : ne pas lire
     // ce saut comme un defilement de l'utilisateur.
+    function positionScroll() {
+      return options.scrollTop ? options.scrollTop() : root.scrollTop;
+    }
     function ignoreScroll(ms) {
       ignoreScrollUntil = Date.now() + (ms || 400);
-      lastScrollTop = root.scrollTop;
+      lastScrollTop = positionScroll();
     }
     function bloque() {
       if (options.isSheetOpen && options.isSheetOpen()) return true;
@@ -344,7 +350,7 @@ const ChromeNatifPartage = (() => {
     }
     function onScroll(event) {
       dernierDefilement = maintenant();
-      const top = root.scrollTop;
+      const top = positionScroll();
       const delta = top - lastScrollTop;
       lastScrollTop = top;
       if (Date.now() < ignoreScrollUntil) return;

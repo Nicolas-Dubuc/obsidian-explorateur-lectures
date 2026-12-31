@@ -13,6 +13,33 @@ body.omc select:focus-visible, body.omc textarea:focus-visible,
 body.omc [tabindex]:focus-visible{
   outline:3px solid var(--turq);outline-offset:3px}
 
+/* Boutons a texte centres, v0.5.34, capture du 31 dec. 2026 :
+   chiffres Note colles a gauche dans leurs cercles, Non de
+   A relire, Impressions du segmente, Grand public et Fans
+   du genre. Cause : l'ancien reset commun .omc button en
+   couche cascade posait text-align inherit, et les classes
+   locales sans text-align ne le contredisaient pas, donc le
+   texte heritait de la gauche du parent. Le commun corrige
+   retire l'heritage, et ici chaque controle local a texte
+   pose son centrage explicitement, horizontal et vertical,
+   selectionne ou non, couleurs et semantique inchangées.
+   Rangées volontairement a gauche exclues : livre, candidat
+   ajout, autocomplete, valeur date, liens de note. */
+.pastille-note,.pastille-tier{display:grid;place-items:center;
+  text-align:center;padding:0}
+.micro-segment button,.barre-segment-choix,
+.segment-regards button,.constellation-bascule button,
+.strates-bascule button{display:flex;align-items:center;
+  justify-content:center;text-align:center}
+.segment-statut button{display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center}
+.pont-bouton,.pont-aujourdhui,.micro-aujourdhui,
+.telechargement-annuler,.autocomplete-nouveau-creer,
+.autocomplete-nouveau-annuler,.tiers-actions>button,
+.tiers-rail button,.frise-decennies button,
+.navigation button{text-align:center}
+.barre-envoyer{display:grid;place-items:center}
+
 /* Nouvel UI Obsidian flottant, geometrie fixe. Plus aucune
    logique monter descendre cacher selon le defilement.
    Boutons du haut Obsidian gardes, titre masque cote plugin,

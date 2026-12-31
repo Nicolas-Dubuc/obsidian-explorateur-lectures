@@ -4,4 +4,5 @@ composants.js, chat.js, autocomplete.js, ecriture.js, commun.css
 Source : Nicolas-Dubuc/obsidian-iphone-utils, copie épinglée par SHA
 au moment de la synchronisation. Ne pas éditer ici sans reporter
 dans le repo utilitaire, puis resynchroniser chaque plugin.
-SHA : 0d519c31012e8eac5a77c3f0a7eaaea122b80333
+chat.js : option anticipation locale du 31 dec. 2026,
+SHA : 651efa3892df7f08d51700bba0995790a5b8e43d

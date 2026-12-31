@@ -23,7 +23,11 @@
  * - la barre monte au focus seulement, jamais pendant le
  *   geste tactile, en transition synchronisee avec le clavier
  *   iOS, anticipation de la hauteur apprise puis relachement
- *   du transform a mesure que le webview retrecit.
+ *   du transform a mesure que le webview retrecit. En DOM
+ *   direct, clavier.anticipation false : le retrecissement du
+ *   viewport porte deja la barre, aucun transform, sinon le
+ *   compte est double et la boite saute trop haut, video
+ *   iPhone 31 dec. 2026.
  *
  * Le contenu (destinations, placeholders, question, envoi)
  * arrive en options. Depend de composants.js charge avant
@@ -102,8 +106,11 @@ const ChatPartage = (() => {
    *   {ok, message, annulable} ou levee : brouillon conserve
    *   si ok est faux ou si ca leve, champ vide et statut si ok
    * - onAnnuler() pour le bouton Annuler du statut
-   * - clavier {hauteurApprise, onHauteurApprise(hauteur),
-   *   onFocus, onBlur} anticipation et apprentissage, le
+   * - clavier {anticipation, hauteurApprise,
+   *   onHauteurApprise(hauteur), onFocus, onBlur} anticipation
+   *   par defaut pour l'iframe, false en DOM direct ou le
+   *   viewport retreci porte deja la barre : aucun transform
+   *   ni apprentissage, onFocus et onBlur toujours appeles, le
    *   plugin transmet la geometrie par barre.surGeometrie(g)
    * - labels {envoyer, annuler}
    * Rend l'element, avec .champ, .envoyer, .statut(message,
@@ -273,6 +280,7 @@ const ChatPartage = (() => {
        l’utilisateur le 23 dec. 2026, remplacee des qu'une mesure
        reelle est apprise et persistee par le plugin. */
     const clavier = options.clavier || {};
+    const anticipation = clavier.anticipation !== false;
     const win = doc.defaultView ||
       (typeof window !== "undefined" ? window : null);
     let champActif = false;
@@ -335,6 +343,7 @@ const ChatPartage = (() => {
     }
     barre.surGeometrie = function (geometrie) {
       geometrieParent = geometrie;
+      if (!anticipation) return;
       const retreci = retrecissementActuel();
       if (enFermeture) {
         if (retreci <= 8) {
@@ -357,32 +366,38 @@ const ChatPartage = (() => {
     champ.addEventListener("focus", () => {
       champActif = true;
       enFermeture = false;
-      hauteurReference = Math.max(win ? win.innerHeight : 0,
-        geometrieParent && geometrieParent.iframeH
-          ? geometrieParent.iframeH : 0);
-      hauteurAmorce = hauteurApprise || 328;
-      placerBarre(Math.max(0, hauteurAmorce - reserveChat()), ".25s");
-      if (clavier.onFocus) clavier.onFocus();
-      if (win && win.setTimeout) {
-        if (minuteurApprentissage) win.clearTimeout(minuteurApprentissage);
-        minuteurApprentissage = win.setTimeout(apprendreClavier, 700);
+      if (anticipation) {
+        hauteurReference = Math.max(win ? win.innerHeight : 0,
+          geometrieParent && geometrieParent.iframeH
+            ? geometrieParent.iframeH : 0);
+        hauteurAmorce = hauteurApprise || 328;
+        placerBarre(Math.max(0, hauteurAmorce - reserveChat()), ".25s");
+        if (win && win.setTimeout) {
+          if (minuteurApprentissage) {
+            win.clearTimeout(minuteurApprentissage);
+          }
+          minuteurApprentissage = win.setTimeout(apprendreClavier, 700);
+        }
       }
+      if (clavier.onFocus) clavier.onFocus();
     });
     champ.addEventListener("blur", () => {
       champActif = false;
-      if (win && minuteurApprentissage) {
-        win.clearTimeout(minuteurApprentissage);
-        minuteurApprentissage = null;
-      }
-      enFermeture = retrecissementActuel() > 8;
-      placerBarre(enFermeture ? -hauteurAmorce : 0, ".25s");
-      if (enFermeture && win && win.setTimeout) {
-        win.setTimeout(() => {
-          if (enFermeture) {
-            enFermeture = false;
-            placerBarre(0, "0s");
-          }
-        }, 900);
+      if (anticipation) {
+        if (win && minuteurApprentissage) {
+          win.clearTimeout(minuteurApprentissage);
+          minuteurApprentissage = null;
+        }
+        enFermeture = retrecissementActuel() > 8;
+        placerBarre(enFermeture ? -hauteurAmorce : 0, ".25s");
+        if (enFermeture && win && win.setTimeout) {
+          win.setTimeout(() => {
+            if (enFermeture) {
+              enFermeture = false;
+              placerBarre(0, "0s");
+            }
+          }, 900);
+        }
       }
       if (clavier.onBlur) clavier.onBlur();
     });

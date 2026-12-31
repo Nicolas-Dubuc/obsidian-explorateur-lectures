@@ -85,16 +85,21 @@
   cursor: pointer;
   /* Reset du CSS hote Obsidian, lecon captures iPhone Card Maker
      0.5.0 du 30 dec. 2026 : dans le DOM direct, l'hote impose
-     aux button une hauteur fixe d'input, un nowrap et un
-     centrage, ce qui clippait rangees, grille, sets et questions.
-     L'explorateur en iframe ne subit pas ce CSS, d'ou l'ecart
-     simulation contre iPhone. Hauteur toujours auto ici, les
-     composants posent leurs min-height eux-memes. */
+     aux button une hauteur fixe d'input et un nowrap, ce qui
+     clippait rangees, grille, sets et questions. L'explorateur
+     en iframe ne subit pas ce CSS, d'ou l'ecart simulation
+     contre iPhone. Hauteur toujours auto ici, les composants
+     posent leurs min-height eux-memes.
+     Jamais text-align ni justify-content en inherit ici :
+     .omc button a une specificite (0,1,1) qui bat les classes
+     composants (0,1,0) comme .omc-btn, .omc-segment et
+     .omc-onglet, et le texte des boutons partait a gauche,
+     captures 31 dec. 2026. Chaque composant pose son alignement
+     lui-meme, centre pour les boutons a texte, gauche pour les
+     rangees, et sa classe bat le button elementaire de l'hote. */
   height: auto;
   max-height: none;
   white-space: normal;
-  text-align: inherit;
-  justify-content: inherit;
   box-shadow: none;
 }
 .omc button:focus-visible, .omc input:focus-visible,
@@ -156,6 +161,7 @@
 /* Boutons, pastilles, badges compteurs coin superieur. */
 .omc-btn {
   display: inline-flex; align-items: center; justify-content: center;
+  text-align: center;
   gap: 8px; min-height: 44px; min-width: 44px; padding: 10px 14px;
   border-radius: 999px; border: 1px solid var(--omc-bord);
   background: var(--omc-surface); color: var(--omc-texte);
@@ -166,12 +172,16 @@
 .omc-btn-fantome { background: transparent; border-color: transparent; }
 .omc-btn-rond { border-radius: 999px; padding: 10px; }
 .omc-pastille {
-  display: inline-flex; align-items: center; padding: 2px 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; padding: 2px 9px;
   border-radius: 999px; border: 1px solid var(--omc-bord);
   background: var(--omc-surface-2); color: var(--omc-texte);
   font-size: 11.5px; font-weight: 600; line-height: 1.5;
   white-space: normal; text-align: center;
-  overflow-wrap: anywhere; max-width: 100%;
+  /* break-word, jamais anywhere : anywhere plus une colonne
+     ecrasee cassait la pastille lettre par lettre, captures
+     Sets et fiche 31 dec. 2026. */
+  overflow-wrap: break-word; max-width: 100%;
 }
 .omc-pastille-accent {
   background: var(--omc-accent-doux); color: var(--omc-accent-pale);
@@ -208,7 +218,7 @@
 .omc-onglet {
   position: relative; flex: 1 1 0; min-width: 0;
   display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 2px; min-height: 52px;
+  justify-content: center; text-align: center; gap: 2px; min-height: 52px;
   padding: 6px 1px; border: 0; border-radius: 999px;
   background: transparent; color: var(--omc-doux);
   font-size: 10.5px; font-weight: 700; line-height: 1.15;
@@ -264,6 +274,7 @@
 .omc-pilule-git-x { padding: 3px; gap: 0; }
 .omc-pilule-btn {
   display: inline-flex; align-items: center; justify-content: center;
+  text-align: center;
   width: 40px; height: 40px; border: 0; border-radius: 999px;
   background: transparent; color: var(--omc-texte); padding: 0;
 }
@@ -334,6 +345,7 @@
 .omc-segment {
   position: relative; z-index: 1; flex: 1 1 0; min-width: 0;
   display: inline-flex; align-items: center; justify-content: center;
+  text-align: center;
   gap: 7px; min-height: 38px; border: 0; border-radius: 999px;
   background: transparent; color: var(--omc-doux);
   padding: 6px 4px; font-size: 13.5px; font-weight: 700;
@@ -391,7 +403,8 @@
 }
 .omc-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .omc-chip {
-  display: inline-flex; align-items: center; gap: 7px;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-align: center; gap: 7px;
   min-height: 38px; padding: 7px 12px;
   border: 1px solid var(--omc-bord); border-radius: 999px;
   background: var(--omc-surface); color: var(--omc-texte);
@@ -427,7 +440,7 @@
 .omc-rangee {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 13px; width: 100%;
+  gap: 13px; width: 100%; justify-content: normal;
   min-height: 132px; height: auto; padding: 14px; text-align: left;
   border: 1px solid var(--omc-bord); border-radius: 20px;
   background: var(--omc-surface); color: var(--omc-texte);
@@ -510,6 +523,11 @@
 .omc-fiche-x {
   flex: 0 0 auto; width: 44px; height: 44px; padding: 0;
   justify-content: center;
+}
+/* Pastille statut en tete de fiche : une ligne, jamais cassee
+   en deux lignes etroites par un titre long a cote. */
+.omc-fiche-tete .omc-pastille {
+  white-space: nowrap; margin-top: 6px;
 }
 .omc-fiche .omc-segmente { margin: 4px 14px 10px; }
 .omc-fiche-scroll {
@@ -632,7 +650,8 @@
 }
 .omc-autocomplete[hidden] { display: none; }
 .omc-autocomplete-choix {
-  display: flex; align-items: center; gap: 10px; width: 100%;
+  display: flex; align-items: center; justify-content: flex-start;
+  gap: 10px; width: 100%;
   min-height: 46px; padding: 7px 10px; border: 0;
   border-radius: 11px; background: transparent;
   color: var(--omc-texte); font: inherit; text-align: left;
