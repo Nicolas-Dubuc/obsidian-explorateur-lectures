@@ -14,6 +14,16 @@
  * options.onCreer(nom) -> Promise<cible ou null>, le plugin
  * cree la page vide et resout les doublons accents et casse,
  * ou rend la cible existante.
+ *
+ * Sources par declencheur, demande Nicolas 30 dec. 2026 :
+ * options.suggestionsPour(type) ou [[ et @ ont des sources
+ * differentes, par exemple cartes sur [[ et icones sur @.
+ * options.insertionPour(suggestion, declencheur) rend le texte
+ * exact a inserer, defaut wikilien [[cible]].
+ * options.onCreerPour(type, nom) et options.labelsPour(type)
+ * parametrent creation et libelles par declencheur.
+ * suggestion.apercuHtml, optionnel, est insere tel quel a
+ * gauche, le plugin le sanitise, apercu d'icone par exemple.
  * Copie vendoree, voir src/shared/VERSION.
  */
 const AutocompletePartage = (() => {
@@ -117,8 +127,11 @@ const AutocompletePartage = (() => {
       etat.suggestions = [];
       etat.message = "";
     }
-    function inserer(cible, d) {
-      let insertion = "[[" + cible + "]]";
+    function inserer(cible, d, suggestion) {
+      let insertion = options.insertionPour
+        ? String(options.insertionPour(suggestion || { cible }, d) || "")
+        : "[[" + cible + "]]";
+      if (!insertion) return;
       const apres = champ.value.slice(d.fin);
       if (!/^[\s.,;:!?)]/.test(apres)) insertion += " ";
       champ.value = champ.value.slice(0, d.debut) + insertion + apres;
@@ -131,16 +144,29 @@ const AutocompletePartage = (() => {
         champ.dispatchEvent(new win.Event("input", { bubbles: true }));
       }
     }
+    function labelsDe(d) {
+      return (options.labelsPour && d
+        ? options.labelsPour(d.type) : null) || labels;
+    }
+    function createurDe(d) {
+      if (options.onCreerPour) {
+        return (nom) => options.onCreerPour(d.type, nom);
+      }
+      return options.onCreer || null;
+    }
     async function creer(nom, d) {
       const propre = String(nom || "").replace(/\s+/g, " ").trim();
-      if (!propre || etat.creationEnCours || !options.onCreer) return;
+      const createur = createurDe(d);
+      if (!propre || etat.creationEnCours || !createur) return;
       etat.creationEnCours = true;
       try {
-        const cible = await options.onCreer(propre);
+        const cible = await createur(propre);
         etat.creationEnCours = false;
-        if (cible) inserer(cible, d);
-        else {
-          etat.message = labels.echecCreation ||
+        if (cible) {
+          inserer(typeof cible === "string" ? cible : cible.cible,
+            d, typeof cible === "string" ? null : cible);
+        } else {
+          etat.message = labelsDe(d).echecCreation ||
             "Création impossible.";
           rendre();
         }
@@ -159,7 +185,7 @@ const AutocompletePartage = (() => {
         if (d.requete.trim()) creer(d.requete, d);
         return;
       }
-      inserer(s.cible, d);
+      inserer(s.cible, d, s);
     }
     function rendre() {
       panneau.innerHTML = etat.suggestions.map((s, i) =>
@@ -169,8 +195,11 @@ const AutocompletePartage = (() => {
         (s.action ? " omc-autocomplete-action" : "") +
         (i === etat.actif ? " actif" : "") +
         '" data-index="' + i + '">' +
-        '<span class="omc-autocomplete-type">' + echapper(s.type) +
-        "</span>" +
+        (s.apercuHtml
+          ? '<span class="omc-autocomplete-apercu">' + s.apercuHtml +
+            "</span>"
+          : '<span class="omc-autocomplete-type">' + echapper(s.type) +
+            "</span>") +
         '<span class="omc-autocomplete-corps"><strong>' +
         echapper(s.titre) + "</strong>" +
         (s.detail ? "<small>" + echapper(s.detail) + "</small>" : "") +
@@ -197,18 +226,21 @@ const AutocompletePartage = (() => {
         champ.selectionStart);
       if (!etat.declencheur) { fermer(); return; }
       const requete = etat.declencheur.requete;
+      const source = options.suggestionsPour
+        ? options.suggestionsPour(etat.declencheur.type)
+        : (options.suggestions ? options.suggestions() : []);
       etat.suggestions = classerSuggestions(
-        options.suggestions ? options.suggestions() : [],
-        requete, { limite: options.limite });
-      if (options.onCreer && requete.trim()) {
+        source, requete, { limite: options.limite });
+      const labelsType = labelsDe(etat.declencheur);
+      if (createurDe(etat.declencheur) && requete.trim()) {
         const action = {
-          type: labels.typeNouveau || "Nouveau",
+          type: labelsType.typeNouveau || "Nouveau",
           action: "nouveau",
           cible: "",
-          titre: labels.creerAvecTexte
-            ? labels.creerAvecTexte(requete.trim())
+          titre: labelsType.creerAvecTexte
+            ? labelsType.creerAvecTexte(requete.trim())
             : "Créer « " + requete.trim() + " »",
-          detail: labels.detailNouveau || "",
+          detail: labelsType.detailNouveau || "",
         };
         if (etat.suggestions.length) etat.suggestions.push(action);
         else etat.suggestions.unshift(action);

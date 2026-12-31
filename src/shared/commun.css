@@ -37,6 +37,12 @@
   --omc-accent2-doux: #47202f;
   --omc-sur-accent2: #33101f;
   --omc-erreur: #e58aa8;
+  /* Fluidite explorateur, valeurs exactes du gabarit :
+     courbe douce et ressort, ombres douces, rayon 20. */
+  --omc-courbe-douce: cubic-bezier(.22, 1, .36, 1);
+  --omc-courbe-ressort: cubic-bezier(.34, 1.28, .64, 1);
+  --omc-ombre: 0 18px 45px rgba(0, 0, 0, .28);
+  --omc-ombre-douce: 0 8px 28px rgba(0, 0, 0, .2);
   box-sizing: border-box;
   color: var(--omc-texte);
   background: var(--omc-fond);
@@ -77,6 +83,19 @@
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   cursor: pointer;
+  /* Reset du CSS hote Obsidian, lecon captures iPhone Card Maker
+     0.5.0 du 30 dec. 2026 : dans le DOM direct, l'hote impose
+     aux button une hauteur fixe d'input, un nowrap et un
+     centrage, ce qui clippait rangees, grille, sets et questions.
+     L'explorateur en iframe ne subit pas ce CSS, d'ou l'ecart
+     simulation contre iPhone. Hauteur toujours auto ici, les
+     composants posent leurs min-height eux-memes. */
+  height: auto;
+  max-height: none;
+  white-space: normal;
+  text-align: inherit;
+  justify-content: inherit;
+  box-shadow: none;
 }
 .omc button:focus-visible, .omc input:focus-visible,
 .omc select:focus-visible, .omc textarea:focus-visible {
@@ -89,9 +108,12 @@
 /* En-tete compact, contenu des y68, aucun controle essentiel
    en haut. Le plugin peut ajuster --omc-reserve-haut selon la
    position reelle de sa vue, plancher 68 sur telephone. */
-.omc-entete { padding: 10px 14px 6px; padding-top: var(--omc-reserve-haut); }
+.omc-entete {
+  flex: 0 0 auto;
+  padding: 10px 14px 6px; padding-top: var(--omc-reserve-haut);
+}
 .omc-entete-titre {
-  font-size: 20px; font-weight: 700; line-height: 1.25;
+  font-size: 20px; font-weight: 700; line-height: 1.3;
   overflow-wrap: anywhere;
 }
 .omc-entete-sous {
@@ -101,8 +123,30 @@
 /* Reserve de fin de liste : le dock et la rangee utilitaire ne
    recouvrent jamais le dernier element. */
 .omc-liste {
+  flex: 0 0 auto;
   padding: 8px 14px 172px;
   display: flex; flex-direction: column; gap: 10px;
+}
+.omc-liste > * { flex: 0 0 auto; }
+/* Entree de vue explorateur, .38 s, pose seulement au
+   changement d'onglet par le plugin, jamais a chaque rendu. */
+.omc-vue-entre .omc-entete,
+.omc-vue-entre .omc-liste {
+  animation: omc-vue-entre .38s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes omc-vue-entre {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+/* Cascade des rangees, livre-entre explorateur .42 s,
+   delai 24 ms par rang, borne par le plugin via --omc-i. */
+.omc-vue-entre .omc-rangee {
+  animation: omc-rangee-entre .42s cubic-bezier(.2, .8, .2, 1) both;
+  animation-delay: calc(var(--omc-i, 0) * 24ms);
+}
+@keyframes omc-rangee-entre {
+  from { opacity: 0; transform: translateY(12px) scale(.99); }
+  to { opacity: 1; transform: none; }
 }
 .omc-vide {
   padding: 28px 18px; text-align: center; color: var(--omc-doux);
@@ -126,7 +170,8 @@
   border-radius: 999px; border: 1px solid var(--omc-bord);
   background: var(--omc-surface-2); color: var(--omc-texte);
   font-size: 11.5px; font-weight: 600; line-height: 1.5;
-  white-space: nowrap;
+  white-space: normal; text-align: center;
+  overflow-wrap: anywhere; max-width: 100%;
 }
 .omc-pastille-accent {
   background: var(--omc-accent-doux); color: var(--omc-accent-pale);
@@ -283,7 +328,8 @@
   border-radius: 999px; background: var(--omc-accent-doux);
   box-shadow: inset 0 0 0 1px var(--omc-accent-fort);
   transform: translateX(calc(var(--omc-seg-i, 0) * (100% + 2px)));
-  transition: transform 0.25s ease; pointer-events: none;
+  transition: transform .38s var(--omc-courbe-douce);
+  pointer-events: none;
 }
 .omc-segment {
   position: relative; z-index: 1; flex: 1 1 0; min-width: 0;
@@ -310,6 +356,11 @@
   -webkit-backdrop-filter: blur(30px) saturate(1.35);
   box-shadow: 0 18px 45px rgba(0, 0, 0, 0.52);
   overflow: hidden;
+  animation: omc-panneau-entre .32s var(--omc-courbe-douce) both;
+}
+@keyframes omc-panneau-entre {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
 }
 .omc-panneau-tete {
   display: flex; align-items: center; gap: 8px;
@@ -366,23 +417,30 @@
   font-size: 13.5px;
 }
 
-/* Rangee liste pleine largeur, pattern onglet Livres et file
-   de revision : media optionnel a gauche, titre complet au
-   centre, pastilles a droite, hauteur uniforme par liste. */
+/* Rangee liste pleine largeur, portage du layout debugue de
+   l'onglet Livres de l'explorateur (.livre du gabarit) :
+   grille media, corps minmax(0,1fr), pastilles, hauteur auto
+   jamais clippee, min-height 132 comme les livres, titre
+   complet, metadonnees poussees en bas par margin-top auto.
+   Le flex precedent plus la hauteur button de l'hote Obsidian
+   clippaient la ligne meta sur iPhone, captures 30 dec. 2026. */
 .omc-rangee {
-  display: flex; align-items: center; gap: 13px; width: 100%;
-  min-height: 64px; padding: 14px; text-align: left;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 13px; width: 100%;
+  min-height: 132px; height: auto; padding: 14px; text-align: left;
   border: 1px solid var(--omc-bord); border-radius: 20px;
   background: var(--omc-surface); color: var(--omc-texte);
-  overflow: hidden; transition: transform 0.2s ease,
-    border-color 0.2s ease;
+  box-shadow: var(--omc-ombre-douce);
+  overflow: hidden; transition: transform .2s ease,
+    border-color .2s ease;
 }
 .omc-rangee:active { transform: scale(0.992); }
 .omc-rangee-surlignee {
   border-color: var(--omc-accent); background: var(--omc-accent-doux);
 }
 .omc-rangee-media {
-  flex: 0 0 auto; align-self: center; border-radius: 9px;
+  align-self: center; border-radius: 9px;
   overflow: hidden; background: var(--omc-surface-2);
   border: 1px solid var(--omc-bord);
 }
@@ -390,7 +448,7 @@
   display: block; width: 100%; height: 100%; object-fit: cover;
 }
 .omc-rangee-texte {
-  flex: 1 1 auto; min-width: 0; display: flex;
+  min-width: 0; display: flex;
   flex-direction: column; gap: 2px;
 }
 .omc-rangee-sur {
@@ -403,19 +461,22 @@
 }
 .omc-rangee-sous {
   font-size: 14px; color: var(--omc-doux); line-height: 1.3;
-  overflow-wrap: anywhere;
+  margin-top: 3px; overflow-wrap: anywhere;
 }
 .omc-rangee-meta {
   font-size: 12.5px; color: var(--omc-accent2);
-  font-weight: 700; overflow-wrap: anywhere;
+  font-weight: 700; line-height: 1.35; margin-top: auto;
+  padding-top: 5px; overflow-wrap: anywhere;
 }
 .omc-rangee-pastilles {
-  flex: 0 0 auto; display: flex; flex-direction: column;
+  display: flex; flex-direction: column;
   align-items: flex-end; gap: 5px;
+  max-width: 124px; min-width: 0;
 }
 .omc-rangee-position {
   font-size: 11.5px; color: var(--omc-doux);
   font-variant-numeric: tabular-nums; white-space: nowrap;
+  margin-top: auto;
 }
 
 /* Fiche fixe : feuille pleine hauteur calee sur la zone sure,
@@ -427,6 +488,11 @@
   display: flex; flex-direction: column;
   background: var(--omc-fond); color: var(--omc-texte);
   overflow: hidden; overflow-x: hidden;
+  animation: omc-fiche-entre .38s cubic-bezier(.2, .85, .25, 1) both;
+}
+@keyframes omc-fiche-entre {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
 }
 .omc-fiche-tete {
   display: flex; align-items: flex-start; gap: 10px;
@@ -614,4 +680,20 @@
   .omc-chrome-masque .omc-utilitaire,
   .omc-chrome-masque .omc-sliders-haut { transform: none; }
   .omc-onglet:active, .omc-rangee:active { transform: none; }
+  .omc-vue-entre .omc-entete, .omc-vue-entre .omc-liste,
+  .omc-vue-entre .omc-rangee, .omc-fiche, .omc-panneau-filtres {
+    animation: none;
+  }
+}
+
+/* Apercu d'icone dans une suggestion autocomplete, @ icones
+   Card Maker, SVG sanitise par le plugin. */
+.omc-autocomplete-apercu {
+  flex: 0 0 34px; width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border: 1px solid var(--omc-bord); border-radius: 9px;
+  background: var(--omc-surface-2); overflow: hidden;
+}
+.omc-autocomplete-apercu svg {
+  width: 26px; height: 26px; display: block;
 }
